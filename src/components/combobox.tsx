@@ -1,5 +1,6 @@
 "use client";
 
+import { boDau } from "@/lib/format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cx } from "./ui";
@@ -34,8 +35,8 @@ export function Combobox({
   }, []);
 
   const loc = useMemo(() => {
-    const s = tim.trim().toLowerCase();
-    const r = s ? options.filter((o) => `${o.label} ${o.sub ?? ""}`.toLowerCase().includes(s)) : options;
+    const s = boDau(tim.trim());
+    const r = s ? options.filter((o) => boDau(`${o.label} ${o.sub ?? ""}`).includes(s)) : options;
     return r.slice(0, 100);
   }, [options, tim]);
 

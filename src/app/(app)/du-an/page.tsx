@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Activity, Building2, CalendarDays, FileText, HardHat, MapPin, Pencil, Plus, UserRound } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
-import { fmtNgay, fmtTien, loiDeHieu } from "@/lib/format";
+import { fmtNgay, fmtTien, loiDeHieu, boDau } from "@/lib/format";
 import type { DuAn } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { Combobox } from "@/components/combobox";
@@ -37,8 +37,8 @@ export default function DuAnPage() {
   }, []);
 
   const loc = useMemo(() => {
-    const s = tim.trim().toLowerCase();
-    return dm.duAn.filter((x) => (!tt || x.trang_thai === tt) && (!s || `${x.ma_du_an} ${x.ten_du_an} ${x.dia_chi_site ?? ""} ${tenKh(x.khach_hang_id)}`.toLowerCase().includes(s)));
+    const s = boDau(tim.trim());
+    return dm.duAn.filter((x) => (!tt || x.trang_thai === tt) && (!s || boDau(`${x.ma_du_an} ${x.ten_du_an} ${x.dia_chi_site ?? ""} ${tenKh(x.khach_hang_id)}`).includes(s)));
     function tenKh(id: number) {
       return dm.doiTac.find((d) => d.id === id)?.ten ?? "";
     }

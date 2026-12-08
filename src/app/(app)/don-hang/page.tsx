@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, ClipboardList, Eye, FileDown, Pencil, Plus, Printer, ShoppingCart, Truck, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
-import { cuoiThang, dauThang, fmtNgay, fmtTien, homNay, loiDeHieu } from "@/lib/format";
+import { cuoiThang, dauThang, fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
 import { useQueryParams } from "@/lib/use-query";
 import type { DonHangView } from "@/lib/types";
@@ -61,10 +61,10 @@ export default function DonHangPage() {
   }, [tai, q, phienDon]);
 
   const loc = useMemo(() => {
-    const s = tim.trim().toLowerCase();
+    const s = boDau(tim.trim());
     if (!rows) return [];
     if (!s) return rows;
-    return rows.filter((x) => `${x.so_don} ${x.ten_doi_tac} ${x.so_chung_tu_ncc ?? ""} ${x.ghi_chu ?? ""}`.toLowerCase().includes(s));
+    return rows.filter((x) => boDau(`${x.so_don} ${x.ten_doi_tac} ${x.so_chung_tu_ncc ?? ""} ${x.ghi_chu ?? ""}`).includes(s));
   }, [rows, tim]);
 
   const kyXem = (() => {

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FileDown } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
-import { fmtSo } from "@/lib/format";
+import { fmtSo, boDau } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
 import { useQueryParams } from "@/lib/use-query";
 import type { TonKho } from "@/lib/types";
@@ -39,10 +39,10 @@ export default function TonKhoPage() {
       x.cho += Number(r.sap_ve_tru_sap_giao);
       m.set(r.ma_sp, x);
     }
-    const s = tim.trim().toLowerCase();
+    const s = boDau(tim.trim());
     return [...m.values()].filter(
       (x) =>
-        (!s || `${x.ma_sp} ${x.ten_sp}`.toLowerCase().includes(s)) &&
+        (!s || boDau(`${x.ma_sp} ${x.ten_sp}`).includes(s)) &&
         (!nhom || x.nhom_hang === nhom) &&
         (!chiThap || (x.min > 0 && x.tong < x.min)),
     );

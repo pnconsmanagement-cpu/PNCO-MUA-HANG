@@ -83,3 +83,13 @@ export function docSoTien(so: number): string {
   const s = p.join(" ").replace(/\s+/g, " ").replace(/(tỷ )+tỷ/g, "tỷ").trim();
   return s.charAt(0).toUpperCase() + s.slice(1) + " đồng";
 }
+
+/** Chuẩn hóa để tìm kiếm không dấu: bỏ dấu tiếng Việt, đ→d, chữ thường. "Đầu báo KHÓI" → "dau bao khoi" */
+export function boDau(s: string | null | undefined): string {
+  return (s ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase();
+}

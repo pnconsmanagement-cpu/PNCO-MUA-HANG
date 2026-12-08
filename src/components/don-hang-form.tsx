@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarClock, CalendarDays, CheckCircle2, FileText, HardHat, ListChecks, Package, Percent, Plus, Printer, Search, ShoppingCart, Store, Trash2, Truck, Warehouse, X, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
-import { fmtNgay, fmtTien, homNay, loiDeHieu } from "@/lib/format";
+import { fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
 import type { DoiTac, DonHangView, HangMucDon, KetQuaAi, SanPham } from "@/lib/types";
 import { useApp, type MoDon } from "@/components/app-context";
 import { Combobox } from "@/components/combobox";
@@ -311,12 +311,12 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
   const daChon = new Set(dong.map((d) => d.san_pham_id).filter(Boolean) as number[]);
   const giaTheoBang = (s: SanPham) => (laMua ? s.gia_nhap_gan_nhat : s.gia_ban);
   const hang = (s: SanPham) => dm.nhomCon2.find((h) => h.id === s.nhom_con2_id)?.ten;
-  const tuKhoa = tim.trim().toLowerCase();
+  const tuKhoa = boDau(tim.trim());
   const dsLoc = dm.sanPham
     .filter((s) => s.trang_thai === "Đang dùng")
     .filter((s) => !locNhom || String(s.nhom_hang_id) === locNhom)
     .filter((s) => !chiNcc || !dau.doi_tac_id || s.ncc_mac_dinh_id === dau.doi_tac_id)
-    .filter((s) => !tuKhoa || [s.ma_sp, s.ten_sp, s.ma_hang_ncc, s.thong_so, hang(s)].some((v) => v?.toLowerCase().includes(tuKhoa)))
+    .filter((s) => !tuKhoa || [s.ma_sp, s.ten_sp, s.ma_hang_ncc, s.thong_so, hang(s)].some((v) => boDau(v).includes(tuKhoa)))
     .sort((a, b) => a.ma_sp.localeCompare(b.ma_sp, "vi", { numeric: true }));
   const dongMoi = (s: SanPham): Dong => ({ ...dongTrong(), vat_pct: vatChung, san_pham_id: s.id, don_gia: String(giaTheoBang(s) ?? "") });
   function tick(s: SanPham) {

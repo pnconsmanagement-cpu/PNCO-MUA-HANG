@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Briefcase, Building2, FileDown, MapPin, Pencil, Plus, Trash2, Truck, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { xuatExcel } from "@/lib/csv";
-import { fmtTien, loiDeHieu } from "@/lib/format";
+import { fmtTien, loiDeHieu, boDau } from "@/lib/format";
 import type { DoiTac } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { DoiTacForm } from "@/components/forms";
@@ -56,11 +56,11 @@ export default function DoiTacPage() {
   }, [dm.doiTac.length]);
 
   const loc = useMemo(() => {
-    const s = tim.trim().toLowerCase();
+    const s = boDau(tim.trim());
     return dm.doiTac.filter(
       (x) =>
         (!tab || x.loai === tab || x.loai === "Cả hai") &&
-        (!s || `${x.ma} ${x.ten} ${x.ten_viet_tat ?? ""} ${x.mst ?? ""} ${x.sdt ?? ""} ${x.nguoi_lien_he ?? ""}`.toLowerCase().includes(s)),
+        (!s || boDau(`${x.ma} ${x.ten} ${x.ten_viet_tat ?? ""} ${x.mst ?? ""} ${x.sdt ?? ""} ${x.nguoi_lien_he ?? ""}`).includes(s)),
     );
   }, [dm.doiTac, tab, tim]);
 
