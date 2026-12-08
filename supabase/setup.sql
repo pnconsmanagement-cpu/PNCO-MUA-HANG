@@ -610,3 +610,17 @@ create policy "anh_tai_len" on storage.objects for insert to authenticated
 create policy "anh_xoa" on storage.objects for delete to authenticated
   using (bucket_id in ('chung-tu', 'chi-tieu')
          and ((storage.foldername(name))[1] = auth.uid()::text or public.la_admin()));
+
+-- ---------- 5. Quyền truy cập bảng cho app ----------
+-- Project Supabase mới không còn tự cấp quyền trên schema public cho người dùng đăng nhập,
+-- nên phải cấp rõ ràng. Ai được xem / sửa dòng nào vẫn do RLS ở trên quyết định.
+-- Không cấp gì cho anon (khách chưa đăng nhập).
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+grant execute on all functions in schema public to authenticated, service_role;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant usage, select on sequences to authenticated, service_role;
+alter default privileges in schema public grant execute on functions to authenticated, service_role;
