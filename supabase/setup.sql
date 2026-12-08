@@ -162,7 +162,7 @@ create type trang_thai_don as enum ('Mới','Đang xử lý','Đã hủy');
 
 create table don_hang (
   id            bigint generated always as identity primary key,
-  so_don        text not null unique,              -- DM2612-0001 (mua) / DB2612-0001 (bán)
+  so_don        text not null unique,              -- DH-081226-001 (mua) / DB-081226-001 (bán)
   hang_muc      hang_muc_don not null,
   doi_tac_id    bigint not null references doi_tac(id),
   vi_tri_kho_id smallint not null references vi_tri_kho(id) default 1,  -- nhận/giao tại đâu
@@ -447,7 +447,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- ---------- 2. Sinh số tự động ----------
--- Đơn mua: DM2612-0001, đơn bán: DB2612-0001 (đánh lại từ 0001 mỗi tháng)
+-- Đơn mua: DH-081226-001, đơn bán: DB-081226-001 (ngày đặt ddmmyy + số thứ tự trong ngày)
 -- Nhà cung cấp: NCC0001, khách hàng: KH0001, dự án: DA0001, sản phẩm: PNCO0001
 create table bo_dem (
   tien_to text primary key,
@@ -469,8 +469,9 @@ create function sinh_so_don() returns trigger language plpgsql as $$
 declare p text;
 begin
   if new.so_don is null or new.so_don = '' then
-    p := case new.hang_muc when 'Mua hàng' then 'DM' else 'DB' end || to_char(new.ngay_dat, 'YYMM');
-    new.so_don := p || '-' || lpad(so_tiep_theo(p)::text, 4, '0');
+    -- DH-ddmmyy-001 (mua) / DB-ddmmyy-001 (bán): ngày đặt + số thứ tự trong ngày
+    p := case new.hang_muc when 'Mua hàng' then 'DH' else 'DB' end || '-' || to_char(new.ngay_dat, 'DDMMYY');
+    new.so_don := p || '-' || lpad(so_tiep_theo(p)::text, 3, '0');
   end if;
   return new;
 end $$;

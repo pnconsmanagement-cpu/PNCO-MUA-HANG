@@ -45,7 +45,7 @@ export default function DonHangPage() {
 
   const tai = useCallback(async () => {
     setRows(null);
-    let r = supabase().from("v_don_hang").select("*").gte("ngay_dat", tuNgay).lte("ngay_dat", denNgay).order("ngay_dat", { ascending: false }).order("id", { ascending: false });
+    let r = supabase().from("v_don_hang").select("*").gte("ngay_dat", tuNgay).lte("ngay_dat", denNgay).order("ngay_dat", { ascending: false }).order("so_don", { ascending: false });
     if (tab) r = r.eq("hang_muc", tab);
     if (nv) r = r.eq("nguoi_lap_id", nv);
     if (tt) r = r.eq("trang_thai_hien_thi", tt);
