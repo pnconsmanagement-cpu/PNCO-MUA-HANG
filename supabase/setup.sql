@@ -613,6 +613,15 @@ create policy "anh_xoa" on storage.objects for delete to authenticated
   using (bucket_id in ('chung-tu', 'chi-tieu')
          and ((storage.foldername(name))[1] = auth.uid()::text or public.la_admin()));
 
+-- 'san-pham': ảnh sản phẩm (public để hiện nhanh trong danh mục; chỉ nhân viên tải lên / xóa)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('san-pham', 'san-pham', true, 5242880, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = true;
+create policy "sp_anh_tai_len" on storage.objects for insert to authenticated
+  with check (bucket_id = 'san-pham' and public.la_nhan_vien());
+create policy "sp_anh_xoa" on storage.objects for delete to authenticated
+  using (bucket_id = 'san-pham' and public.la_nhan_vien());
+
 -- ---------- 5. Quyền truy cập bảng cho app ----------
 -- Project Supabase mới không còn tự cấp quyền trên schema public cho người dùng đăng nhập,
 -- nên phải cấp rõ ràng. Ai được xem / sửa dòng nào vẫn do RLS ở trên quyết định.
