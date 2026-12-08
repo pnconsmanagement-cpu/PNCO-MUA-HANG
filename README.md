@@ -65,4 +65,4 @@ src/components             Giao diện dùng chung (menu, bảng, form NCC, form
 src/proxy.ts               Chuyển về trang đăng nhập khi chưa đăng nhập
 ```
 
-Số tự sinh: đơn mua `DM2612-0001`, đơn bán `DB2612-0001` (đánh lại mỗi tháng), phiếu in `PN...` / `PX...`, NCC `NCC0001`, khách hàng `KH0001`, dự án `DA0001`, sản phẩm `PNCO0001`.
+Số tự sinh: đơn mua `DH-081226-001`, đơn bán `DB-081226-001` (DH + ngày đặt ddmmyy + số thứ tự trong ngày), phiếu in `PN-...` / `PX-...`, NCC `NCC0001`, khách hàng `KH0001`, dự án `DA0001`, sản phẩm `PNCO0001`.

@@ -162,7 +162,7 @@ create type trang_thai_don as enum ('Mới','Đang xử lý','Đã hủy');
 
 create table don_hang (
   id            bigint generated always as identity primary key,
-  so_don        text not null unique,              -- DM2612-0001 (mua) / DB2612-0001 (bán)
+  so_don        text not null unique,              -- DH-081226-001 (mua) / DB-081226-001 (bán)
   hang_muc      hang_muc_don not null,
   doi_tac_id    bigint not null references doi_tac(id),
   vi_tri_kho_id smallint not null references vi_tri_kho(id) default 1,  -- nhận/giao tại đâu
@@ -447,7 +447,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- ---------- 2. Sinh số tự động ----------
--- Đơn mua: DM2612-0001, đơn bán: DB2612-0001 (đánh lại từ 0001 mỗi tháng)
+-- Đơn mua: DH-081226-001, đơn bán: DB-081226-001 (ngày đặt ddmmyy + số thứ tự trong ngày)
 -- Nhà cung cấp: NCC0001, khách hàng: KH0001, dự án: DA0001, sản phẩm: PNCO0001
 create table bo_dem (
   tien_to text primary key,
@@ -469,8 +469,9 @@ create function sinh_so_don() returns trigger language plpgsql as $$
 declare p text;
 begin
   if new.so_don is null or new.so_don = '' then
-    p := case new.hang_muc when 'Mua hàng' then 'DM' else 'DB' end || to_char(new.ngay_dat, 'YYMM');
-    new.so_don := p || '-' || lpad(so_tiep_theo(p)::text, 4, '0');
+    -- DH-ddmmyy-001 (mua) / DB-ddmmyy-001 (bán): ngày đặt + số thứ tự trong ngày
+    p := case new.hang_muc when 'Mua hàng' then 'DH' else 'DB' end || '-' || to_char(new.ngay_dat, 'DDMMYY');
+    new.so_don := p || '-' || lpad(so_tiep_theo(p)::text, 3, '0');
   end if;
   return new;
 end $$;
@@ -612,6 +613,15 @@ create policy "anh_tai_len" on storage.objects for insert to authenticated
 create policy "anh_xoa" on storage.objects for delete to authenticated
   using (bucket_id in ('chung-tu', 'chi-tieu')
          and ((storage.foldername(name))[1] = auth.uid()::text or public.la_admin()));
+
+-- 'san-pham': ảnh sản phẩm (public để hiện nhanh trong danh mục; chỉ nhân viên tải lên / xóa)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('san-pham', 'san-pham', true, 5242880, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = true;
+create policy "sp_anh_tai_len" on storage.objects for insert to authenticated
+  with check (bucket_id = 'san-pham' and public.la_nhan_vien());
+create policy "sp_anh_xoa" on storage.objects for delete to authenticated
+  using (bucket_id = 'san-pham' and public.la_nhan_vien());
 
 -- ---------- 5. Quyền truy cập bảng cho app ----------
 -- Project Supabase mới không còn tự cấp quyền trên schema public cho người dùng đăng nhập,

@@ -10,6 +10,7 @@ import type { KetQuaAi, SanPham, TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { layDvtId, nhomTheoTen, SanPhamForm } from "@/components/forms";
 import { PhotoReader } from "@/components/photo-reader";
+import { AnhSanPhamModal } from "@/components/anh-san-pham";
 import { Button, Card, cx, Empty, ErrorBox, Input, Modal, Pill, Select } from "@/components/ui";
 
 type DongAnh = KetQuaAi["san_pham"][number] & { chon: boolean; nhom_id: number | undefined };
@@ -18,6 +19,7 @@ export default function SanPhamPage() {
   const { dm, laAdmin, taiLaiDanhMuc } = useApp();
   const router = useRouter();
   const [daChon, setDaChon] = useState<Set<number>>(new Set());
+  const [moAnh, setMoAnh] = useState<SanPham | null>(null);
   const [tim, setTim] = useState("");
   const [nhom, setNhom] = useState("");
   const [nhomCon, setNhomCon] = useState("");
@@ -242,8 +244,8 @@ export default function SanPhamPage() {
                       <td className="so whitespace-nowrap px-1.5 py-2 font-semibold text-blue-700">{x.ma_sp}</td>
                       <td className="px-1.5 py-2">
                         <div className="flex items-center gap-2.5">
-                          <AnhSp url={x.hinh_anh} />
-                          <div className="min-w-0 max-w-[250px]">
+                          <AnhSp url={x.hinh_anh} onClick={() => setMoAnh(x)} />
+                          <div className="min-w-0 max-w-[230px]">
                             <div className="line-clamp-2 font-semibold leading-snug text-slate-900" title={x.ten_sp}>
                               {x.ten_sp} {x.nguon === "anh" && <Pill color="orange">ảnh</Pill>}
                             </div>
@@ -253,13 +255,13 @@ export default function SanPhamPage() {
                       </td>
                       <td className="px-1.5 py-2">
                         {ncc ? (
-                          <span className="inline-flex max-w-[115px] items-center gap-1 rounded-md bg-orange-50 px-2 py-1 text-xs font-semibold text-orange-700 ring-1 ring-inset ring-orange-200" title={ncc}>
-                            <Store size={12} className="shrink-0" /><span className="truncate">{ncc}</span>
+                          <span className="inline-flex w-[160px] items-start gap-1 rounded-md bg-orange-50 px-1.5 py-1 text-[11px] font-semibold leading-tight text-orange-700 ring-1 ring-inset ring-orange-200" title={ncc}>
+                            <Store size={12} className="mt-px shrink-0" /><span className="line-clamp-2">{gonTenCty(ncc)}</span>
                           </span>
                         ) : <span className="text-xs text-slate-400">—</span>}
                       </td>
                       <td className="px-1.5 py-2">
-                        <span className="inline-flex max-w-[120px] items-center gap-1 rounded-full bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200" title={`${tenNhom(x.nhom_hang_id)}${con ? ` / ${con}` : ""}`}>
+                        <span className="inline-flex max-w-[105px] items-center gap-1 rounded-full bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200" title={`${tenNhom(x.nhom_hang_id)}${con ? ` / ${con}` : ""}`}>
                           <Tag size={11} className="shrink-0" /><span className="truncate">{con || tenNhom(x.nhom_hang_id)}</span>
                         </span>
                       </td>
@@ -300,7 +302,7 @@ export default function SanPhamPage() {
               return (
                 <div key={x.id} className={cx("flex flex-col rounded-xl border border-slate-200 bg-white p-3 text-[13px] shadow-sm", x.trang_thai === "Ngừng" && "opacity-60")}>
                   <div className="flex items-start gap-2.5">
-                    <AnhSp url={x.hinh_anh} />
+                    <AnhSp url={x.hinh_anh} onClick={() => setMoAnh(x)} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
                         <span className="so text-xs font-semibold text-blue-700">{x.ma_sp}</span>
@@ -310,7 +312,7 @@ export default function SanPhamPage() {
                     </div>
                   </div>
                   {x.thong_so && <div className="mt-1 line-clamp-1 text-xs text-slate-500">{x.thong_so}</div>}
-                  {ncc && <div className="mt-1.5 truncate text-xs font-semibold text-orange-700"><Store size={12} className="mr-1 inline" />{ncc}</div>}
+                  {ncc && <div className="mt-1.5 line-clamp-2 text-xs font-semibold text-orange-700" title={ncc}><Store size={12} className="mr-1 inline" />{gonTenCty(ncc)}</div>}
                   <div className="min-h-2 flex-1" />
                   <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs">
                     <span className="text-slate-600">{dm.kho.map((k) => `${k.ma}: ${fmtSo(ton[x.ma_sp]?.[k.ma] ?? 0)}`).join(" · ")} {tenDvt(x.dvt_id)}</span>
@@ -328,6 +330,7 @@ export default function SanPhamPage() {
         )}
       </Card>
 
+      <AnhSanPhamModal sp={moAnh} onClose={() => setMoAnh(null)} />
       <SanPhamForm open={!!form} banDau={form} onClose={() => setForm(null)} onSaved={() => setForm(null)} />
 
       <Modal
@@ -386,15 +389,30 @@ function Chip({ on, onClick, label, n, nho }: { on: boolean; onClick: () => void
   );
 }
 
-function AnhSp({ url }: { url: string | null }) {
+/** Rút gọn loại hình doanh nghiệp, giữ nguyên tên riêng: "CÔNG TY TNHH TM DV KỸ THUẬT NAM AN" → "Cty TNHH TM DV KỸ THUẬT NAM AN" */
+function gonTenCty(t: string) {
+  return t
+    .replace(/\s+/g, " ")
+    .replace(/trách nhiệm hữu hạn/gi, "TNHH")
+    .replace(/c[ổố] phần/gi, "CP")
+    .replace(/^công ty/i, "Cty")
+    .trim();
+}
+
+function AnhSp({ url, onClick }: { url: string | null; onClick?: () => void }) {
   return (
-    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 text-slate-300">
+    <button
+      type="button"
+      onClick={onClick}
+      title={url ? "Xem / đổi ảnh" : "Thêm ảnh (chụp màn hình rồi Ctrl+V)"}
+      className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 text-slate-300 hover:border-blue-400 hover:text-blue-500"
+    >
       {url && /^https?:/.test(url) ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
       ) : (
         <ImageIcon size={18} />
       )}
-    </div>
+    </button>
   );
 }

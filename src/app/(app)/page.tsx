@@ -25,7 +25,7 @@ export default function TongQuan() {
     const db = supabase();
     (async () => {
       const [gan, thang, ct, tk] = await Promise.all([
-        db.from("v_don_hang").select("*").order("created_at", { ascending: false }).limit(8),
+        db.from("v_don_hang").select("*").order("ngay_dat", { ascending: false }).order("so_don", { ascending: false }).limit(8),
         db.from("v_don_hang").select("*").gte("ngay_dat", dauThang()).lte("ngay_dat", cuoiThang()).neq("trang_thai", "Đã hủy"),
         db.from("chi_tieu").select("so_tien").gte("ngay", dauThang()).lte("ngay", cuoiThang()),
         db.from("v_ton_kho").select("*"),
