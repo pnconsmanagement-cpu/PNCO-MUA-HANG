@@ -273,7 +273,9 @@ export default function DonHangPage() {
       <Modal
         open={!!tiepNhan}
         onClose={() => setTiepNhan(null)}
-        title={`Tiếp nhận đơn ${tiepNhan?.so_don ?? ""}`}
+        icon={Truck}
+        title="Tiếp nhận đơn hàng"
+        ma={tiepNhan?.so_don}
         footer={
           <>
             <Button variant="outline" onClick={() => setTiepNhan(null)}>Đóng</Button>
@@ -281,12 +283,14 @@ export default function DonHangPage() {
           </>
         }
       >
-        <p className="mb-3 text-sm text-slate-600">
-          Đơn chuyển sang <b>Đang xử lý</b>, bạn là người phụ trách. Qua ngày giao hàng, đơn tự thành <b>Đã giao</b> và được tính vào tồn kho.
-        </p>
-        <Field label="Ngày giao hàng" required>
-          <Input type="date" value={ngayGiao} min={tiepNhan?.ngay_dat} onChange={(e) => setNgayGiao(e.target.value)} />
-        </Field>
+        <div className="space-y-4">
+          <p className="rounded-xl border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-sm text-slate-600">
+            Đơn chuyển sang <b>Đang xử lý</b>, bạn là người phụ trách. Qua ngày giao hàng, đơn tự thành <b>Đã giao</b> và được tính vào tồn kho.
+          </p>
+          <Field label="Ngày giao hàng" icon={Truck} required hint="Ngày NCC giao hàng tới kho / công trường">
+            <Input type="date" value={ngayGiao} min={tiepNhan?.ngay_dat} onChange={(e) => setNgayGiao(e.target.value)} />
+          </Field>
+        </div>
       </Modal>
     </div>
   );

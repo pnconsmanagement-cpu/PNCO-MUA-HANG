@@ -1,12 +1,46 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  Barcode,
+  Boxes,
+  Building2,
+  CircleDollarSign,
+  ClipboardList,
+  Factory,
+  FileText,
+  Hash,
+  Image as ImageIcon,
+  Layers,
+  Mail,
+  MapPin,
+  Package,
+  Phone,
+  Ruler,
+  Scissors,
+  Sparkles,
+  Store,
+  Tag,
+  User,
+} from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { loiDeHieu } from "@/lib/format";
 import type { DoiTac, KetQuaAi, LoaiDoiTac, SanPham } from "@/lib/types";
 import { useApp } from "./app-context";
+import { Combobox } from "./combobox";
+import { KhungAnh, luuAnhSanPham } from "./khung-anh";
 import { PhotoReader } from "./photo-reader";
-import { Button, ErrorBox, Field, Input, Modal, Pill, Select, Textarea } from "./ui";
+import { Button, ErrorBox, Field, FormSection, Input, Modal, Pill, Select, Textarea } from "./ui";
+
+/** Khối "AI đọc ảnh" đặt đầu form khi thêm mới */
+function KhoiAi({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-orange-200 bg-orange-50/60 px-3 py-2.5 text-xs text-orange-800">
+      <Sparkles size={15} className="shrink-0 text-orange-500" />
+      {children}
+    </div>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Form Nhà cung cấp / Khách hàng
@@ -86,7 +120,9 @@ export function DoiTacForm({
     <Modal
       open={open}
       onClose={onClose}
-      title={f.id ? `Sửa ${f.ma}` : "Thêm nhà cung cấp / khách hàng"}
+      icon={Building2}
+      title={f.id ? "Sửa thông tin đối tác" : "Thêm mới NCC / khách hàng"}
+      ma={f.id ? f.ma : "Mã tự sinh"}
       footer={
         <>
           {f.id && laAdmin && <Button variant="danger" className="mr-auto" onClick={xoa}>Xóa</Button>}
@@ -95,43 +131,29 @@ export function DoiTacForm({
         </>
       }
     >
-      <div className="space-y-3">
+      <div className="space-y-4">
         {!f.id && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-orange-50 p-3 text-sm text-orange-800">
+          <KhoiAi>
             <PhotoReader
               mucDich="doi_tac"
               label="Chụp danh thiếp / hóa đơn"
               onKetQua={(kq, anhId) => setF((x) => ({ ...x, ...doiTacTuAnh(kq), anh_chung_tu_id: anhId }))}
             />
             <span>AI đọc ảnh và điền sẵn. Bạn kiểm tra lại rồi bấm Lưu.</span>
-          </div>
+          </KhoiAi>
         )}
         {f.nguon === "anh" && <Pill color="orange">Điền từ ảnh – hãy kiểm tra lại</Pill>}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Tên" required className="sm:col-span-2">
-            <Input value={f.ten ?? ""} onChange={(e) => set("ten", e.target.value)} />
-          </Field>
-          <Field label="Tên viết tắt">
-            <Input value={f.ten_viet_tat ?? ""} onChange={(e) => set("ten_viet_tat", e.target.value)} placeholder="VD: Tialoc Việt Nam" />
-          </Field>
-          <Field label="Loại">
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Field label="Phân loại" icon={Tag} required>
             <Select value={f.loai ?? "Nhà cung cấp"} onChange={(e) => set("loai", e.target.value as LoaiDoiTac)}>
               <option>Nhà cung cấp</option>
               <option>Khách hàng</option>
               <option>Cả hai</option>
             </Select>
           </Field>
-          <Field label="Mã số thuế">
-            <Input value={f.mst ?? ""} onChange={(e) => set("mst", e.target.value)} />
-          </Field>
-          <Field label="Điện thoại">
-            <Input value={f.sdt ?? ""} onChange={(e) => set("sdt", e.target.value)} />
-          </Field>
-          <Field label="Email">
-            <Input type="email" value={f.email ?? ""} onChange={(e) => set("email", e.target.value)} />
-          </Field>
-          <Field label="Người liên hệ">
-            <Input value={f.nguoi_lien_he ?? ""} onChange={(e) => set("nguoi_lien_he", e.target.value)} />
+          <Field label="Mã số thuế" icon={Hash}>
+            <Input value={f.mst ?? ""} onChange={(e) => set("mst", e.target.value)} placeholder="VD: 0312345678" />
           </Field>
           <Field label="Trạng thái">
             <Select value={f.hoat_dong === false ? "0" : "1"} onChange={(e) => set("hoat_dong", e.target.value === "1")}>
@@ -139,13 +161,35 @@ export function DoiTacForm({
               <option value="0">Ngừng</option>
             </Select>
           </Field>
-          <Field label="Địa chỉ" className="sm:col-span-2">
-            <Input value={f.dia_chi ?? ""} onChange={(e) => set("dia_chi", e.target.value)} />
+          <Field label="Tên công ty / khách hàng" icon={Building2} required className="sm:col-span-3">
+            <Input value={f.ten ?? ""} onChange={(e) => set("ten", e.target.value)} placeholder="VD: Công ty TNHH Kỹ thuật Nam An" />
           </Field>
-          <Field label="Ghi chú" className="sm:col-span-2">
-            <Textarea value={f.ghi_chu ?? ""} onChange={(e) => set("ghi_chu", e.target.value)} />
+          <Field label="Tên viết tắt" className="sm:col-span-3" hint="Tên ngắn hiện trên thẻ, bảng và phiếu in">
+            <Input value={f.ten_viet_tat ?? ""} onChange={(e) => set("ten_viet_tat", e.target.value)} placeholder="VD: Nam An" />
           </Field>
         </div>
+
+        <FormSection tone="blue" title="Liên hệ" icon={User}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Field label="Người liên hệ" icon={User}>
+              <Input value={f.nguoi_lien_he ?? ""} onChange={(e) => set("nguoi_lien_he", e.target.value)} placeholder="VD: Anh Tuấn (kinh doanh)" />
+            </Field>
+            <Field label="Điện thoại" icon={Phone}>
+              <Input value={f.sdt ?? ""} onChange={(e) => set("sdt", e.target.value)} placeholder="VD: 0909 123 456" />
+            </Field>
+            <Field label="Email" icon={Mail}>
+              <Input type="email" value={f.email ?? ""} onChange={(e) => set("email", e.target.value)} placeholder="ten@congty.vn" />
+            </Field>
+          </div>
+        </FormSection>
+
+        <FormSection tone="yellow" title="Địa chỉ" icon={MapPin}>
+          <Input value={f.dia_chi ?? ""} onChange={(e) => set("dia_chi", e.target.value)} placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" />
+        </FormSection>
+
+        <Field label="Ghi chú" icon={FileText}>
+          <Textarea value={f.ghi_chu ?? ""} onChange={(e) => set("ghi_chu", e.target.value)} placeholder="Điều khoản thanh toán, mặt hàng chính..." />
+        </Field>
         <ErrorBox msg={loi} />
       </div>
     </Modal>
@@ -199,6 +243,7 @@ export function SanPhamForm({
   const [f, setF] = useState<SanPhamNhap>({});
   const [loi, setLoi] = useState<string | null>(null);
   const [dang, setDang] = useState(false);
+  const [anhMoi, setAnhMoi] = useState<Blob | null>(null);
 
   useEffect(() => {
     const b = banDau ?? {};
@@ -211,6 +256,7 @@ export function SanPhamForm({
       con2_ten: b.con2_ten ?? dm.nhomCon2.find((h) => h.id === b.nhom_con2_id)?.ten ?? "",
     });
     setLoi(null);
+    setAnhMoi(null);
   }, [banDau, open, dm.nhomHang, dm.dvt, dm.nhomCon2]);
 
   const set = (k: keyof SanPhamNhap, v: unknown) => setF((x) => ({ ...x, [k]: v }));
@@ -245,8 +291,18 @@ export function SanPhamForm({
       const db = supabase();
       const res = f.id ? await db.from("san_pham").update(row).eq("id", f.id).select().single() : await db.from("san_pham").insert(row).select().single();
       if (res.error) throw res.error;
+      const sp = res.data as SanPham;
+      if (anhMoi) {
+        try {
+          sp.hinh_anh = await luuAnhSanPham(sp.id, anhMoi, f.id ? f.hinh_anh : null);
+        } catch (e) {
+          await taiLaiDanhMuc();
+          setF((x) => ({ ...x, ...sp }));
+          throw new Error(`Đã lưu vật tư nhưng chưa lưu được ảnh: ${loiDeHieu(e)}`);
+        }
+      }
       await taiLaiDanhMuc();
-      onSaved(res.data as SanPham);
+      onSaved(sp);
     } catch (e) {
       setLoi(loiDeHieu(e));
     } finally {
@@ -262,22 +318,27 @@ export function SanPhamForm({
     onClose();
   }
 
+  const nccOpts = ncc.map((n) => ({ value: n.id, label: n.ten, sub: n.ma }));
+
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={f.id ? `Sửa ${f.ma_sp}` : "Thêm sản phẩm / vật tư"}
+      wide
+      icon={Package}
+      title={f.id ? "Sửa vật tư" : "Thêm mới vật tư"}
+      ma={f.id ? f.ma_sp : "Mã tự sinh"}
       footer={
         <>
           {f.id && laAdmin && <Button variant="danger" className="mr-auto" onClick={xoa}>Xóa</Button>}
           <Button variant="outline" onClick={onClose}>Đóng</Button>
-          <Button onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : "Lưu"}</Button>
+          <Button onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : "Lưu vật tư"}</Button>
         </>
       }
     >
-      <div className="space-y-3">
+      <div className="space-y-4">
         {!f.id && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-orange-50 p-3 text-sm text-orange-800">
+          <KhoiAi>
             <PhotoReader
               mucDich="san_pham"
               label="Chụp ảnh tem / báo giá"
@@ -298,68 +359,107 @@ export function SanPhamForm({
                 }));
               }}
             />
-            <span>AI đọc ảnh và điền sẵn.</span>
-          </div>
+            <span>AI đọc tem nhãn / báo giá và điền sẵn các ô bên dưới.</span>
+          </KhoiAi>
         )}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Tên sản phẩm" required className="sm:col-span-2">
-            <Input value={f.ten_sp ?? ""} onChange={(e) => set("ten_sp", e.target.value)} />
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Field label="Mã VT nội bộ" icon={Tag} aside={f.id ? undefined : "Mã mới"}>
+            <Input value={f.ma_sp ?? ""} readOnly disabled placeholder="Tự sinh khi lưu (VTxxxx)" className="font-mono font-semibold" />
           </Field>
-          <Field label="Nhóm hàng" required>
+          <Field label="Nhóm hàng M&E" icon={Layers} required>
             <Select value={f.nhom_hang_id ?? ""} onChange={(e) => setF((x) => ({ ...x, nhom_hang_id: Number(e.target.value), nhom_con_id: null, con2_ten: "" }))}>
               {dm.nhomHang.map((n) => <option key={n.id} value={n.id}>{n.ten}</option>)}
             </Select>
           </Field>
-          <Field label="Nhóm con">
+          <Field label="Hạng mục (nhóm con)">
             <Select value={f.nhom_con_id ?? ""} onChange={(e) => setF((x) => ({ ...x, nhom_con_id: e.target.value ? Number(e.target.value) : null, con2_ten: "" }))}>
               <option value="">— Không chọn —</option>
               {nhomCon.map((n) => <option key={n.id} value={n.id}>{n.ten}</option>)}
             </Select>
           </Field>
-          <Field label="Đơn vị tính" required>
-            <Input list="ds-dvt" value={f.dvt_ten ?? ""} onChange={(e) => set("dvt_ten", e.target.value)} />
-            <datalist id="ds-dvt">{dm.dvt.map((d) => <option key={d.id} value={d.ten} />)}</datalist>
+          <Field label="Tên sản phẩm / vật tư" required className="sm:col-span-3">
+            <Input value={f.ten_sp ?? ""} onChange={(e) => set("ten_sp", e.target.value)} placeholder="VD: Ắc quy khô 12V 7.2Ah / Đầu phun Sprinkler Tyco / Cáp đồng CADIVI..." />
           </Field>
-          <Field label="Nhóm con 2 / nhà sản xuất">
+          <Field label="Mã thiết bị / model sản phẩm (part number)" icon={Barcode} aside="Theo catalogue hoặc tem nhãn hãng" className="sm:col-span-3">
             <Input
-              list="ds-nhom-con-2"
-              value={f.con2_ten ?? ""}
-              disabled={!f.nhom_con_id}
-              placeholder={f.nhom_con_id ? "VD: Schneider, LS... (gõ tên mới để thêm)" : "Chọn nhóm con trước"}
-              onChange={(e) => set("con2_ten", e.target.value)}
+              value={f.ma_hang_ncc ?? ""}
+              onChange={(e) => set("ma_hang_ncc", e.target.value)}
+              placeholder="VD: WP7.2-12 (Ắc quy) / TY3251 / CXV-3x120 / FM-200-120L..."
+              className="font-mono"
             />
-            <datalist id="ds-nhom-con-2">
-              {dm.nhomCon2.filter((h) => h.nhom_con_id === f.nhom_con_id && h.hoat_dong).map((h) => <option key={h.id} value={h.ten} />)}
-            </datalist>
-          </Field>
-          <Field label="Quy cách / model">
-            <Input value={f.thong_so ?? ""} onChange={(e) => set("thong_so", e.target.value)} />
-          </Field>
-          <Field label="NCC mặc định">
-            <Select value={f.ncc_mac_dinh_id ?? ""} onChange={(e) => set("ncc_mac_dinh_id", e.target.value ? Number(e.target.value) : null)}>
-              <option value="">— Không chọn —</option>
-              {ncc.map((n) => <option key={n.id} value={n.id}>{n.ten}</option>)}
-            </Select>
-          </Field>
-          <Field label="Mã hàng của NCC">
-            <Input value={f.ma_hang_ncc ?? ""} onChange={(e) => set("ma_hang_ncc", e.target.value)} />
-          </Field>
-          <Field label="Giá nhập gần nhất">
-            <Input type="number" min={0} value={f.gia_nhap_gan_nhat ?? ""} onChange={(e) => set("gia_nhap_gan_nhat", e.target.value)} />
-          </Field>
-          <Field label="Giá bán">
-            <Input type="number" min={0} value={f.gia_ban ?? ""} onChange={(e) => set("gia_ban", e.target.value)} />
-          </Field>
-          <Field label="Tồn tối thiểu">
-            <Input type="number" min={0} value={f.ton_toi_thieu ?? 0} onChange={(e) => set("ton_toi_thieu", e.target.value)} />
-          </Field>
-          <Field label="Trạng thái">
-            <Select value={f.trang_thai ?? "Đang dùng"} onChange={(e) => set("trang_thai", e.target.value)}>
-              <option>Đang dùng</option>
-              <option>Ngừng</option>
-            </Select>
           </Field>
         </div>
+
+        <FormSection tone="blue">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Field label="Đơn vị tính (ĐVT)" icon={Ruler} required hint="Đơn vị theo dõi xuất / nhập">
+              <Input list="ds-dvt" value={f.dvt_ten ?? ""} onChange={(e) => set("dvt_ten", e.target.value)} placeholder="Cái, Mét, Bộ..." />
+              <datalist id="ds-dvt">{dm.dvt.map((d) => <option key={d.id} value={d.ten} />)}</datalist>
+            </Field>
+            <Field label="Cảnh báo tồn tối thiểu" icon={Boxes} hint="Cảnh báo khi tồn kho ≤ mức này">
+              <Input type="number" min={0} value={f.ton_toi_thieu ?? 0} onChange={(e) => set("ton_toi_thieu", e.target.value)} />
+            </Field>
+            <Field label="Trạng thái" hint="Ngừng: ẩn khỏi danh sách chọn khi lập đơn">
+              <Select value={f.trang_thai ?? "Đang dùng"} onChange={(e) => set("trang_thai", e.target.value)}>
+                <option>Đang dùng</option>
+                <option>Ngừng</option>
+              </Select>
+            </Field>
+          </div>
+        </FormSection>
+
+        <FormSection tone="white">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Nhà cung cấp" icon={Store}>
+              <Combobox options={nccOpts} value={f.ncc_mac_dinh_id} onChange={(v) => set("ncc_mac_dinh_id", v ? Number(v) : null)} placeholder="Gõ hoặc chọn từ bảng nhà cung cấp..." />
+            </Field>
+            <Field label="Thương hiệu / hãng (nhóm con 2)" icon={Factory} hint={f.nhom_con_id ? "Gõ tên mới để thêm vào danh mục" : "Chọn hạng mục (nhóm con) trước"}>
+              <Input
+                list="ds-nhom-con-2"
+                value={f.con2_ten ?? ""}
+                disabled={!f.nhom_con_id}
+                placeholder="VD: CADIVI, Schneider, Viking, Tyco..."
+                onChange={(e) => set("con2_ten", e.target.value)}
+              />
+              <datalist id="ds-nhom-con-2">
+                {dm.nhomCon2.filter((h) => h.nhom_con_id === f.nhom_con_id && h.hoat_dong).map((h) => <option key={h.id} value={h.ten} />)}
+              </datalist>
+            </Field>
+          </div>
+        </FormSection>
+
+        <FormSection tone="green" title="Đơn giá" icon={CircleDollarSign} note="VNĐ, chưa gồm VAT">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Giá nhập gần nhất">
+              <div className="relative">
+                <Input type="number" min={0} value={f.gia_nhap_gan_nhat ?? ""} onChange={(e) => set("gia_nhap_gan_nhat", e.target.value)} placeholder="VD: 694000 (để trống nếu báo giá sau)" className="pr-12" />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">VNĐ</span>
+              </div>
+            </Field>
+            <Field label="Giá bán">
+              <div className="relative">
+                <Input type="number" min={0} value={f.gia_ban ?? ""} onChange={(e) => set("gia_ban", e.target.value)} placeholder="Để trống nếu chưa có" className="pr-12" />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">VNĐ</span>
+              </div>
+            </Field>
+          </div>
+        </FormSection>
+
+        <Field label="Quy cách & tiêu chuẩn kỹ thuật" icon={ClipboardList}>
+          <Textarea value={f.thong_so ?? ""} onChange={(e) => set("thong_so", e.target.value)} placeholder="Thông số, cấp điện áp, tiêu chuẩn kiểm định, link catalogue..." />
+        </Field>
+
+        <FormSection
+          tone="gray"
+          title="Hình ảnh nhận dạng & cắt cúp tại cửa sổ"
+          icon={Scissors}
+          note={<span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-semibold text-blue-700">Hỗ trợ dán (Ctrl+V) & cắt trực tiếp</span>}
+        >
+          {open && <KhungAnh key={f.id ?? "moi"} anhHienTai={f.hinh_anh} onChange={setAnhMoi} />}
+          {anhMoi && <div className="mt-2 text-center text-xs font-semibold text-orange-600"><ImageIcon size={12} className="mr-1 inline" />Ảnh mới sẽ được lưu khi bấm “Lưu vật tư”.</div>}
+        </FormSection>
+
         <ErrorBox msg={loi} />
       </div>
     </Modal>

@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { Activity, Building2, CalendarDays, FileText, HardHat, MapPin, Pencil, Plus, UserRound } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, fmtTien, loiDeHieu } from "@/lib/format";
 import type { DuAn } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { Combobox } from "@/components/combobox";
-import { Button, Card, Empty, ErrorBox, Field, Input, Modal, Pill, SectionHeader, Select, Table, Td, Th, Textarea, type PillColor } from "@/components/ui";
+import { Button, Card, Empty, ErrorBox, Field, FormSection, Input, Modal, Pill, SectionHeader, Select, Table, Td, Th, Textarea, type PillColor } from "@/components/ui";
 
 const TT: DuAn["trang_thai"][] = ["Chuẩn bị", "Đang thi công", "Tạm dừng", "Hoàn thành"];
 const mauTT: Record<string, PillColor> = { "Chuẩn bị": "gray", "Đang thi công": "blue", "Tạm dừng": "orange", "Hoàn thành": "green" };
@@ -134,44 +134,56 @@ export default function DuAnPage() {
       <Modal
         open={!!form}
         onClose={() => setForm(null)}
-        title={form?.id ? `Sửa ${form.ma_du_an}` : "Thêm dự án"}
+        icon={HardHat}
+        title={form?.id ? "Sửa dự án / công trình" : "Thêm mới dự án / công trình"}
+        ma={form?.id ? form.ma_du_an : "Mã tự sinh"}
         footer={
           <>
             {form?.id && <Button variant="danger" className="mr-auto" onClick={xoa}>Xóa</Button>}
             <Button variant="outline" onClick={() => setForm(null)}>Đóng</Button>
-            <Button onClick={luu}>Lưu</Button>
+            <Button onClick={luu}>Lưu dự án</Button>
           </>
         }
       >
         {form && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Tên dự án" required className="sm:col-span-2">
-              <Input value={form.ten_du_an ?? ""} onChange={(e) => setForm({ ...form, ten_du_an: e.target.value })} />
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Field label="Tên dự án / công trình" icon={HardHat} required className="sm:col-span-2">
+                <Input value={form.ten_du_an ?? ""} onChange={(e) => setForm({ ...form, ten_du_an: e.target.value })} placeholder="VD: Cải tạo nhà xưởng Coherent DS3-4" />
+              </Field>
+              <Field label="Trạng thái" icon={Activity}>
+                <Select value={form.trang_thai} onChange={(e) => setForm({ ...form, trang_thai: e.target.value as DuAn["trang_thai"] })}>
+                  {TT.map((t) => <option key={t}>{t}</option>)}
+                </Select>
+              </Field>
+              <Field label="Khách hàng / chủ đầu tư" icon={Building2} required className="sm:col-span-3" hint="Chọn từ danh sách NCC / Khách hàng">
+                <Combobox options={khachHang} value={form.khach_hang_id} onChange={(v) => setForm({ ...form, khach_hang_id: v ? Number(v) : undefined })} placeholder="Gõ hoặc chọn khách hàng..." />
+              </Field>
+            </div>
+            <FormSection tone="yellow" title="Công trường" icon={MapPin}>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Địa chỉ công trình" className="sm:col-span-2">
+                  <Input value={form.dia_chi_site ?? ""} onChange={(e) => setForm({ ...form, dia_chi_site: e.target.value })} placeholder="VD: KCN VSIP 3, Tân Uyên, Bình Dương" />
+                </Field>
+                <Field label="Chỉ huy trưởng (CHT)" icon={UserRound} className="sm:col-span-2">
+                  <Input value={form.chi_huy_truong ?? ""} onChange={(e) => setForm({ ...form, chi_huy_truong: e.target.value })} placeholder="Họ tên CHT phụ trách công trường" />
+                </Field>
+              </div>
+            </FormSection>
+            <FormSection tone="blue" title="Tiến độ" icon={CalendarDays}>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Ngày bắt đầu">
+                  <Input type="date" value={form.ngay_bat_dau ?? ""} onChange={(e) => setForm({ ...form, ngay_bat_dau: e.target.value })} />
+                </Field>
+                <Field label="Ngày kết thúc" hint="Dự kiến bàn giao">
+                  <Input type="date" value={form.ngay_ket_thuc ?? ""} onChange={(e) => setForm({ ...form, ngay_ket_thuc: e.target.value })} />
+                </Field>
+              </div>
+            </FormSection>
+            <Field label="Ghi chú" icon={FileText}>
+              <Textarea value={form.ghi_chu ?? ""} onChange={(e) => setForm({ ...form, ghi_chu: e.target.value })} placeholder="Giá trị hợp đồng, phạm vi M&E..." />
             </Field>
-            <Field label="Khách hàng" required className="sm:col-span-2">
-              <Combobox options={khachHang} value={form.khach_hang_id} onChange={(v) => setForm({ ...form, khach_hang_id: v ? Number(v) : undefined })} placeholder="Chọn khách hàng..." />
-            </Field>
-            <Field label="Địa chỉ công trình" className="sm:col-span-2">
-              <Input value={form.dia_chi_site ?? ""} onChange={(e) => setForm({ ...form, dia_chi_site: e.target.value })} />
-            </Field>
-            <Field label="Chỉ huy trưởng (CHT)" className="sm:col-span-2">
-              <Input value={form.chi_huy_truong ?? ""} onChange={(e) => setForm({ ...form, chi_huy_truong: e.target.value })} />
-            </Field>
-            <Field label="Ngày bắt đầu">
-              <Input type="date" value={form.ngay_bat_dau ?? ""} onChange={(e) => setForm({ ...form, ngay_bat_dau: e.target.value })} />
-            </Field>
-            <Field label="Ngày kết thúc">
-              <Input type="date" value={form.ngay_ket_thuc ?? ""} onChange={(e) => setForm({ ...form, ngay_ket_thuc: e.target.value })} />
-            </Field>
-            <Field label="Trạng thái">
-              <Select value={form.trang_thai} onChange={(e) => setForm({ ...form, trang_thai: e.target.value as DuAn["trang_thai"] })}>
-                {TT.map((t) => <option key={t}>{t}</option>)}
-              </Select>
-            </Field>
-            <Field label="Ghi chú" className="sm:col-span-2">
-              <Textarea value={form.ghi_chu ?? ""} onChange={(e) => setForm({ ...form, ghi_chu: e.target.value })} />
-            </Field>
-            <div className="sm:col-span-2"><ErrorBox msg={loi} /></div>
+            <ErrorBox msg={loi} />
           </div>
         )}
       </Modal>

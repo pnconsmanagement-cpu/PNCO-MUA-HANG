@@ -38,7 +38,7 @@ export function Button({
 }
 
 const inputCls =
-  "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100";
+  "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100 disabled:text-slate-500";
 
 // mặc định rộng hết ô; truyền className có "w-..." để đặt độ rộng khác
 const rong = (c?: string) => (c && /(^|\s)w-/.test(c) ? "" : "w-full");
@@ -53,15 +53,82 @@ export function Select(p: SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...p} className={cx(inputCls, "pr-8", rong(p.className), p.className)} />;
 }
 
-export function Field({ label, children, className, required }: { label: string; children: ReactNode; className?: string; required?: boolean }) {
+export function Field({
+  label,
+  children,
+  className,
+  required,
+  icon: Icon,
+  hint,
+  aside,
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+  required?: boolean;
+  /** icon nhỏ trước nhãn */
+  icon?: LucideIcon;
+  /** dòng gợi ý nhỏ dưới ô nhập */
+  hint?: ReactNode;
+  /** chữ nhỏ bên phải nhãn (VD: "Mã mới", "Theo catalogue") */
+  aside?: ReactNode;
+}) {
   return (
-    <label className={cx("block", className)}>
-      <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-        {label}
-        {required && <span className="text-red-500"> *</span>}
+    <label className={cx("block min-w-0", className)}>
+      <span className="mb-1.5 flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-navy-800">
+        {Icon && <Icon size={14} className="shrink-0 text-blue-600" />}
+        <span className="min-w-0 truncate">
+          {label}
+          {required && <span className="text-red-500"> *</span>}
+        </span>
+        {aside && <span className="ml-auto shrink-0 text-[10px] font-semibold italic normal-case tracking-normal text-slate-400">{aside}</span>}
       </span>
       {children}
+      {hint && <span className="mt-1 block text-[11px] leading-tight text-slate-400">{hint}</span>}
     </label>
+  );
+}
+
+type SectionTone = "blue" | "green" | "yellow" | "gray" | "orange" | "purple" | "white";
+const sectionStyles: Record<SectionTone, { box: string; title: string }> = {
+  blue: { box: "border-blue-100 bg-blue-50/50", title: "text-blue-800" },
+  green: { box: "border-green-200 bg-green-50/50", title: "text-green-700" },
+  yellow: { box: "border-amber-200 bg-amber-50/40", title: "text-amber-800" },
+  gray: { box: "border-slate-200 bg-slate-50/70", title: "text-navy-800" },
+  orange: { box: "border-orange-200 bg-orange-50/50", title: "text-orange-700" },
+  purple: { box: "border-violet-200 bg-violet-50/40", title: "text-violet-800" },
+  white: { box: "border-slate-200 bg-white", title: "text-navy-800" },
+};
+
+/** Khối nhóm các ô nhập trong form: viền bo tròn, nền màu nhạt theo loại thông tin */
+export function FormSection({
+  tone = "gray",
+  title,
+  icon: Icon,
+  note,
+  children,
+  className,
+}: {
+  tone?: SectionTone;
+  title?: string;
+  icon?: LucideIcon;
+  /** chữ nhỏ bên phải tiêu đề */
+  note?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  const st = sectionStyles[tone];
+  return (
+    <section className={cx("rounded-xl border p-3 sm:p-4", st.box, className)}>
+      {title && (
+        <div className="mb-3 flex items-center gap-1.5">
+          {Icon && <Icon size={15} className={cx("shrink-0", st.title)} />}
+          <span className={cx("text-[12px] font-bold uppercase tracking-wide", st.title)}>{title}</span>
+          {note && <span className="ml-auto text-[11px] font-medium text-slate-500">{note}</span>}
+        </div>
+      )}
+      {children}
+    </section>
   );
 }
 
@@ -224,6 +291,8 @@ export function Modal({
   children,
   footer,
   wide,
+  icon: Icon,
+  ma,
 }: {
   open: boolean;
   onClose: () => void;
@@ -231,6 +300,10 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  /** icon trước tiêu đề */
+  icon?: LucideIcon;
+  /** mã hiện trong ngoặc vuông sau tiêu đề, VD: VT0147 */
+  ma?: string | null;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -240,19 +313,23 @@ export function Modal({
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy-950/50 backdrop-blur-[1px] sm:items-center sm:p-4" onMouseDown={onClose}>
       <div
-        className={cx("flex max-h-[95vh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl", wide ? "sm:max-w-4xl" : "sm:max-w-xl")}
+        className={cx("flex max-h-[95vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl", wide ? "sm:max-w-4xl" : "sm:max-w-2xl")}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-          <h3 className="font-bold text-slate-800">{title}</h3>
-          <button onClick={onClose} className="rounded-lg p-1 text-slate-500 hover:bg-slate-100" aria-label="Đóng">
-            <X size={18} />
+        <div className="flex items-center gap-2.5 bg-navy-900 px-5 py-3.5 text-white">
+          {Icon && <Icon size={20} className="shrink-0 text-sky-400" />}
+          <h3 className="min-w-0 flex-1 truncate text-[15px] font-bold">
+            {title}
+            {ma && <span className="ml-1.5 text-sky-300">[{ma}]</span>}
+          </h3>
+          <button onClick={onClose} className="rounded-lg p-1 text-slate-300 hover:bg-white/10 hover:text-white" aria-label="Đóng">
+            <X size={20} />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">{footer}</div>}
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
+        {footer && <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">{footer}</div>}
       </div>
     </div>
   );
