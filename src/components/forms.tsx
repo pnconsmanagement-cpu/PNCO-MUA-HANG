@@ -155,7 +155,18 @@ export function DoiTacForm({
 // ---------------------------------------------------------------------------
 // Form Sản phẩm / vật tư
 // ---------------------------------------------------------------------------
-type SanPhamNhap = Partial<SanPham> & { dvt_ten?: string; anh_chung_tu_id?: number | null };
+type SanPhamNhap = Partial<SanPham> & { dvt_ten?: string; con2_ten?: string; anh_chung_tu_id?: number | null };
+
+/** Tìm id nhóm con 2 (nhà sản xuất) theo tên trong 1 nhóm con 1; chưa có thì thêm mới. Bỏ trống → null */
+export async function layNhomCon2Id(ten: string | undefined, nhomConId: number | null | undefined, ds: { id: number; ten: string; nhom_con_id: number }[]): Promise<number | null> {
+  const t = (ten ?? "").trim();
+  if (!t || !nhomConId) return null;
+  const co = ds.find((d) => d.nhom_con_id === nhomConId && d.ten.toLowerCase() === t.toLowerCase());
+  if (co) return co.id;
+  const { data, error } = await supabase().from("nhom_hang_con_2").insert({ ten: t, nhom_con_id: nhomConId }).select("id").single();
+  if (error) throw error;
+  return data.id;
+}
 
 /** Tìm id đơn vị tính theo tên; chưa có thì thêm mới */
 export async function layDvtId(ten: string, ds: { id: number; ten: string }[]): Promise<number> {
@@ -197,9 +208,10 @@ export function SanPhamForm({
       ...b,
       nhom_hang_id: b.nhom_hang_id ?? dm.nhomHang[0]?.id,
       dvt_ten: b.dvt_ten ?? dm.dvt.find((d) => d.id === b.dvt_id)?.ten ?? "Cái",
+      con2_ten: b.con2_ten ?? dm.nhomCon2.find((h) => h.id === b.nhom_con2_id)?.ten ?? "",
     });
     setLoi(null);
-  }, [banDau, open, dm.nhomHang, dm.dvt]);
+  }, [banDau, open, dm.nhomHang, dm.dvt, dm.nhomCon2]);
 
   const set = (k: keyof SanPhamNhap, v: unknown) => setF((x) => ({ ...x, [k]: v }));
   const nhomCon = dm.nhomCon.filter((c) => c.nhom_hang_id === f.nhom_hang_id && (c.hoat_dong || c.id === f.nhom_con_id));
@@ -213,12 +225,14 @@ export function SanPhamForm({
     setLoi(null);
     try {
       const dvtId = await layDvtId(f.dvt_ten, dm.dvt);
+      const con2Id = await layNhomCon2Id(f.con2_ten, f.nhom_con_id, dm.nhomCon2);
       const num = (v: unknown) => (v === "" || v == null ? null : Number(v));
       const row = {
         ten_sp: f.ten_sp.trim(),
         nhom_hang_id: f.nhom_hang_id,
         nhom_con_id: f.nhom_con_id || null,
         dvt_id: dvtId,
+        nhom_con2_id: con2Id,
         thong_so: f.thong_so || null,
         ma_hang_ncc: f.ma_hang_ncc || null,
         ncc_mac_dinh_id: f.ncc_mac_dinh_id || null,
@@ -292,12 +306,12 @@ export function SanPhamForm({
             <Input value={f.ten_sp ?? ""} onChange={(e) => set("ten_sp", e.target.value)} />
           </Field>
           <Field label="Nhóm hàng" required>
-            <Select value={f.nhom_hang_id ?? ""} onChange={(e) => setF((x) => ({ ...x, nhom_hang_id: Number(e.target.value), nhom_con_id: null }))}>
+            <Select value={f.nhom_hang_id ?? ""} onChange={(e) => setF((x) => ({ ...x, nhom_hang_id: Number(e.target.value), nhom_con_id: null, con2_ten: "" }))}>
               {dm.nhomHang.map((n) => <option key={n.id} value={n.id}>{n.ten}</option>)}
             </Select>
           </Field>
           <Field label="Nhóm con">
-            <Select value={f.nhom_con_id ?? ""} onChange={(e) => set("nhom_con_id", e.target.value ? Number(e.target.value) : null)}>
+            <Select value={f.nhom_con_id ?? ""} onChange={(e) => setF((x) => ({ ...x, nhom_con_id: e.target.value ? Number(e.target.value) : null, con2_ten: "" }))}>
               <option value="">— Không chọn —</option>
               {nhomCon.map((n) => <option key={n.id} value={n.id}>{n.ten}</option>)}
             </Select>
@@ -306,7 +320,19 @@ export function SanPhamForm({
             <Input list="ds-dvt" value={f.dvt_ten ?? ""} onChange={(e) => set("dvt_ten", e.target.value)} />
             <datalist id="ds-dvt">{dm.dvt.map((d) => <option key={d.id} value={d.ten} />)}</datalist>
           </Field>
-          <Field label="Quy cách / model / hãng">
+          <Field label="Nhóm con 2 / nhà sản xuất">
+            <Input
+              list="ds-nhom-con-2"
+              value={f.con2_ten ?? ""}
+              disabled={!f.nhom_con_id}
+              placeholder={f.nhom_con_id ? "VD: Schneider, LS... (gõ tên mới để thêm)" : "Chọn nhóm con trước"}
+              onChange={(e) => set("con2_ten", e.target.value)}
+            />
+            <datalist id="ds-nhom-con-2">
+              {dm.nhomCon2.filter((h) => h.nhom_con_id === f.nhom_con_id && h.hoat_dong).map((h) => <option key={h.id} value={h.ten} />)}
+            </datalist>
+          </Field>
+          <Field label="Quy cách / model">
             <Input value={f.thong_so ?? ""} onChange={(e) => set("thong_so", e.target.value)} />
           </Field>
           <Field label="NCC mặc định">

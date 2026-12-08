@@ -2,11 +2,12 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase/client";
-import type { DanhMuc, DoiTac, DuAn, HangMucChiTieu, NhanVien, NhomCon, SanPham, ViTriKho } from "@/lib/types";
+import type { DanhMuc, DoiTac, DuAn, HangMucChiTieu, NhanVien, NhomCon, NhomCon2, SanPham, ViTriKho } from "@/lib/types";
 
 export type DanhMucChung = {
   nhomHang: DanhMuc[];
   nhomCon: NhomCon[];
+  nhomCon2: NhomCon2[];
   dvt: DanhMuc[];
   kho: ViTriKho[];
   hangMucChiTieu: HangMucChiTieu[];
@@ -34,11 +35,11 @@ export function useApp() {
   return c;
 }
 
-const rong: DanhMucChung = { nhomHang: [], nhomCon: [], dvt: [], kho: [], hangMucChiTieu: [], nhanVien: [], doiTac: [], duAn: [], sanPham: [] };
+const rong: DanhMucChung = { nhomHang: [], nhomCon: [], nhomCon2: [], dvt: [], kho: [], hangMucChiTieu: [], nhanVien: [], doiTac: [], duAn: [], sanPham: [] };
 
 export async function taiDanhMuc(): Promise<DanhMucChung> {
   const db = supabase();
-  const [nh, nc, dvt, kho, hm, nv, dt, da, sp] = await Promise.all([
+  const [nh, nc, dvt, kho, hm, nv, dt, da, sp, nc2] = await Promise.all([
     db.from("nhom_hang").select("*").order("id"),
     db.from("nhom_hang_con").select("*").order("nhom_hang_id").order("thu_tu"),
     db.from("don_vi_tinh").select("*").order("id"),
@@ -48,10 +49,12 @@ export async function taiDanhMuc(): Promise<DanhMucChung> {
     db.from("doi_tac").select("*").order("ten"),
     db.from("du_an").select("*").order("ma_du_an", { ascending: false }),
     db.from("san_pham").select("*").order("ten_sp"),
+    db.from("nhom_hang_con_2").select("*").order("nhom_con_id").order("thu_tu").order("ten"),
   ]);
   return {
     nhomHang: nh.data ?? [],
     nhomCon: nc.data ?? [],
+    nhomCon2: nc2.data ?? [], // chưa chạy nâng cấp 04 thì bảng chưa có → rỗng
     dvt: dvt.data ?? [],
     kho: kho.data ?? [],
     hangMucChiTieu: hm.data ?? [],

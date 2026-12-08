@@ -23,6 +23,7 @@ export default function SanPhamPage() {
   const [tim, setTim] = useState("");
   const [nhom, setNhom] = useState("");
   const [nhomCon, setNhomCon] = useState("");
+  const [con2, setCon2] = useState("");
   const [tt, setTt] = useState("Đang dùng");
   const [che, setChe] = useState<"the" | "bang">("bang");
   const [form, setForm] = useState<Partial<SanPham> | null>(null);
@@ -46,15 +47,23 @@ export default function SanPhamPage() {
     const s = tim.trim().toLowerCase();
     return dm.sanPham.filter(
       (x) =>
-        (!s || `${x.ma_sp} ${x.ten_sp} ${x.thong_so ?? ""} ${x.ma_hang_ncc ?? ""}`.toLowerCase().includes(s)) &&
+        (!s || `${x.ma_sp} ${x.ten_sp} ${x.thong_so ?? ""} ${x.ma_hang_ncc ?? ""} ${tenHang(x.nhom_con2_id)}`.toLowerCase().includes(s)) &&
+        (!con2 || x.nhom_con2_id === Number(con2)) &&
         (!nhom || x.nhom_hang_id === Number(nhom)) &&
         (!nhomCon || x.nhom_con_id === Number(nhomCon)) &&
         (!tt || x.trang_thai === tt),
+    ).sort(
+      // Nhập sau nằm trên: theo thời gian tạo, cùng lúc thì mã lớn hơn ở trên (VT0146 → VT0001)
+      (a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "") || b.ma_sp.localeCompare(a.ma_sp, "vi", { numeric: true }),
     );
-  }, [dm.sanPham, tim, nhom, nhomCon, tt]);
+    function tenHang(id: number | null) {
+      return dm.nhomCon2.find((h) => h.id === id)?.ten ?? "";
+    }
+  }, [dm.sanPham, dm.nhomCon2, tim, nhom, nhomCon, con2, tt]);
 
   const tenNhom = (id: number) => dm.nhomHang.find((n) => n.id === id)?.ten ?? "";
   const tenCon = (id: number | null) => dm.nhomCon.find((n) => n.id === id)?.ten ?? "";
+  const tenCon2 = (id: number | null) => dm.nhomCon2.find((h) => h.id === id)?.ten ?? "";
   const tenDvt = (id: number) => dm.dvt.find((n) => n.id === id)?.ten ?? "";
 
   async function luuTuAnh() {
@@ -93,6 +102,7 @@ export default function SanPhamPage() {
   const tatCaChon = loc.length > 0 && chon.length === loc.length;
   const datHang = (ids: number[]) => router.push(`/don-hang/moi?loai=mua&sp=${ids.join(",")}`);
   const demNhom = (id: number) => dm.sanPham.filter((x) => x.nhom_hang_id === id && (!tt || x.trang_thai === tt)).length;
+  const demCon2 = (id: number) => dm.sanPham.filter((x) => x.nhom_con2_id === id && (!tt || x.trang_thai === tt)).length;
   const demCon = (id: number) => dm.sanPham.filter((x) => x.nhom_con_id === id && (!tt || x.trang_thai === tt)).length;
   const tenNcc = (id: number | null) => dm.doiTac.find((d) => d.id === id)?.ten ?? "";
 
@@ -147,6 +157,7 @@ export default function SanPhamPage() {
                   { tieu_de: "Tên", gia_tri: (r: SanPham) => r.ten_sp },
                   { tieu_de: "Nhóm", gia_tri: (r: SanPham) => tenNhom(r.nhom_hang_id) },
                   { tieu_de: "Nhóm con", gia_tri: (r: SanPham) => tenCon(r.nhom_con_id) },
+                  { tieu_de: "Nhóm con 2 / NSX", gia_tri: (r: SanPham) => tenCon2(r.nhom_con2_id) },
                   { tieu_de: "ĐVT", gia_tri: (r: SanPham) => tenDvt(r.dvt_id) },
                   { tieu_de: "Quy cách", gia_tri: (r: SanPham) => r.thong_so },
                   { tieu_de: "Nhà cung cấp", gia_tri: (r: SanPham) => tenNcc(r.ncc_mac_dinh_id) },
@@ -171,7 +182,7 @@ export default function SanPhamPage() {
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <Input placeholder="Tìm theo tên vật tư, mã SKU, quy cách kỹ thuật..." value={tim} onChange={(e) => setTim(e.target.value)} className="pl-9" />
           </div>
-          <Select className="w-56" value={nhom} onChange={(e) => { setNhom(e.target.value); setNhomCon(""); }}>
+          <Select className="w-56" value={nhom} onChange={(e) => { setNhom(e.target.value); setNhomCon(""); setCon2(""); }}>
             <option value="">Tất cả nhóm hàng ({dm.sanPham.filter((x) => !tt || x.trang_thai === tt).length})</option>
             {dm.nhomHang.map((n) => <option key={n.id} value={n.id}>{n.ten} ({demNhom(n.id)})</option>)}
           </Select>
@@ -186,16 +197,25 @@ export default function SanPhamPage() {
         <div className="space-y-1.5 border-b border-slate-200 px-3 py-2">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-slate-600"><Tag size={13} /> Lọc nhanh:</span>
-            <Chip on={!nhom} onClick={() => { setNhom(""); setNhomCon(""); }} label="Tất cả" n={dm.sanPham.filter((x) => !tt || x.trang_thai === tt).length} />
+            <Chip on={!nhom} onClick={() => { setNhom(""); setNhomCon(""); setCon2(""); }} label="Tất cả" n={dm.sanPham.filter((x) => !tt || x.trang_thai === tt).length} />
             {dm.nhomHang.map((n) => (
-              <Chip key={n.id} on={nhom === String(n.id)} onClick={() => { setNhom(String(n.id)); setNhomCon(""); }} label={n.ten} n={demNhom(n.id)} />
+              <Chip key={n.id} on={nhom === String(n.id)} onClick={() => { setNhom(String(n.id)); setNhomCon(""); setCon2(""); }} label={n.ten} n={demNhom(n.id)} />
             ))}
           </div>
           {nhom && dm.nhomCon.some((c) => c.nhom_hang_id === Number(nhom)) && (
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pl-[86px]">
               <Chip nho on={!nhomCon} onClick={() => setNhomCon("")} label="Mọi nhóm con" />
               {dm.nhomCon.filter((c) => c.nhom_hang_id === Number(nhom) && demCon(c.id) > 0).map((c) => (
-                <Chip nho key={c.id} on={nhomCon === String(c.id)} onClick={() => setNhomCon(String(c.id))} label={c.ten} n={demCon(c.id)} />
+                <Chip nho key={c.id} on={nhomCon === String(c.id)} onClick={() => { setNhomCon(String(c.id)); setCon2(""); }} label={c.ten} n={demCon(c.id)} />
+              ))}
+            </div>
+          )}
+          {nhomCon && dm.nhomCon2.some((c) => c.nhom_con_id === Number(nhomCon)) && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pl-[86px]">
+              <span className="shrink-0 text-[11px] font-semibold text-slate-400">↳ Nhóm con 2:</span>
+              <Chip nho on={!con2} onClick={() => setCon2("")} label="Tất cả" />
+              {dm.nhomCon2.filter((c) => c.nhom_con_id === Number(nhomCon) && demCon2(c.id) > 0).map((c) => (
+                <Chip nho key={c.id} on={con2 === String(c.id)} onClick={() => setCon2(String(c.id))} label={c.ten} n={demCon2(c.id)} />
               ))}
             </div>
           )}
@@ -249,7 +269,12 @@ export default function SanPhamPage() {
                             <div className="line-clamp-2 font-semibold leading-snug text-slate-900" title={x.ten_sp}>
                               {x.ten_sp} {x.nguon === "anh" && <Pill color="orange">ảnh</Pill>}
                             </div>
-                            {x.thong_so && <div className="line-clamp-1 text-xs text-slate-500" title={x.thong_so}>{x.thong_so}</div>}
+                            {(x.nhom_con2_id || x.thong_so) && (
+                              <div className="line-clamp-1 text-xs text-slate-500" title={x.thong_so ?? ""}>
+                                {x.nhom_con2_id && <span className="mr-1.5 rounded bg-indigo-50 px-1.5 py-px text-[11px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200">{tenCon2(x.nhom_con2_id)}</span>}
+                                {x.thong_so}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -311,7 +336,12 @@ export default function SanPhamPage() {
                       <div className="mt-0.5 line-clamp-2 font-semibold leading-snug" title={x.ten_sp}>{x.ten_sp}</div>
                     </div>
                   </div>
-                  {x.thong_so && <div className="mt-1 line-clamp-1 text-xs text-slate-500">{x.thong_so}</div>}
+                  {(x.nhom_con2_id || x.thong_so) && (
+                    <div className="mt-1 line-clamp-1 text-xs text-slate-500">
+                      {x.nhom_con2_id && <span className="mr-1.5 rounded bg-indigo-50 px-1.5 py-px text-[11px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200">{tenCon2(x.nhom_con2_id)}</span>}
+                      {x.thong_so}
+                    </div>
+                  )}
                   {ncc && <div className="mt-1.5 line-clamp-2 text-xs font-semibold text-orange-700" title={ncc}><Store size={12} className="mr-1 inline" />{gonTenCty(ncc)}</div>}
                   <div className="min-h-2 flex-1" />
                   <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs">

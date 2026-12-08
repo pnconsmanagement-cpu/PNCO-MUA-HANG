@@ -104,11 +104,14 @@ export default function DanhMucPage() {
   const { dm, laAdmin } = useApp();
   const [nhom, setNhom] = useState<number | null>(null);
   const nhomId = nhom ?? dm.nhomHang[0]?.id ?? null;
+  const [nhomCon, setNhomCon] = useState<number | null>(null);
   if (!laAdmin) return <ErrorBox msg="Chỉ admin xem được trang này." />;
   const con = dm.nhomCon.filter((c) => c.nhom_hang_id === nhomId);
+  const conId = con.some((c) => c.id === nhomCon) ? nhomCon : (con[0]?.id ?? null);
+  const con2 = dm.nhomCon2.filter((c) => c.nhom_con_id === conId);
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
       <DanhSach title="Nhóm hàng" bang="nhom_hang" items={dm.nhomHang} them={(ten) => ({ ten })} />
       <div className="space-y-2">
         <Select value={nhomId ?? ""} onChange={(e) => setNhom(Number(e.target.value))}>
@@ -121,6 +124,20 @@ export default function DanhMucPage() {
           coHoatDong
           mo_ta="Ẩn nhóm con không dùng nữa thay vì xóa, để sản phẩm cũ vẫn giữ nguyên."
           them={(ten) => (nhomId ? { ten, nhom_hang_id: nhomId, thu_tu: con.length + 1 } : null)}
+        />
+      </div>
+      <div className="space-y-2">
+        <Select value={conId ?? ""} onChange={(e) => setNhomCon(Number(e.target.value))} disabled={con.length === 0}>
+          {con.length === 0 && <option value="">Chưa có nhóm con 1</option>}
+          {con.map((c) => <option key={c.id} value={c.id}>Nhóm con 2 của: {c.ten}</option>)}
+        </Select>
+        <DanhSach
+          title="Nhóm con 2 / nhà sản xuất"
+          bang="nhom_hang_con_2"
+          items={con2}
+          coHoatDong
+          mo_ta="Thuộc nhóm con 1 đang chọn. VD: Điện → MCB → Schneider, LS, Mitsubishi."
+          them={(ten) => (conId ? { ten, nhom_con_id: conId, thu_tu: con2.length + 1 } : null)}
         />
       </div>
       <DanhSach
