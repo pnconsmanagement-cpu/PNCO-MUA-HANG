@@ -1,0 +1,270 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CheckCircle2, Eye, FileDown, Pencil, Plus, Printer, XCircle } from "lucide-react";
+import { supabase } from "@/lib/supabase/client";
+import { cuoiThang, dauThang, fmtNgay, fmtTien, homNay, loiDeHieu } from "@/lib/format";
+import { xuatExcel } from "@/lib/csv";
+import { useQueryParams } from "@/lib/use-query";
+import type { DonHangView } from "@/lib/types";
+import { useApp } from "@/components/app-context";
+import { Button, Card, cx, Empty, ErrorBox, Field, Input, Loading, Modal, SectionHeader, Select, Table, Td, Th, TrangThaiPill, ViewToggle } from "@/components/ui";
+
+type Tab = "Mua hàng" | "Bán hàng" | "";
+
+export default function DonHangPage() {
+  const { dm, laPhuTrach, laAdmin, toi, taiLaiDem } = useApp();
+  const q = useQueryParams();
+  const [tab, setTab] = useState<Tab>("Mua hàng");
+  const [tuNgay, setTuNgay] = useState(dauThang(-2));
+  const [denNgay, setDenNgay] = useState(cuoiThang());
+  const [nv, setNv] = useState("");
+  const [tt, setTt] = useState("");
+  const [duAn, setDuAn] = useState("");
+  const [tim, setTim] = useState("");
+  const [che, setChe] = useState<"the" | "bang">("bang");
+  const [rows, setRows] = useState<DonHangView[] | null>(null);
+  const [loi, setLoi] = useState<string | null>(null);
+  const [tiepNhan, setTiepNhan] = useState<DonHangView | null>(null);
+  const [ngayGiao, setNgayGiao] = useState(homNay());
+
+  useEffect(() => {
+    if (!q) return;
+    if (q.get("tt")) setTt(q.get("tt")!);
+    if (q.get("loai") === "ban") setTab("Bán hàng");
+    if (window.innerWidth < 768) setChe("the");
+  }, [q]);
+
+  const tai = useCallback(async () => {
+    setRows(null);
+    let r = supabase().from("v_don_hang").select("*").gte("ngay_dat", tuNgay).lte("ngay_dat", denNgay).order("ngay_dat", { ascending: false }).order("id", { ascending: false });
+    if (tab) r = r.eq("hang_muc", tab);
+    if (nv) r = r.eq("nguoi_lap_id", nv);
+    if (tt) r = r.eq("trang_thai_hien_thi", tt);
+    if (duAn) r = r.eq("du_an_id", duAn);
+    const { data, error } = await r.limit(2000);
+    if (error) setLoi(loiDeHieu(error));
+    setRows((data ?? []) as DonHangView[]);
+  }, [tab, tuNgay, denNgay, nv, tt, duAn]);
+
+  useEffect(() => {
+    if (!q) return;
+    tai();
+  }, [tai, q]);
+
+  const loc = useMemo(() => {
+    const s = tim.trim().toLowerCase();
+    if (!rows) return [];
+    if (!s) return rows;
+    return rows.filter((x) => `${x.so_don} ${x.ten_doi_tac} ${x.so_chung_tu_ncc ?? ""} ${x.ghi_chu ?? ""}`.toLowerCase().includes(s));
+  }, [rows, tim]);
+
+  const tong = loc.filter((x) => x.trang_thai !== "Đã hủy").reduce((s, x) => s + Number(x.tong_thanh_toan), 0);
+  const tenDuAn = (id: number | null) => dm.duAn.find((d) => d.id === id)?.ten_du_an ?? "";
+
+  async function xacNhanTiepNhan() {
+    if (!tiepNhan) return;
+    const { error } = await supabase().rpc("tiep_nhan_don", { p_don_hang_id: tiepNhan.id, p_han_giao: ngayGiao });
+    if (error) return setLoi(loiDeHieu(error));
+    setTiepNhan(null);
+    taiLaiDem();
+    tai();
+  }
+
+  async function huy(x: DonHangView) {
+    if (!confirm(`Hủy đơn ${x.so_don}?`)) return;
+    const { error } = await supabase().rpc("huy_don", { p_don_hang_id: x.id });
+    if (error) return setLoi(loiDeHieu(error));
+    taiLaiDem();
+    tai();
+  }
+
+  function xuat() {
+    xuatExcel(`don-hang-${tuNgay}-${denNgay}`, [
+      { tieu_de: "Số đơn", gia_tri: (r: DonHangView) => r.so_don },
+      { tieu_de: "Loại", gia_tri: (r: DonHangView) => r.hang_muc },
+      { tieu_de: "Đối tác", gia_tri: (r: DonHangView) => r.ten_doi_tac },
+      { tieu_de: "Ngày đặt", gia_tri: (r: DonHangView) => fmtNgay(r.ngay_dat) },
+      { tieu_de: "Ngày giao", gia_tri: (r: DonHangView) => fmtNgay(r.han_giao) },
+      { tieu_de: "Trạng thái", gia_tri: (r: DonHangView) => r.trang_thai_hien_thi },
+      { tieu_de: "Kho", gia_tri: (r: DonHangView) => r.vi_tri_kho },
+      { tieu_de: "Dự án", gia_tri: (r: DonHangView) => tenDuAn(r.du_an_id) },
+      { tieu_de: "Người lập", gia_tri: (r: DonHangView) => r.nguoi_lap },
+      { tieu_de: "Phụ trách", gia_tri: (r: DonHangView) => r.nguoi_phu_trach },
+      { tieu_de: "Tiền hàng", gia_tri: (r: DonHangView) => r.tien_hang },
+      { tieu_de: "VAT", gia_tri: (r: DonHangView) => r.tien_vat },
+      { tieu_de: "Tổng thanh toán", gia_tri: (r: DonHangView) => r.tong_thanh_toan },
+    ], loc);
+  }
+
+  const thaoTac = (x: DonHangView) => (
+    <div className="flex items-center gap-1">
+      <Link href={`/don-hang/${x.id}`} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Xem / sửa">
+        {x.trang_thai === "Mới" && (x.nguoi_lap_id === toi.id || laPhuTrach) ? <Pencil size={16} /> : <Eye size={16} />}
+      </Link>
+      <Link href={`/don-hang/${x.id}/in`} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title={x.hang_muc === "Mua hàng" ? "In phiếu nhập" : "In phiếu xuất"}>
+        <Printer size={16} />
+      </Link>
+      {laPhuTrach && x.trang_thai === "Mới" && (
+        <button
+          onClick={() => {
+            setNgayGiao(x.han_giao ?? homNay());
+            setTiepNhan(x);
+          }}
+          className="rounded p-1.5 text-green-600 hover:bg-green-50"
+          title="Tiếp nhận"
+        >
+          <CheckCircle2 size={16} />
+        </button>
+      )}
+      {x.trang_thai !== "Đã hủy" && ((x.trang_thai === "Mới" && x.nguoi_lap_id === toi.id) || laPhuTrach) && (
+        <button onClick={() => huy(x)} className="rounded p-1.5 text-red-500 hover:bg-red-50" title="Hủy đơn">
+          <XCircle size={16} />
+        </button>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
+          {([["Mua hàng", "Đơn mua"], ["Bán hàng", "Đơn bán"], ["", "Tất cả"]] as [Tab, string][]).map(([v, l]) => (
+            <button key={l} onClick={() => setTab(v)} className={cx("rounded-lg px-4 py-1.5 text-sm font-semibold", tab === v ? "bg-[#13294b] text-white" : "text-slate-600 hover:bg-slate-50")}>
+              {l}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <Link href="/don-hang/moi?loai=mua"><Button variant="green"><Plus size={16} /> Đơn mua</Button></Link>
+          <Link href="/don-hang/moi?loai=ban"><Button variant="primary"><Plus size={16} /> Đơn bán</Button></Link>
+        </div>
+      </div>
+
+      <Card>
+        <SectionHeader title={tab === "Bán hàng" ? "Danh sách đơn bán" : tab === "Mua hàng" ? "Danh sách đơn mua" : "Tất cả đơn hàng"} count={loc.length}>
+          <ViewToggle mode={che} onChange={setChe} />
+          <Button variant="outline" size="sm" onClick={xuat}><FileDown size={14} /> Xuất Excel</Button>
+        </SectionHeader>
+
+        <div className="grid grid-cols-2 gap-2 border-b border-slate-200 p-3 md:grid-cols-4 xl:grid-cols-7">
+          <Input placeholder="Tìm số đơn, đối tác..." value={tim} onChange={(e) => setTim(e.target.value)} className="col-span-2 md:col-span-4 xl:col-span-2" />
+          <Input type="date" value={tuNgay} onChange={(e) => setTuNgay(e.target.value)} title="Từ ngày" />
+          <Input type="date" value={denNgay} onChange={(e) => setDenNgay(e.target.value)} title="Đến ngày" />
+          <Select value={tt} onChange={(e) => setTt(e.target.value)}>
+            <option value="">Mọi trạng thái</option>
+            {["Mới", "Đang xử lý", "Đã giao", "Đã hủy"].map((t) => <option key={t}>{t}</option>)}
+          </Select>
+          <Select value={duAn} onChange={(e) => setDuAn(e.target.value)}>
+            <option value="">Mọi dự án</option>
+            {dm.duAn.map((d) => <option key={d.id} value={d.id}>{d.ma_du_an} – {d.ten_du_an}</option>)}
+          </Select>
+          {(laAdmin || laPhuTrach) && (
+            <Select value={nv} onChange={(e) => setNv(e.target.value)}>
+              <option value="">Mọi nhân viên</option>
+              {dm.nhanVien.map((n) => <option key={n.id} value={n.id}>{n.ho_ten}</option>)}
+            </Select>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2 px-3 py-2 text-xs">
+          {[
+            ["Tháng này", dauThang(), cuoiThang()],
+            ["Tháng trước", dauThang(-1), cuoiThang(-1)],
+            ["3 tháng", dauThang(-2), cuoiThang()],
+            ["Năm nay", `${new Date().getFullYear()}-01-01`, `${new Date().getFullYear()}-12-31`],
+          ].map(([l, a, b]) => (
+            <button key={l} onClick={() => { setTuNgay(a); setDenNgay(b); }} className={cx("rounded-full border px-2.5 py-1", tuNgay === a && denNgay === b ? "border-blue-600 bg-blue-50 text-blue-700" : "border-slate-300 text-slate-600 hover:bg-slate-50")}>
+              {l}
+            </button>
+          ))}
+          <span className="ml-auto self-center text-slate-500">
+            Tổng (trừ đơn hủy): <b className="text-slate-800">{fmtTien(tong)} đ</b>
+          </span>
+        </div>
+        <div className="px-3"><ErrorBox msg={loi} /></div>
+
+        {!rows ? (
+          <Loading />
+        ) : loc.length === 0 ? (
+          <Empty>Không có đơn nào trong khoảng thời gian này.</Empty>
+        ) : che === "bang" ? (
+          <Table>
+            <thead>
+              <tr>
+                <Th>Số đơn</Th>
+                <Th>Đối tác</Th>
+                <Th>Ngày đặt</Th>
+                <Th>Ngày giao</Th>
+                <Th>Kho</Th>
+                <Th>Dự án</Th>
+                <Th>Người lập</Th>
+                <Th className="text-right">Tổng tiền</Th>
+                <Th>Trạng thái</Th>
+                <Th>Thao tác</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {loc.map((x) => (
+                <tr key={x.id} className="hover:bg-slate-50">
+                  <Td>
+                    <Link href={`/don-hang/${x.id}`} className="font-semibold text-blue-700 hover:underline">{x.so_don}</Link>
+                    {!tab && <div className="text-xs text-slate-400">{x.hang_muc}</div>}
+                  </Td>
+                  <Td className="max-w-[220px] truncate">{x.ten_doi_tac}</Td>
+                  <Td>{fmtNgay(x.ngay_dat)}</Td>
+                  <Td>{fmtNgay(x.han_giao)}</Td>
+                  <Td>{x.vi_tri_kho}</Td>
+                  <Td className="max-w-[160px] truncate">{tenDuAn(x.du_an_id)}</Td>
+                  <Td>{x.nguoi_lap}</Td>
+                  <Td className="text-right font-semibold">{fmtTien(x.tong_thanh_toan)}</Td>
+                  <Td><TrangThaiPill t={x.trang_thai_hien_thi} /></Td>
+                  <Td>{thaoTac(x)}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 p-3 md:grid-cols-2 xl:grid-cols-3">
+            {loc.map((x) => (
+              <div key={x.id} className="rounded-xl border border-slate-200 p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <Link href={`/don-hang/${x.id}`} className="font-bold text-blue-700">{x.so_don}</Link>
+                  <TrangThaiPill t={x.trang_thai_hien_thi} />
+                </div>
+                <div className="mt-1 truncate text-sm font-medium">{x.ten_doi_tac}</div>
+                <div className="mt-1 text-xs text-slate-500">
+                  Đặt {fmtNgay(x.ngay_dat)}{x.han_giao && ` · Giao ${fmtNgay(x.han_giao)}`} · {x.vi_tri_kho}
+                </div>
+                <div className="text-xs text-slate-500">{x.nguoi_lap}{x.du_an_id && ` · ${tenDuAn(x.du_an_id)}`}</div>
+                <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2">
+                  <span className="font-bold">{fmtTien(x.tong_thanh_toan)} đ</span>
+                  {thaoTac(x)}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Modal
+        open={!!tiepNhan}
+        onClose={() => setTiepNhan(null)}
+        title={`Tiếp nhận đơn ${tiepNhan?.so_don ?? ""}`}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setTiepNhan(null)}>Đóng</Button>
+            <Button variant="green" onClick={xacNhanTiepNhan}>Tiếp nhận</Button>
+          </>
+        }
+      >
+        <p className="mb-3 text-sm text-slate-600">
+          Đơn chuyển sang <b>Đang xử lý</b>, bạn là người phụ trách. Qua ngày giao hàng, đơn tự thành <b>Đã giao</b> và được tính vào tồn kho.
+        </p>
+        <Field label="Ngày giao hàng" required>
+          <Input type="date" value={ngayGiao} min={tiepNhan?.ngay_dat} onChange={(e) => setNgayGiao(e.target.value)} />
+        </Field>
+      </Modal>
+    </div>
+  );
+}

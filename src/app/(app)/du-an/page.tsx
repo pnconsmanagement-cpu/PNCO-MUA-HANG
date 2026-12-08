@@ -1,0 +1,176 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { Pencil, Plus } from "lucide-react";
+import { supabase } from "@/lib/supabase/client";
+import { fmtNgay, fmtTien, loiDeHieu } from "@/lib/format";
+import type { DuAn } from "@/lib/types";
+import { useApp } from "@/components/app-context";
+import { Combobox } from "@/components/combobox";
+import { Button, Card, Empty, ErrorBox, Field, Input, Modal, Pill, SectionHeader, Select, Table, Td, Th, Textarea, type PillColor } from "@/components/ui";
+
+const TT: DuAn["trang_thai"][] = ["Chuẩn bị", "Đang thi công", "Tạm dừng", "Hoàn thành"];
+const mauTT: Record<string, PillColor> = { "Chuẩn bị": "gray", "Đang thi công": "blue", "Tạm dừng": "orange", "Hoàn thành": "green" };
+
+export default function DuAnPage() {
+  const { dm, laAdmin, taiLaiDanhMuc } = useApp();
+  const [tim, setTim] = useState("");
+  const [tt, setTt] = useState("");
+  const [form, setForm] = useState<Partial<DuAn> | null>(null);
+  const [loi, setLoi] = useState<string | null>(null);
+  const [chiTieu, setChiTieu] = useState<Record<number, number>>({});
+  const [muaHang, setMuaHang] = useState<Record<number, number>>({});
+
+  useEffect(() => {
+    const db = supabase();
+    db.from("chi_tieu").select("du_an_id,so_tien").then(({ data }) => {
+      const m: Record<number, number> = {};
+      for (const r of data ?? []) m[r.du_an_id] = (m[r.du_an_id] ?? 0) + Number(r.so_tien);
+      setChiTieu(m);
+    });
+    db.from("v_don_hang").select("du_an_id,tong_thanh_toan").eq("hang_muc", "Mua hàng").neq("trang_thai", "Đã hủy").not("du_an_id", "is", null).then(({ data }) => {
+      const m: Record<number, number> = {};
+      for (const r of data ?? []) m[r.du_an_id] = (m[r.du_an_id] ?? 0) + Number(r.tong_thanh_toan);
+      setMuaHang(m);
+    });
+  }, []);
+
+  const loc = useMemo(() => {
+    const s = tim.trim().toLowerCase();
+    return dm.duAn.filter((x) => (!tt || x.trang_thai === tt) && (!s || `${x.ma_du_an} ${x.ten_du_an} ${x.dia_chi_site ?? ""} ${tenKh(x.khach_hang_id)}`.toLowerCase().includes(s)));
+    function tenKh(id: number) {
+      return dm.doiTac.find((d) => d.id === id)?.ten ?? "";
+    }
+  }, [dm.duAn, dm.doiTac, tim, tt]);
+
+  const khachHang = dm.doiTac.filter((d) => d.loai !== "Nhà cung cấp").map((d) => ({ value: d.id, label: d.ten, sub: d.ma }));
+
+  async function luu() {
+    if (!form) return;
+    if (!form.ten_du_an?.trim() || !form.khach_hang_id) return setLoi("Nhập tên dự án và chọn khách hàng");
+    const row = {
+      ten_du_an: form.ten_du_an.trim(),
+      khach_hang_id: form.khach_hang_id,
+      dia_chi_site: form.dia_chi_site || null,
+      ngay_bat_dau: form.ngay_bat_dau || null,
+      ngay_ket_thuc: form.ngay_ket_thuc || null,
+      trang_thai: form.trang_thai ?? "Đang thi công",
+      ghi_chu: form.ghi_chu || null,
+    };
+    const db = supabase();
+    const { error } = form.id ? await db.from("du_an").update(row).eq("id", form.id) : await db.from("du_an").insert(row);
+    if (error) return setLoi(loiDeHieu(error));
+    await taiLaiDanhMuc();
+    setForm(null);
+  }
+
+  async function xoa() {
+    if (!form?.id || !confirm(`Xóa dự án ${form.ten_du_an}?`)) return;
+    const { error } = await supabase().from("du_an").delete().eq("id", form.id);
+    if (error) return setLoi(loiDeHieu(error));
+    await taiLaiDanhMuc();
+    setForm(null);
+  }
+
+  return (
+    <Card>
+      <SectionHeader title="Dự án / công trình" count={loc.length}>
+        {laAdmin && <Button size="sm" onClick={() => { setLoi(null); setForm({ trang_thai: "Đang thi công" }); }}><Plus size={14} /> Thêm dự án</Button>}
+      </SectionHeader>
+      <div className="grid grid-cols-1 gap-2 border-b border-slate-200 p-3 sm:grid-cols-3">
+        <Input placeholder="Tìm mã, tên dự án, khách hàng..." value={tim} onChange={(e) => setTim(e.target.value)} className="sm:col-span-2" />
+        <Select value={tt} onChange={(e) => setTt(e.target.value)}>
+          <option value="">Mọi trạng thái</option>
+          {TT.map((t) => <option key={t}>{t}</option>)}
+        </Select>
+      </div>
+      {loc.length === 0 ? (
+        <Empty>{laAdmin ? "Chưa có dự án. Thêm khách hàng trước, rồi bấm “Thêm dự án”." : "Chưa có dự án. Admin sẽ thêm dự án."}</Empty>
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <Th>Mã</Th>
+              <Th>Tên dự án</Th>
+              <Th>Khách hàng</Th>
+              <Th>Thời gian</Th>
+              <Th>Trạng thái</Th>
+              <Th className="text-right">Mua hàng</Th>
+              <Th className="text-right">Chi tiêu site</Th>
+              <Th></Th>
+            </tr>
+          </thead>
+          <tbody>
+            {loc.map((x) => (
+              <tr key={x.id} className="hover:bg-slate-50">
+                <Td className="font-medium">{x.ma_du_an}</Td>
+                <Td>
+                  <div>{x.ten_du_an}</div>
+                  {x.dia_chi_site && <div className="text-xs text-slate-500">{x.dia_chi_site}</div>}
+                </Td>
+                <Td>{dm.doiTac.find((d) => d.id === x.khach_hang_id)?.ten}</Td>
+                <Td className="text-xs">{fmtNgay(x.ngay_bat_dau)}{x.ngay_ket_thuc && ` → ${fmtNgay(x.ngay_ket_thuc)}`}</Td>
+                <Td><Pill color={mauTT[x.trang_thai]}>{x.trang_thai}</Pill></Td>
+                <Td className="text-right">
+                  <Link href={`/bao-cao?du_an=${x.id}`} className="hover:underline">{fmtTien(muaHang[x.id] ?? 0)}</Link>
+                </Td>
+                <Td className="text-right">
+                  <Link href={`/chi-tieu?du_an=${x.id}`} className="hover:underline">{fmtTien(chiTieu[x.id] ?? 0)}</Link>
+                </Td>
+                <Td>
+                  {laAdmin && (
+                    <button onClick={() => { setLoi(null); setForm(x); }} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Sửa"><Pencil size={16} /></button>
+                  )}
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+      {!laAdmin && <p className="px-4 py-2 text-xs text-slate-400">Số tiền là phần do bạn lập. Admin xem được tổng của cả công ty.</p>}
+
+      <Modal
+        open={!!form}
+        onClose={() => setForm(null)}
+        title={form?.id ? `Sửa ${form.ma_du_an}` : "Thêm dự án"}
+        footer={
+          <>
+            {form?.id && <Button variant="danger" className="mr-auto" onClick={xoa}>Xóa</Button>}
+            <Button variant="outline" onClick={() => setForm(null)}>Đóng</Button>
+            <Button onClick={luu}>Lưu</Button>
+          </>
+        }
+      >
+        {form && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Tên dự án" required className="sm:col-span-2">
+              <Input value={form.ten_du_an ?? ""} onChange={(e) => setForm({ ...form, ten_du_an: e.target.value })} />
+            </Field>
+            <Field label="Khách hàng" required className="sm:col-span-2">
+              <Combobox options={khachHang} value={form.khach_hang_id} onChange={(v) => setForm({ ...form, khach_hang_id: v ? Number(v) : undefined })} placeholder="Chọn khách hàng..." />
+            </Field>
+            <Field label="Địa chỉ công trình" className="sm:col-span-2">
+              <Input value={form.dia_chi_site ?? ""} onChange={(e) => setForm({ ...form, dia_chi_site: e.target.value })} />
+            </Field>
+            <Field label="Ngày bắt đầu">
+              <Input type="date" value={form.ngay_bat_dau ?? ""} onChange={(e) => setForm({ ...form, ngay_bat_dau: e.target.value })} />
+            </Field>
+            <Field label="Ngày kết thúc">
+              <Input type="date" value={form.ngay_ket_thuc ?? ""} onChange={(e) => setForm({ ...form, ngay_ket_thuc: e.target.value })} />
+            </Field>
+            <Field label="Trạng thái">
+              <Select value={form.trang_thai} onChange={(e) => setForm({ ...form, trang_thai: e.target.value as DuAn["trang_thai"] })}>
+                {TT.map((t) => <option key={t}>{t}</option>)}
+              </Select>
+            </Field>
+            <Field label="Ghi chú" className="sm:col-span-2">
+              <Textarea value={form.ghi_chu ?? ""} onChange={(e) => setForm({ ...form, ghi_chu: e.target.value })} />
+            </Field>
+            <div className="sm:col-span-2"><ErrorBox msg={loi} /></div>
+          </div>
+        )}
+      </Modal>
+    </Card>
+  );
+}
