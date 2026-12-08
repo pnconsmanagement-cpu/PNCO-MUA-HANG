@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CalendarClock, CheckCircle2, FileText, HardHat, Plus, Printer, ShoppingCart, Store, Tag, Trash2, Truck, Warehouse, XCircle } from "lucide-react";
+import { ArrowLeft, CalendarClock, CalendarDays, CheckCircle2, FileText, HardHat, ListChecks, Package, Percent, Plus, Printer, Search, ShoppingCart, Store, Trash2, Truck, Warehouse, X, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, fmtTien, homNay, loiDeHieu } from "@/lib/format";
 import { useQueryParams } from "@/lib/use-query";
@@ -12,7 +12,7 @@ import { useApp } from "@/components/app-context";
 import { Combobox } from "@/components/combobox";
 import { DoiTacForm, doiTacTuAnh, nhomTheoTen, SanPhamForm } from "@/components/forms";
 import { PhotoReader } from "@/components/photo-reader";
-import { Button, Card, ErrorBox, Field, FormSection, Input, Loading, Modal, Pill, SectionHeader, Select, Textarea, TrangThaiPill } from "@/components/ui";
+import { Button, cx, ErrorBox, Field, FormSection, Input, Loading, Modal, Pill, Select, Textarea, TrangThaiPill } from "@/components/ui";
 
 type Dong = {
   key: string;
@@ -38,7 +38,7 @@ type DauDon = {
 };
 
 const khoa = () => Math.random().toString(36).slice(2);
-const dongTrong = (): Dong => ({ key: khoa(), san_pham_id: null, so_luong: "1", don_gia: "", vat_pct: "8", ghi_chu: "" });
+const dongTrong = (): Dong => ({ key: khoa(), san_pham_id: null, so_luong: "1", don_gia: "", vat_pct: "10", ghi_chu: "" });
 
 export default function DonHangChiTiet() {
   const { id } = useParams<{ id: string }>();
@@ -58,6 +58,23 @@ export default function DonHangChiTiet() {
   const [ngayGiao, setNgayGiao] = useState(homNay());
   const [anhGhiChu, setAnhGhiChu] = useState<string | null>(null);
   const [lanTai, setLanTai] = useState(0); // tăng để tải lại đơn sau khi lưu / tiếp nhận
+  // bảng chọn vật tư
+  const [tim, setTim] = useState("");
+  const [vatChung, setVatChung] = useState("10");
+  const [locNhom, setLocNhom] = useState("");
+  const [chiNcc, setChiNcc] = useState(false);
+  const [tonKho, setTonKho] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    supabase()
+      .from("v_ton_kho")
+      .select("ma_sp,ton")
+      .then(({ data }) => {
+        const m: Record<string, number> = {};
+        for (const r of (data ?? []) as { ma_sp: string; ton: number }[]) m[r.ma_sp] = (m[r.ma_sp] ?? 0) + Number(r.ton || 0);
+        setTonKho(m);
+      });
+  }, [lanTai]);
 
   // Tải đơn
   useEffect(() => {
@@ -75,7 +92,7 @@ export default function DonHangChiTiet() {
         ghi_chu: "",
         anh_chung_tu_id: null,
       });
-      setDong([dongTrong()]);
+      setDong([]);
       return;
     }
     (async () => {
@@ -217,7 +234,7 @@ export default function DonHangChiTiet() {
         san_pham_id: khop?.id ?? null,
         so_luong: String(s.so_luong ?? 1),
         don_gia: s.don_gia != null ? String(s.don_gia) : "",
-        vat_pct: String(s.vat ?? 8),
+        vat_pct: String(s.vat ?? 10),
         ghi_chu: "",
         goi_y: khop ? undefined : { ten: s.ten, ma_ncc: s.ma_ncc, thong_so: s.thong_so, dvt: s.dvt, nhom: s.nhom_goi_y },
       };
@@ -228,11 +245,12 @@ export default function DonHangChiTiet() {
   async function luu() {
     if (!dau) return;
     setLoi(null);
+    if (laMoi && laMua && !dau.du_an_id) return setLoi("Chọn dự án thi công (bước 1)");
     if (!dau.doi_tac_id) return setLoi(laMua ? "Chọn nhà cung cấp" : "Chọn khách hàng");
     const chuaKhop = dong.filter((d) => !d.san_pham_id && d.goi_y);
     if (chuaKhop.length) return setLoi(`Còn ${chuaKhop.length} dòng từ ảnh chưa có trong danh mục sản phẩm. Bấm “Tạo SP” ở từng dòng.`);
     const hopLe = dong.filter((d) => d.san_pham_id);
-    if (!hopLe.length) return setLoi("Thêm ít nhất 1 dòng sản phẩm");
+    if (!hopLe.length) return setLoi("Tick chọn ít nhất 1 sản phẩm");
     if (hopLe.some((d) => !(Number(d.so_luong) > 0))) return setLoi("Số lượng phải lớn hơn 0");
     const ids = hopLe.map((d) => d.san_pham_id);
     if (new Set(ids).size !== ids.length) return setLoi("Một sản phẩm đang nằm ở 2 dòng. Hãy gộp lại thành 1 dòng.");
@@ -272,220 +290,389 @@ export default function DonHangChiTiet() {
 
   if (!dau) return loi ? <ErrorBox msg={loi} /> : <Loading />;
 
+  // ----- bảng chọn vật tư -----
+  const daChon = new Set(dong.map((d) => d.san_pham_id).filter(Boolean) as number[]);
+  const giaTheoBang = (s: SanPham) => (laMua ? s.gia_nhap_gan_nhat : s.gia_ban);
+  const hang = (s: SanPham) => dm.nhomCon2.find((h) => h.id === s.nhom_con2_id)?.ten;
+  const tuKhoa = tim.trim().toLowerCase();
+  const dsLoc = dm.sanPham
+    .filter((s) => s.trang_thai === "Đang dùng")
+    .filter((s) => !locNhom || String(s.nhom_hang_id) === locNhom)
+    .filter((s) => !chiNcc || !dau.doi_tac_id || s.ncc_mac_dinh_id === dau.doi_tac_id)
+    .filter((s) => !tuKhoa || [s.ma_sp, s.ten_sp, s.ma_hang_ncc, s.thong_so, hang(s)].some((v) => v?.toLowerCase().includes(tuKhoa)))
+    .sort((a, b) => a.ma_sp.localeCompare(b.ma_sp, "vi", { numeric: true }));
+  const dongMoi = (s: SanPham): Dong => ({ ...dongTrong(), vat_pct: vatChung, san_pham_id: s.id, don_gia: String(giaTheoBang(s) ?? "") });
+  function tick(s: SanPham) {
+    if (daChon.has(s.id)) setDong((ds) => ds.filter((d) => d.san_pham_id !== s.id));
+    else setDong((ds) => [...ds.filter((d) => d.san_pham_id || d.goi_y), dongMoi(s)]);
+  }
+  function chonHetDangLoc() {
+    const them = dsLoc.filter((s) => !daChon.has(s.id)).map(dongMoi);
+    setDong((ds) => [...ds.filter((d) => d.san_pham_id || d.goi_y), ...them]);
+  }
+  const dongHienThi = dong.filter((d) => d.san_pham_id || d.goi_y);
+  const cacVat = Array.from(new Set(dongHienThi.map((d) => d.vat_pct)));
+  const vatHienTai = cacVat.length === 1 ? cacVat[0] : cacVat.length === 0 ? vatChung : "khac";
+  const kh = dm.doiTac.find((d) => d.id === dm.duAn.find((a) => a.id === dau.du_an_id)?.khach_hang_id);
+  const [y, m, d] = dau.ngay_dat.split("-");
+  const soDonDuKien = `${laMua ? "DH" : "DB"}-${d}${m}${y?.slice(2)}-…`;
+  const tieuDe = laMoi ? (laMua ? "Lập Đơn Hàng Mua Vật Tư (PO)" : "Lập Đơn Bán Hàng") : laMua ? "Đơn Hàng Mua Vật Tư (PO)" : "Đơn Bán Hàng";
+
   return (
     <div className="space-y-4 pb-24">
-      <div className="flex flex-wrap items-center gap-2">
-        <Link href="/don-hang" className="rounded-lg p-1.5 text-slate-500 hover:bg-white">
-          <ArrowLeft size={20} />
-        </Link>
-        <h1 className="text-lg font-extrabold text-slate-900">
-          {laMoi ? (laMua ? "Tạo đơn mua hàng" : "Tạo đơn bán hàng") : `${laMua ? "Đơn mua" : "Đơn bán"} ${don?.so_don}`}
-        </h1>
-        {don && <TrangThaiPill t={don.trang_thai_hien_thi} />}
-        <div className="ml-auto flex flex-wrap gap-2">
-          {sua && laMua && <PhotoReader mucDich="don_hang" label="Chụp đơn / báo giá NCC" onKetQua={apDungAnh} />}
-          {don && (
-            <Link href={`/don-hang/${don.id}/in`}>
-              <Button variant="outline"><Printer size={16} /> {laMua ? "In phiếu nhập" : "In phiếu xuất"}</Button>
-            </Link>
-          )}
-          {don && laPhuTrach && don.trang_thai === "Mới" && (
-            <Button variant="green" onClick={() => { setNgayGiao(don.han_giao ?? homNay()); setHopNgay("tiep_nhan"); }}>
-              <CheckCircle2 size={16} /> Tiếp nhận
-            </Button>
-          )}
-          {don && laPhuTrach && don.trang_thai === "Đang xử lý" && (
-            <Button variant="outline" onClick={() => { setNgayGiao(don.han_giao ?? homNay()); setHopNgay("doi_ngay"); }}>
-              <CalendarClock size={16} /> Dời ngày giao
-            </Button>
-          )}
-          {don && don.trang_thai !== "Đã hủy" && ((don.trang_thai === "Mới" && don.nguoi_lap_id === toi.id) || laPhuTrach) && (
-            <Button variant="outline" onClick={() => confirm(`Hủy đơn ${don.so_don}?`) && goiRpc("huy_don", { p_don_hang_id: don.id })}>
-              <XCircle size={16} /> Hủy đơn
-            </Button>
-          )}
-          {don && (laAdmin || (don.trang_thai === "Mới" && don.nguoi_lap_id === toi.id)) && (
-            <Button variant="ghost" onClick={xoaDon} title="Xóa đơn"><Trash2 size={16} /></Button>
-          )}
-        </div>
-      </div>
-
-      {don && (
-        <div className="flex flex-wrap gap-x-6 gap-y-1 rounded-xl bg-white px-4 py-2.5 text-sm text-slate-600 ring-1 ring-slate-200">
-          <span>Người lập: <b>{don.nguoi_lap}</b></span>
-          {don.nguoi_phu_trach && <span>Phụ trách: <b>{don.nguoi_phu_trach}</b></span>}
-          {don.ngay_tiep_nhan && <span>Tiếp nhận: {fmtNgay(don.ngay_tiep_nhan)}</span>}
-          {don.han_giao && <span>Ngày giao: <b>{fmtNgay(don.han_giao)}</b></span>}
-          <span>Số phiếu in: {don.so_phieu_in}</span>
-          {!sua && <Pill color="gray">Chỉ xem – đơn đã được tiếp nhận</Pill>}
-        </div>
-      )}
-
       <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
-        <div className="flex items-center gap-2.5 bg-navy-900 px-4 py-3 text-white">
-          {laMua ? <ShoppingCart size={18} className="text-sky-400" /> : <Truck size={18} className="text-sky-400" />}
-          <h2 className="text-[15px] font-bold">
-            Thông tin đơn {laMua ? "mua hàng" : "bán hàng"}
-            <span className="ml-1.5 text-sky-300">[{don?.so_don ?? "Số đơn tự sinh"}]</span>
-          </h2>
-        </div>
-        <div className="space-y-4 p-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="Loại đơn" icon={Tag} required>
-              <Select value={dau.hang_muc} disabled={!laMoi} onChange={(e) => setDau({ ...dau, hang_muc: e.target.value as HangMucDon, doi_tac_id: null })}>
-                <option>Mua hàng</option>
-                <option>Bán hàng</option>
-              </Select>
-            </Field>
-            <Field label={laMua ? "Nhà cung cấp" : "Khách hàng"} icon={Store} required className="lg:col-span-2" hint="Chưa có trong danh sách thì bấm + để thêm mới">
-              <div className="flex gap-2">
-                <Combobox
-                  className="flex-1"
-                  options={optDoiTac}
-                  value={dau.doi_tac_id}
-                  disabled={!sua}
-                  onChange={(v) => setDau({ ...dau, doi_tac_id: v ? Number(v) : null })}
-                  placeholder={laMua ? "Gõ hoặc chọn nhà cung cấp..." : "Gõ hoặc chọn khách hàng..."}
-                />
-                {sua && (
-                  <Button type="button" variant="outline" onClick={() => setMoNcc({ loai: laMua ? "Nhà cung cấp" : "Khách hàng" })} title="Thêm mới">
-                    <Plus size={16} />
-                  </Button>
-                )}
-              </div>
-            </Field>
-            <Field label={laMua ? "Số báo giá / đơn NCC" : "Số PO của khách"} icon={FileText}>
-              <Input value={dau.so_chung_tu_ncc} disabled={!sua} onChange={(e) => setDau({ ...dau, so_chung_tu_ncc: e.target.value })} placeholder={laMua ? "VD: BG-2412/NA" : "VD: PO-0098"} />
-            </Field>
+        {/* Header navy */}
+        <div className="flex flex-wrap items-center gap-3 bg-navy-900 px-4 py-3.5 text-white">
+          <Link href="/don-hang" className="rounded-lg p-1 text-slate-300 hover:bg-white/10 hover:text-white" title="Về danh sách đơn">
+            <ArrowLeft size={20} />
+          </Link>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400 ring-1 ring-sky-400/30">
+            {laMua ? <ShoppingCart size={22} /> : <Truck size={22} />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg font-extrabold">{tieuDe}</h1>
+              <span className="rounded-full bg-orange-500 px-2.5 py-0.5 font-mono text-[11px] font-bold text-white">
+                MÃ ĐƠN: {don?.so_don ?? soDonDuKien}
+              </span>
+              {don && <TrangThaiPill t={don.trang_thai_hien_thi} />}
+            </div>
+            <div className="mt-0.5 text-xs text-slate-300">
+              {sua ? "Chọn dự án, mã đơn tự tăng theo ngày, tick chọn sản phẩm từ bảng giá danh mục." : "Đơn đã được tiếp nhận – chỉ xem."}
+            </div>
           </div>
+          <div className="flex flex-wrap gap-2">
+            {sua && laMua && <PhotoReader mucDich="don_hang" label="Chụp đơn / báo giá NCC" onKetQua={apDungAnh} />}
+            {don && (
+              <Link href={`/don-hang/${don.id}/in`}>
+                <Button variant="outline"><Printer size={16} /> {laMua ? "In phiếu nhập" : "In phiếu xuất"}</Button>
+              </Link>
+            )}
+            {don && laPhuTrach && don.trang_thai === "Mới" && (
+              <Button variant="green" onClick={() => { setNgayGiao(don.han_giao ?? homNay()); setHopNgay("tiep_nhan"); }}>
+                <CheckCircle2 size={16} /> Tiếp nhận
+              </Button>
+            )}
+            {don && laPhuTrach && don.trang_thai === "Đang xử lý" && (
+              <Button variant="outline" onClick={() => { setNgayGiao(don.han_giao ?? homNay()); setHopNgay("doi_ngay"); }}>
+                <CalendarClock size={16} /> Dời ngày giao
+              </Button>
+            )}
+            {don && don.trang_thai !== "Đã hủy" && ((don.trang_thai === "Mới" && don.nguoi_lap_id === toi.id) || laPhuTrach) && (
+              <Button variant="outline" onClick={() => confirm(`Hủy đơn ${don.so_don}?`) && goiRpc("huy_don", { p_don_hang_id: don.id })}>
+                <XCircle size={16} /> Hủy đơn
+              </Button>
+            )}
+            {don && (laAdmin || (don.trang_thai === "Mới" && don.nguoi_lap_id === toi.id)) && (
+              <Button variant="ghost" className="text-slate-300 hover:bg-white/10" onClick={xoaDon} title="Xóa đơn"><Trash2 size={16} /></Button>
+            )}
+          </div>
+        </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <FormSection tone="yellow" title="Giao nhận" icon={Warehouse}>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <Field label={laMua ? "Nhận hàng tại" : "Xuất từ"} required>
-                  <Select value={dau.vi_tri_kho_id} disabled={!sua} onChange={(e) => setDau({ ...dau, vi_tri_kho_id: Number(e.target.value) })}>
-                    {dm.kho.filter((k) => k.hoat_dong || k.id === dau.vi_tri_kho_id).map((k) => <option key={k.id} value={k.id}>{k.ten}</option>)}
-                  </Select>
-                </Field>
-                <Field label="Ngày đặt" required>
-                  <Input type="date" value={dau.ngay_dat} disabled={!sua} onChange={(e) => setDau({ ...dau, ngay_dat: e.target.value })} />
-                </Field>
-                <Field label="Ngày giao mong muốn">
-                  <Input type="date" value={dau.han_giao} min={dau.ngay_dat} disabled={!sua} onChange={(e) => setDau({ ...dau, han_giao: e.target.value })} />
-                </Field>
-              </div>
-            </FormSection>
-            <FormSection tone="blue" title="Dự án / công trình" icon={HardHat}>
-              <Field label="Gắn với dự án" hint="Để tổng hợp chi phí vật tư theo công trình">
+        {/* Dải loại đơn */}
+        <div className="flex flex-wrap items-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-slate-600">
+          <div className="flex gap-1.5">
+            {(["Mua hàng", "Bán hàng"] as HangMucDon[])
+              .filter((h) => laMoi || h === dau.hang_muc)
+              .map((h) => (
+                <button
+                  key={h}
+                  disabled={!laMoi}
+                  onClick={() => setDau({ ...dau, hang_muc: h, doi_tac_id: null })}
+                  className={cx(
+                    "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold uppercase",
+                    dau.hang_muc === h ? "bg-orange-500 text-white shadow-sm" : "bg-white text-slate-500 ring-1 ring-slate-200 hover:bg-orange-50",
+                  )}
+                >
+                  {h === "Mua hàng" ? <ShoppingCart size={13} /> : <Truck size={13} />}
+                  {h === "Mua hàng" ? "Đơn hàng mua vật tư (PO)" : "Đơn bán hàng"}
+                </button>
+              ))}
+          </div>
+          <span className="flex-1">
+            • {laMua ? "Dùng cho vật tư cần mua hàng. Hàng về kho khi đơn được tiếp nhận và tới ngày giao." : "Xuất hàng cho khách / công trình. Trừ tồn kho khi tới ngày giao."}
+          </span>
+          <span className="flex items-center gap-1.5 font-semibold">
+            <span className="h-2 w-2 rounded-full bg-green-500" /> Đã chọn <b className="text-orange-600">{daChon.size}</b> sản phẩm
+          </span>
+        </div>
+
+        {don && (
+          <div className="flex flex-wrap gap-x-6 gap-y-1 border-b border-slate-100 px-4 py-2 text-xs text-slate-600">
+            <span>Người lập: <b>{don.nguoi_lap}</b></span>
+            {don.nguoi_phu_trach && <span>Phụ trách: <b>{don.nguoi_phu_trach}</b></span>}
+            {don.ngay_tiep_nhan && <span>Tiếp nhận: {fmtNgay(don.ngay_tiep_nhan)}</span>}
+            {don.han_giao && <span>Ngày giao: <b>{fmtNgay(don.han_giao)}</b></span>}
+            <span>Số phiếu in: {don.so_phieu_in}</span>
+            {!sua && <Pill color="gray">Chỉ xem – đơn đã được tiếp nhận</Pill>}
+          </div>
+        )}
+
+        <div className="space-y-4 p-4">
+          {/* Bước 1–2: dự án, số đơn, ngày */}
+          <FormSection tone="gray">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field
+                label="1. Chọn tên dự án thi công"
+                icon={HardHat}
+                required={laMua}
+                className="sm:col-span-2"
+                hint={kh ? <>Chủ đầu tư: <b className="text-slate-600">{kh.ten}</b></> : "Để tổng hợp chi phí vật tư theo công trình"}
+              >
                 <Select value={dau.du_an_id ?? ""} disabled={!sua} onChange={(e) => setDau({ ...dau, du_an_id: e.target.value ? Number(e.target.value) : null })}>
-                  <option value="">— Không gắn dự án —</option>
-                  {dm.duAn.map((d) => <option key={d.id} value={d.id}>{d.ma_du_an} – {d.ten_du_an}</option>)}
+                  <option value="">— Chọn dự án / công trình —</option>
+                  {dm.duAn.map((a) => <option key={a.id} value={a.id}>{a.ten_du_an} ({a.ma_du_an})</option>)}
                 </Select>
               </Field>
-            </FormSection>
-          </div>
+              <Field label="2. Mã đơn hàng" required hint={don ? "Đã cấp khi lưu" : "Tự tăng theo ngày: 001, 002..."}>
+                <Input value={don?.so_don ?? soDonDuKien} readOnly className="border-amber-300 bg-amber-50 font-mono font-bold text-orange-600" />
+              </Field>
+              <Field label="Ngày đặt hàng" icon={CalendarDays} required>
+                <Input type="date" value={dau.ngay_dat} disabled={!sua} onChange={(e) => setDau({ ...dau, ngay_dat: e.target.value })} />
+              </Field>
+              <Field label={laMua ? "Nhà cung cấp" : "Khách hàng"} icon={Store} required className="sm:col-span-2">
+                <div className="flex gap-2">
+                  <Combobox
+                    className="flex-1"
+                    options={optDoiTac}
+                    value={dau.doi_tac_id}
+                    disabled={!sua}
+                    onChange={(v) => setDau({ ...dau, doi_tac_id: v ? Number(v) : null })}
+                    placeholder={laMua ? "Gõ hoặc chọn nhà cung cấp..." : "Gõ hoặc chọn khách hàng..."}
+                  />
+                  {sua && (
+                    <Button type="button" variant="outline" onClick={() => setMoNcc({ loai: laMua ? "Nhà cung cấp" : "Khách hàng" })} title="Thêm mới">
+                      <Plus size={16} />
+                    </Button>
+                  )}
+                </div>
+              </Field>
+              <Field label={laMua ? "Nhận hàng tại" : "Xuất từ"} icon={Warehouse} required>
+                <Select value={dau.vi_tri_kho_id} disabled={!sua} onChange={(e) => setDau({ ...dau, vi_tri_kho_id: Number(e.target.value) })}>
+                  {dm.kho.filter((k) => k.hoat_dong || k.id === dau.vi_tri_kho_id).map((k) => <option key={k.id} value={k.id}>{k.ten}</option>)}
+                </Select>
+              </Field>
+              <Field label="Ngày giao mong muốn" icon={Truck}>
+                <Input type="date" value={dau.han_giao} min={dau.ngay_dat} disabled={!sua} onChange={(e) => setDau({ ...dau, han_giao: e.target.value })} />
+              </Field>
+            </div>
+          </FormSection>
 
-          <Field label="Ghi chú" icon={FileText}>
-            <Textarea value={dau.ghi_chu} disabled={!sua} onChange={(e) => setDau({ ...dau, ghi_chu: e.target.value })} placeholder="Điều kiện giao hàng, thanh toán, người nhận tại công trường..." />
-          </Field>
-          {anhGhiChu && (
-            <a href={anhGhiChu} target="_blank" rel="noreferrer" className="text-sm text-blue-600 underline">
-              Xem ảnh chứng từ đã chụp
-            </a>
+          {/* Bảng tick chọn vật tư */}
+          {sua && (
+            <section className="overflow-hidden rounded-xl border border-sky-200 bg-sky-50/40">
+              <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-100 text-sky-600"><Package size={16} /></span>
+                <span className="text-[12px] font-bold uppercase tracking-wide text-navy-800">Mục chọn danh sách {laMua ? "mua" : "bán"} hàng (tick chọn nhiều sản phẩm)</span>
+                <Button size="sm" variant="outline" className="ml-auto" onClick={() => setMoSp({ key: "", banDau: { ncc_mac_dinh_id: laMua ? dau.doi_tac_id : null } })}>
+                  <Plus size={14} /> SP mới
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 px-4 pb-3 pt-2">
+                <button
+                  onClick={chonHetDangLoc}
+                  disabled={!dsLoc.some((s) => !daChon.has(s.id))}
+                  className="flex items-center gap-1.5 rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-50 disabled:opacity-50"
+                >
+                  <ListChecks size={14} /> Chọn tất cả đang lọc ({dsLoc.length})
+                </button>
+                <span className="rounded-lg bg-green-100 px-2.5 py-1 text-xs font-bold text-green-700 ring-1 ring-green-200">Đã tick: {daChon.size} SP</span>
+                {laMua && dau.doi_tac_id && (
+                  <label className="flex items-center gap-1.5 text-xs text-slate-600">
+                    <input type="checkbox" checked={chiNcc} onChange={(e) => setChiNcc(e.target.checked)} /> Chỉ SP của NCC đã chọn
+                  </label>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2 border-t border-sky-100 bg-white px-4 py-3">
+                <div className="relative min-w-[220px] flex-1">
+                  <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Input value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm mã VT, tên sản phẩm, model, hãng..." className="pl-9" />
+                </div>
+                <Select value={locNhom} onChange={(e) => setLocNhom(e.target.value)} className="w-52">
+                  <option value="">Tất cả hệ thống</option>
+                  {dm.nhomHang.map((n) => <option key={n.id} value={n.id}>{n.ten}</option>)}
+                </Select>
+              </div>
+              <div className="max-h-[380px] overflow-y-auto bg-white">
+                <table className="w-full text-sm">
+                  <thead className="sticky top-0 z-10 bg-slate-100 text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                    <tr>
+                      <th className="w-12 px-3 py-2 text-center">Tick</th>
+                      <th className="px-2 py-2 text-left">Mã VT</th>
+                      <th className="px-2 py-2 text-left">Tên sản phẩm / vật tư M&E</th>
+                      <th className="px-2 py-2 text-center">ĐVT</th>
+                      <th className="px-2 py-2 text-right">Đơn giá (theo bảng)</th>
+                      <th className="px-3 py-2 text-right">Tồn kho</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {dsLoc.slice(0, 300).map((s) => {
+                      const co = daChon.has(s.id);
+                      const g = giaTheoBang(s);
+                      return (
+                        <tr key={s.id} onClick={() => tick(s)} className={cx("cursor-pointer", co ? "bg-green-50/70" : "hover:bg-slate-50")}>
+                          <td className="px-3 py-2 text-center"><input type="checkbox" checked={co} readOnly className="h-4 w-4 accent-green-600" /></td>
+                          <td className="whitespace-nowrap px-2 py-2 font-mono text-xs font-semibold text-sky-700">{s.ma_sp}</td>
+                          <td className="px-2 py-2">
+                            <div className="line-clamp-2 font-semibold text-slate-800">{s.ten_sp}</div>
+                            {(hang(s) || s.ma_hang_ncc) && <div className="text-[11px] text-slate-400">{[hang(s) && `Hãng: ${hang(s)}`, s.ma_hang_ncc].filter(Boolean).join(" · ")}</div>}
+                          </td>
+                          <td className="px-2 py-2 text-center text-slate-600">{dm.dvt.find((x) => x.id === s.dvt_id)?.ten}</td>
+                          <td className="whitespace-nowrap px-2 py-2 text-right font-mono font-semibold text-green-700">{g != null ? `${fmtTien(g)} đ` : <span className="text-slate-300">—</span>}</td>
+                          <td className="px-3 py-2 text-right font-mono text-slate-500">{fmtTien(tonKho[s.ma_sp] ?? 0)}</td>
+                        </tr>
+                      );
+                    })}
+                    {dsLoc.length === 0 && (
+                      <tr><td colSpan={6} className="px-4 py-6 text-center text-sm text-slate-400">Không có sản phẩm khớp bộ lọc</td></tr>
+                    )}
+                  </tbody>
+                </table>
+                {dsLoc.length > 300 && <div className="px-4 py-2 text-center text-xs text-slate-400">Hiện 300 / {dsLoc.length} sản phẩm. Gõ tìm để lọc thêm.</div>}
+              </div>
+            </section>
           )}
+
+          {/* Danh sách đã chọn */}
+          <section className="rounded-xl border border-amber-300 bg-amber-50/50 p-4">
+            <div className="mb-3 flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-amber-800">
+              <ShoppingCart size={15} /> Danh sách sản phẩm đã tick chọn ({dongHienThi.length} mặt hàng)
+            </div>
+            {dongHienThi.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-amber-300 bg-white/60 px-4 py-5 text-center text-sm text-slate-500">
+                👉 Hãy <b className="text-orange-600">tick chọn các sản phẩm</b> ở bảng danh mục phía trên để lập đơn hàng.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-lg bg-white ring-1 ring-amber-200">
+                <table className="w-full min-w-[720px] text-sm">
+                  <thead className="bg-amber-100/60 text-[11px] font-bold uppercase tracking-wide text-amber-900">
+                    <tr>
+                      <th className="w-10 px-2 py-2 text-center">#</th>
+                      <th className="px-2 py-2 text-left">Sản phẩm</th>
+                      <th className="w-28 px-2 py-2 text-right">Số lượng</th>
+                      <th className="w-16 px-2 py-2 text-center">ĐVT</th>
+                      <th className="w-36 px-2 py-2 text-right">Đơn giá (chưa VAT)</th>
+                      <th className="w-32 px-2 py-2 text-right">Thành tiền</th>
+                      <th className="w-10" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-amber-100">
+                    {dongHienThi.map((d, i) => {
+                      const s = sp(d.san_pham_id);
+                      return (
+                        <tr key={d.key}>
+                          <td className="px-2 py-2 text-center text-xs text-slate-400">{i + 1}</td>
+                          <td className="px-2 py-2">
+                            {s ? (
+                              <>
+                                <div className="line-clamp-2 font-semibold text-slate-800">{s.ten_sp}</div>
+                                <div className="font-mono text-[11px] text-sky-700">{s.ma_sp}{hang(s) ? <span className="font-sans text-slate-400"> · {hang(s)}</span> : null}</div>
+                              </>
+                            ) : d.goi_y ? (
+                              <div className="space-y-1">
+                                <div className="font-semibold text-slate-800">{d.goi_y.ten}</div>
+                                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                  <span className="text-orange-700">Chưa có trong danh mục</span>
+                                  <Button
+                                    size="sm"
+                                    variant="orange"
+                                    onClick={() =>
+                                      setMoSp({
+                                        key: d.key,
+                                        banDau: {
+                                          ten_sp: d.goi_y!.ten,
+                                          thong_so: d.goi_y!.thong_so,
+                                          ma_hang_ncc: d.goi_y!.ma_ncc,
+                                          dvt_ten: d.goi_y!.dvt ?? "Cái",
+                                          gia_nhap_gan_nhat: Number(d.don_gia) || null,
+                                          nhom_hang_id: nhomTheoTen(d.goi_y!.nhom, dm.nhomHang),
+                                          ncc_mac_dinh_id: dau.doi_tac_id,
+                                          nguon: "anh",
+                                        },
+                                      })
+                                    }
+                                  >
+                                    Tạo SP
+                                  </Button>
+                                  <Combobox className="min-w-[200px] flex-1" options={optSp} value={null} onChange={(v) => chonSp(d.key, v ? Number(v) : null)} placeholder="hoặc chọn SP có sẵn..." />
+                                </div>
+                              </div>
+                            ) : null}
+                          </td>
+                          <td className="px-2 py-2">
+                            <Input type="number" min={0} step="any" value={d.so_luong} disabled={!sua} onChange={(e) => setD(d.key, "so_luong", e.target.value)} className="text-right" />
+                          </td>
+                          <td className="px-2 py-2 text-center text-slate-600">{dvt(d.san_pham_id) || d.goi_y?.dvt}</td>
+                          <td className="px-2 py-2">
+                            <Input type="number" min={0} value={d.don_gia} disabled={!sua} onChange={(e) => setD(d.key, "don_gia", e.target.value)} className="text-right" />
+                          </td>
+                          <td className="whitespace-nowrap px-2 py-2 text-right font-mono font-semibold text-slate-800">{fmtTien(Number(d.so_luong || 0) * Number(d.don_gia || 0))}</td>
+                          <td className="px-1 py-2 text-center">
+                            {sua && (
+                              <button onClick={() => setDong(dong.filter((x) => x.key !== d.key))} className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600" title="Bỏ chọn">
+                                <X size={16} />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* VAT + tổng */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="space-y-3">
+              <Field label="Thuế suất VAT (%)" icon={Percent} hint="Áp dụng cho tất cả mặt hàng trong đơn">
+                <Select
+                  value={vatHienTai}
+                  disabled={!sua}
+                  onChange={(e) => {
+                    if (e.target.value === "khac") return;
+                    setVatChung(e.target.value);
+                    setDong((ds) => ds.map((x) => ({ ...x, vat_pct: e.target.value })));
+                  }}
+                >
+                  <option value="10">10% (Vật tư, thiết bị M&E tiêu chuẩn)</option>
+                  <option value="8">8% (Giảm thuế theo nghị quyết)</option>
+                  <option value="5">5%</option>
+                  <option value="0">0% (Không chịu thuế)</option>
+                  {vatHienTai === "khac" && <option value="khac">Nhiều mức VAT khác nhau</option>}
+                </Select>
+              </Field>
+              <Field label={laMua ? "Số báo giá / đơn NCC" : "Số PO của khách"} icon={FileText}>
+                <Input value={dau.so_chung_tu_ncc} disabled={!sua} onChange={(e) => setDau({ ...dau, so_chung_tu_ncc: e.target.value })} placeholder={laMua ? "VD: BG-2412/NA" : "VD: PO-0098"} />
+              </Field>
+              <Field label="Ghi chú" icon={FileText}>
+                <Textarea value={dau.ghi_chu} disabled={!sua} onChange={(e) => setDau({ ...dau, ghi_chu: e.target.value })} placeholder="Điều kiện giao hàng, thanh toán, người nhận tại công trường..." />
+              </Field>
+              {anhGhiChu && (
+                <a href={anhGhiChu} target="_blank" rel="noreferrer" className="text-sm text-blue-600 underline">
+                  Xem ảnh chứng từ đã chụp
+                </a>
+              )}
+            </div>
+            <div className="h-fit space-y-2 rounded-xl bg-navy-900 p-5 text-sm text-slate-300 shadow-sm">
+              <div className="flex justify-between"><span>Tiền hàng ({dongHienThi.length} mặt hàng)</span><b className="font-mono text-white">{fmtTien(tinh.hang)} đ</b></div>
+              <div className="flex justify-between"><span>Tiền VAT</span><b className="font-mono text-white">{fmtTien(tinh.vat)} đ</b></div>
+              <div className="flex items-end justify-between border-t border-white/10 pt-3">
+                <span className="text-xs font-bold uppercase tracking-wide text-slate-400">Tổng thanh toán</span>
+                <b className="font-mono text-2xl text-orange-400">{fmtTien(tinh.hang + tinh.vat)} đ</b>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-
-      <Card>
-        <SectionHeader title="Chi tiết hàng hóa" count={dong.filter((d) => d.san_pham_id).length}>
-          {sua && (
-            <>
-              <Button size="sm" variant="outline" onClick={() => setMoSp({ key: "", banDau: {} })}><Plus size={14} /> SP mới</Button>
-              <Button size="sm" onClick={() => setDong([...dong, dongTrong()])}><Plus size={14} /> Thêm dòng</Button>
-            </>
-          )}
-        </SectionHeader>
-        <div className="divide-y divide-slate-100">
-          {dong.map((d, i) => {
-            const thanhTien = Number(d.so_luong || 0) * Number(d.don_gia || 0);
-            return (
-              <div key={d.key} className="grid grid-cols-12 items-end gap-2 px-4 py-3">
-                <div className="col-span-12 lg:col-span-5">
-                  <div className="mb-1 text-xs font-semibold text-slate-500">#{i + 1} Sản phẩm</div>
-                  {d.goi_y && !d.san_pham_id ? (
-                    <div className="flex items-center gap-2 rounded-lg border border-orange-300 bg-orange-50 px-3 py-1.5 text-sm">
-                      <span className="flex-1 truncate">
-                        <b>{d.goi_y.ten}</b>
-                        <span className="text-xs text-orange-700"> · chưa có trong danh mục</span>
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="orange"
-                        onClick={() =>
-                          setMoSp({
-                            key: d.key,
-                            banDau: {
-                              ten_sp: d.goi_y!.ten,
-                              thong_so: d.goi_y!.thong_so,
-                              ma_hang_ncc: d.goi_y!.ma_ncc,
-                              dvt_ten: d.goi_y!.dvt ?? "Cái",
-                              gia_nhap_gan_nhat: Number(d.don_gia) || null,
-                              nhom_hang_id: nhomTheoTen(d.goi_y!.nhom, dm.nhomHang),
-                              ncc_mac_dinh_id: dau.doi_tac_id,
-                              nguon: "anh",
-                            },
-                          })
-                        }
-                      >
-                        Tạo SP
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setD(d.key, "goi_y", undefined)}>Chọn có sẵn</Button>
-                    </div>
-                  ) : (
-                    <Combobox options={optSp} value={d.san_pham_id} disabled={!sua} onChange={(v) => chonSp(d.key, v ? Number(v) : null)} placeholder="Chọn sản phẩm..." />
-                  )}
-                </div>
-                <div className="col-span-4 lg:col-span-2">
-                  <div className="mb-1 text-xs font-semibold text-slate-500">SL {dvt(d.san_pham_id) && `(${dvt(d.san_pham_id)})`}</div>
-                  <Input type="number" min={0} step="any" value={d.so_luong} disabled={!sua} onChange={(e) => setD(d.key, "so_luong", e.target.value)} />
-                </div>
-                <div className="col-span-5 lg:col-span-2">
-                  <div className="mb-1 text-xs font-semibold text-slate-500">Đơn giá (chưa VAT)</div>
-                  <Input type="number" min={0} value={d.don_gia} disabled={!sua} onChange={(e) => setD(d.key, "don_gia", e.target.value)} />
-                </div>
-                <div className="col-span-3 lg:col-span-1">
-                  <div className="mb-1 text-xs font-semibold text-slate-500">VAT %</div>
-                  <Input type="number" min={0} max={100} value={d.vat_pct} disabled={!sua} onChange={(e) => setD(d.key, "vat_pct", e.target.value)} />
-                </div>
-                <div className="col-span-10 text-right lg:col-span-1">
-                  <div className="mb-1 text-xs font-semibold text-slate-500">Thành tiền</div>
-                  <div className="py-2 text-sm font-semibold">{fmtTien(thanhTien)}</div>
-                </div>
-                <div className="col-span-2 text-right lg:col-span-1">
-                  {sua && (
-                    <button onClick={() => setDong(dong.filter((x) => x.key !== d.key))} className="rounded p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" title="Xóa dòng">
-                      <Trash2 size={16} />
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-          {dong.length === 0 && <div className="px-4 py-6 text-center text-sm text-slate-400">Chưa có dòng hàng</div>}
-        </div>
-        <div className="flex flex-col items-end gap-1 border-t border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-          <div>Tiền hàng: <b>{fmtTien(tinh.hang)}</b></div>
-          <div>Tiền VAT: <b>{fmtTien(tinh.vat)}</b></div>
-          <div className="text-base">Tổng thanh toán: <b className="text-blue-700">{fmtTien(tinh.hang + tinh.vat)} đ</b></div>
-        </div>
-      </Card>
 
       <ErrorBox msg={loi} />
 
       {sua && (
         <div className="fixed inset-x-0 bottom-0 z-20 flex justify-end gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:left-[262px]">
           <Link href="/don-hang"><Button variant="outline">Đóng</Button></Link>
-          <Button variant="green" onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : laMoi ? "Lưu đơn" : "Lưu thay đổi"}</Button>
+          <Button variant="green" onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : laMoi ? "Lưu đơn hàng" : "Lưu thay đổi"}</Button>
         </div>
       )}
 
