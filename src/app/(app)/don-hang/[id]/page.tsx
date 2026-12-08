@@ -450,7 +450,7 @@ export default function DonHangChiTiet() {
       <ErrorBox msg={loi} />
 
       {sua && (
-        <div className="fixed inset-x-0 bottom-0 z-20 flex justify-end gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:left-64">
+        <div className="fixed inset-x-0 bottom-0 z-20 flex justify-end gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:left-[262px]">
           <Link href="/don-hang"><Button variant="outline">Đóng</Button></Link>
           <Button variant="green" onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : laMoi ? "Lưu đơn" : "Lưu thay đổi"}</Button>
         </div>

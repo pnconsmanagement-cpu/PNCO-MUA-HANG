@@ -24,7 +24,7 @@ export default function DangNhap() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0b1a33] p-4">
+    <div className="flex min-h-screen items-center justify-center bg-navy-900 p-4">
       <form onSubmit={dangNhap} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow-xl">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-lg font-black text-white">P</div>

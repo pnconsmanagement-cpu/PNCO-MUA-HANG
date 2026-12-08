@@ -1,15 +1,16 @@
 "use client";
 
-import { X } from "lucide-react";
+import { X, type LucideIcon } from "lucide-react";
 import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
 }
 
-type BtnVariant = "primary" | "green" | "outline" | "ghost" | "danger" | "orange";
+type BtnVariant = "primary" | "navy" | "green" | "outline" | "ghost" | "danger" | "orange";
 const btnStyles: Record<BtnVariant, string> = {
   primary: "bg-blue-600 text-white hover:bg-blue-700",
+  navy: "bg-navy-700 text-white hover:bg-navy-600",
   green: "bg-green-600 text-white hover:bg-green-700",
   orange: "bg-orange-500 text-white hover:bg-orange-600",
   outline: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
@@ -27,7 +28,7 @@ export function Button({
     <button
       {...p}
       className={cx(
-        "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
         size === "sm" ? "px-2.5 py-1 text-xs" : "px-3.5 py-2 text-sm",
         btnStyles[variant],
         className,
@@ -68,39 +69,54 @@ export function Card({ children, className }: { children: ReactNode; className?:
   return <div className={cx("rounded-xl border border-slate-200 bg-white shadow-sm", className)}>{children}</div>;
 }
 
+const mauSo = { dark: "text-slate-900", red: "text-red-600", blue: "text-blue-600", green: "text-green-600", orange: "text-orange-600" };
+
+/** Thẻ KPI: tiêu đề in hoa + icon, số lớn kiểu mono, dòng phụ trái / phải */
 export function KpiCard({
   title,
   value,
+  phu,
+  mau = "dark",
+  icon: Icon,
   badge,
-  badgeColor = "blue",
+  badgeColor = "amber",
   left,
   right,
 }: {
   title: string;
   value: ReactNode;
+  phu?: ReactNode;
+  mau?: keyof typeof mauSo;
+  icon?: LucideIcon;
   badge?: string;
   badgeColor?: PillColor;
   left?: ReactNode;
   right?: ReactNode;
 }) {
   return (
-    <Card className="p-4">
+    <Card className="flex flex-col p-4">
       <div className="flex items-start justify-between gap-2">
-        <div className="text-xs font-bold uppercase tracking-wide text-slate-500">{title}</div>
+        <div className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">{title}</div>
+        {Icon && <Icon size={18} className={cx("shrink-0", mau === "dark" ? "text-slate-400" : mauSo[mau])} />}
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <div className={cx("so text-[26px] font-bold leading-tight", mauSo[mau])}>
+          {value}
+          {phu && <span className="ml-1.5 font-sans text-base font-medium text-slate-400">{phu}</span>}
+        </div>
         {badge && <Pill color={badgeColor}>{badge}</Pill>}
       </div>
-      <div className="mt-2 text-2xl font-bold text-slate-900">{value}</div>
       {(left || right) && (
-        <div className="mt-2 flex justify-between border-t border-slate-100 pt-2 text-xs text-slate-500">
+        <div className="mt-auto flex items-end justify-between gap-2 pt-3 text-xs text-slate-500">
           <span>{left}</span>
-          <span>{right}</span>
+          <span className="text-right">{right}</span>
         </div>
       )}
     </Card>
   );
 }
 
-export type PillColor = "blue" | "green" | "orange" | "red" | "gray" | "purple";
+export type PillColor = "blue" | "green" | "orange" | "red" | "gray" | "purple" | "amber";
 const pillStyles: Record<PillColor, string> = {
   blue: "bg-blue-50 text-blue-700 ring-blue-200",
   green: "bg-green-50 text-green-700 ring-green-200",
@@ -108,6 +124,7 @@ const pillStyles: Record<PillColor, string> = {
   red: "bg-red-50 text-red-700 ring-red-200",
   gray: "bg-slate-100 text-slate-600 ring-slate-200",
   purple: "bg-purple-50 text-purple-700 ring-purple-200",
+  amber: "bg-amber-50 text-amber-800 ring-amber-400",
 };
 export function Pill({ color = "gray", children }: { color?: PillColor; children: ReactNode }) {
   return (
@@ -122,12 +139,44 @@ export function TrangThaiPill({ t }: { t: string }) {
   return <Pill color={color}>{t}</Pill>;
 }
 
-export function SectionHeader({ title, count, children }: { title: string; count?: number; children?: ReactNode }) {
+/** Đỏ tròn: số việc cần xử lý / số dòng */
+export function SoDo({ n, nhat }: { n?: number; nhat?: boolean }) {
+  if (!n) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
-      <div className="flex items-center gap-2">
-        <h2 className="text-sm font-extrabold uppercase tracking-wide text-slate-800">{title}</h2>
-        {count != null && <Pill color="blue">{count}</Pill>}
+    <span className={cx("inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold", nhat ? "bg-slate-200 text-slate-600" : "bg-red-600 text-white")}>
+      {n}
+    </span>
+  );
+}
+
+export function SectionHeader({
+  title,
+  count,
+  donVi = "dòng",
+  accent,
+  children,
+}: {
+  title: string;
+  count?: number;
+  donVi?: string;
+  accent?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-[15px] font-extrabold uppercase text-slate-800">{title}</h2>
+        {accent && (
+          <>
+            <span className="text-slate-300">—</span>
+            <span className="text-[15px] font-extrabold uppercase text-blue-700">{accent}</span>
+          </>
+        )}
+        {count != null && (
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500 ring-1 ring-slate-200">
+            {count} {donVi}
+          </span>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>
@@ -143,7 +192,7 @@ export function Table({ children }: { children: ReactNode }) {
 }
 export function Th({ children, className }: { children?: ReactNode; className?: string }) {
   return (
-    <th className={cx("whitespace-nowrap bg-[#13294b] px-3 py-2.5 text-left text-xs font-bold uppercase tracking-wide text-white", className)}>
+    <th className={cx("whitespace-nowrap bg-navy-800 px-3 py-3 text-left text-xs font-bold uppercase tracking-wide text-white", className)}>
       {children}
     </th>
   );
@@ -221,11 +270,41 @@ export function ViewToggle({ mode, onChange }: { mode: "the" | "bang"; onChange:
         <button
           key={m}
           onClick={() => onChange(m)}
-          className={cx("px-2.5 py-1.5", mode === m ? "bg-[#13294b] text-white" : "bg-white text-slate-600 hover:bg-slate-50")}
+          className={cx("px-2.5 py-1.5", mode === m ? "bg-navy-800 text-white" : "bg-white text-slate-600 hover:bg-slate-50")}
         >
           {m === "the" ? "Thẻ" : "Bảng"}
         </button>
       ))}
+    </div>
+  );
+}
+
+export type TabItem<K extends string> = { key: K; label: string; icon?: LucideIcon; count?: number };
+
+/** Thanh tab trắng: chữ in hoa đậm, icon, số đỏ; tab đang chọn chữ xanh + gạch chân */
+export function TabBar<K extends string>({ items, value, onChange }: { items: TabItem<K>[]; value: K; onChange: (k: K) => void }) {
+  return (
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex min-w-max gap-1 px-2 pt-2">
+        {items.map((t) => {
+          const Icon = t.icon;
+          const on = t.key === value;
+          return (
+            <button
+              key={t.key}
+              onClick={() => onChange(t.key)}
+              className={cx(
+                "flex items-center gap-2 rounded-t-lg border-b-[3px] px-4 py-2.5 text-[13px] font-bold uppercase tracking-wide transition",
+                on ? "border-blue-600 bg-blue-50/60 text-blue-700" : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-800",
+              )}
+            >
+              {Icon && <Icon size={16} />}
+              {t.label}
+              <SoDo n={t.count} />
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

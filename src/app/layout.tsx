@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+
+const fontSo = JetBrains_Mono({ subsets: ["latin", "vietnamese"], variable: "--font-so", display: "swap" });
 
 export const metadata: Metadata = {
   title: "PNCONs – Quản lý mua bán & kho",
@@ -9,12 +12,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b1a33",
+  themeColor: "#0f1b2d",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="vi" className="h-full antialiased">
+    <html lang="vi" className={`${fontSo.variable} h-full antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

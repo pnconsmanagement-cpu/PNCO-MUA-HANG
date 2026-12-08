@@ -257,7 +257,7 @@ export default function ChiTieuPage() {
                   <HangMucGroup key={hm} hm={hm} ds={ds} laAdmin={laAdmin}>
                     {ds.map((r) => (
                       <tr key={r.id} className="hover:bg-slate-50">
-                        <Td className="whitespace-nowrap">{fmtNgay(r.ngay)}</Td>
+                        <Td className="so whitespace-nowrap text-slate-600">{fmtNgay(r.ngay)}</Td>
                         <Td>
                           <div className="flex gap-1">
                             {r.anh_bill.slice(0, 3).map((p) =>
@@ -273,7 +273,7 @@ export default function ChiTieuPage() {
                         <Td className="max-w-[260px]">{r.noi_dung}</Td>
                         <Td className="text-xs">{r.ma_du_an} – {r.ten_du_an}</Td>
                         {laAdmin && <Td>{r.nguoi_nhap}</Td>}
-                        <Td className="text-right font-semibold">{fmtTien(r.so_tien)}</Td>
+                        <Td className="so text-right font-semibold">{fmtTien(r.so_tien)}</Td>
                         <Td>
                           {(r.nguoi_nhap_id === toi.id || laAdmin) && (
                             <button
