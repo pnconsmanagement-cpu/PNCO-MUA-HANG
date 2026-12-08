@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FileDown, Pencil, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { FileDown, ImageIcon, LayoutGrid, List, Package, Pencil, Plus, Search, ShoppingCart, Store, Tag, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtSo, fmtTien, loiDeHieu } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
@@ -9,12 +10,14 @@ import type { KetQuaAi, SanPham, TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { layDvtId, nhomTheoTen, SanPhamForm } from "@/components/forms";
 import { PhotoReader } from "@/components/photo-reader";
-import { Button, Card, Empty, ErrorBox, Input, Modal, Pill, SectionHeader, Select, Table, Td, Th, ViewToggle } from "@/components/ui";
+import { Button, Card, cx, Empty, ErrorBox, Input, Modal, Pill, Select } from "@/components/ui";
 
 type DongAnh = KetQuaAi["san_pham"][number] & { chon: boolean; nhom_id: number | undefined };
 
 export default function SanPhamPage() {
-  const { dm, taiLaiDanhMuc } = useApp();
+  const { dm, laAdmin, taiLaiDanhMuc } = useApp();
+  const router = useRouter();
+  const [daChon, setDaChon] = useState<Set<number>>(new Set());
   const [tim, setTim] = useState("");
   const [nhom, setNhom] = useState("");
   const [nhomCon, setNhomCon] = useState("");
@@ -84,109 +87,243 @@ export default function SanPhamPage() {
     }
   }
 
+  const chon = loc.filter((x) => daChon.has(x.id));
+  const tatCaChon = loc.length > 0 && chon.length === loc.length;
+  const datHang = (ids: number[]) => router.push(`/don-hang/moi?loai=mua&sp=${ids.join(",")}`);
+  const demNhom = (id: number) => dm.sanPham.filter((x) => x.nhom_hang_id === id && (!tt || x.trang_thai === tt)).length;
+  const demCon = (id: number) => dm.sanPham.filter((x) => x.nhom_con_id === id && (!tt || x.trang_thai === tt)).length;
+  const tenNcc = (id: number | null) => dm.doiTac.find((d) => d.id === id)?.ten ?? "";
+
+  async function xoa(x: SanPham) {
+    if (!confirm(`Xóa ${x.ma_sp} - ${x.ten_sp}?`)) return;
+    setLoi(null);
+    const { error } = await supabase().from("san_pham").delete().eq("id", x.id);
+    if (error) {
+      const m = loiDeHieu(error);
+      return setLoi(m.startsWith("Không xóa được") ? `Không xóa được ${x.ma_sp} vì đã có trong đơn hàng. Hãy bấm Sửa và chuyển sang “Ngừng”.` : m);
+    }
+    await taiLaiDanhMuc();
+  }
+
   return (
-    <div className="space-y-4">
-      <Card>
-        <SectionHeader title="Sản phẩm & vật tư" count={loc.length}>
-          <ViewToggle mode={che} onChange={setChe} />
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              xuatExcel("san-pham", [
-                { tieu_de: "Mã SP", gia_tri: (r: SanPham) => r.ma_sp },
-                { tieu_de: "Tên", gia_tri: (r: SanPham) => r.ten_sp },
-                { tieu_de: "Nhóm", gia_tri: (r: SanPham) => tenNhom(r.nhom_hang_id) },
-                { tieu_de: "Nhóm con", gia_tri: (r: SanPham) => tenCon(r.nhom_con_id) },
-                { tieu_de: "ĐVT", gia_tri: (r: SanPham) => tenDvt(r.dvt_id) },
-                { tieu_de: "Quy cách", gia_tri: (r: SanPham) => r.thong_so },
-                { tieu_de: "Giá nhập", gia_tri: (r: SanPham) => r.gia_nhap_gan_nhat },
-                { tieu_de: "Giá bán", gia_tri: (r: SanPham) => r.gia_ban },
-                ...dm.kho.map((k) => ({ tieu_de: `Tồn ${k.ma}`, gia_tri: (r: SanPham) => ton[r.ma_sp]?.[k.ma] ?? 0 })),
-              ], loc)
-            }
-          >
-            <FileDown size={14} /> Xuất Excel
-          </Button>
-          <PhotoReader
-            size="sm"
-            mucDich="san_pham"
-            label="Nhập nhiều SP từ ảnh"
-            onKetQua={(kq, anhId) => {
-              const ncc = dm.doiTac.find((d) => kq.ncc?.mst && d.mst === kq.ncc.mst)?.id ?? null;
-              setAnh({ ds: kq.san_pham.map((s) => ({ ...s, chon: true, nhom_id: nhomTheoTen(s.nhom_goi_y, dm.nhomHang) })), ncc, anhId });
-            }}
-          />
-          <Button size="sm" onClick={() => setForm({})}><Plus size={14} /> Thêm</Button>
-        </SectionHeader>
-        <div className="grid grid-cols-2 gap-2 border-b border-slate-200 p-3 md:grid-cols-5">
-          <Input placeholder="Tìm mã, tên, quy cách..." value={tim} onChange={(e) => setTim(e.target.value)} className="col-span-2" />
-          <Select value={nhom} onChange={(e) => { setNhom(e.target.value); setNhomCon(""); }}>
-            <option value="">Mọi nhóm</option>
-            {dm.nhomHang.map((n) => <option key={n.id} value={n.id}>{n.ten}</option>)}
+    <div className="space-y-3">
+      <Card className="overflow-hidden">
+        {/* Thanh tiêu đề navy */}
+        <div className="flex flex-wrap items-center gap-3 bg-navy-900 px-4 py-3 text-white">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15">
+            <Package size={20} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-[15px] font-extrabold uppercase tracking-wide">Danh mục sản phẩm &amp; vật tư</h1>
+              <span className="rounded-full bg-blue-500/20 px-2 py-0.5 text-[11px] font-bold text-blue-200 ring-1 ring-blue-400/40">{dm.sanPham.length} mã vật tư</span>
+              <span className="rounded-full bg-green-500/15 px-2 py-0.5 text-[11px] font-bold text-green-300 ring-1 ring-green-400/40">{dm.nhomCon.filter((c) => demCon(c.id) > 0).length} nhóm con</span>
+            </div>
+            <div className="mt-0.5 text-xs text-slate-300">Danh mục chuẩn kèm quy cách, nhà cung cấp và tồn kho để đặt hàng nhanh</div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex rounded-lg bg-white/5 p-0.5 ring-1 ring-white/15">
+              {(["the", "bang"] as const).map((m) => (
+                <button key={m} onClick={() => setChe(m)} className={cx("flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold", che === m ? "bg-blue-600 text-white" : "text-slate-300 hover:text-white")}>
+                  {m === "the" ? <LayoutGrid size={13} /> : <List size={13} />} {m === "the" ? "Thẻ" : "Bảng"}
+                </button>
+              ))}
+            </div>
+            <PhotoReader
+              size="sm"
+              mucDich="san_pham"
+              label="Nhập SP từ ảnh"
+              onKetQua={(kq, anhId) => {
+                const ncc = dm.doiTac.find((d) => kq.ncc?.mst && d.mst === kq.ncc.mst)?.id ?? null;
+                setAnh({ ds: kq.san_pham.map((s) => ({ ...s, chon: true, nhom_id: nhomTheoTen(s.nhom_goi_y, dm.nhomHang) })), ncc, anhId });
+              }}
+            />
+            <button
+              onClick={() =>
+                xuatExcel("san-pham", [
+                  { tieu_de: "Mã SP", gia_tri: (r: SanPham) => r.ma_sp },
+                  { tieu_de: "Tên", gia_tri: (r: SanPham) => r.ten_sp },
+                  { tieu_de: "Nhóm", gia_tri: (r: SanPham) => tenNhom(r.nhom_hang_id) },
+                  { tieu_de: "Nhóm con", gia_tri: (r: SanPham) => tenCon(r.nhom_con_id) },
+                  { tieu_de: "ĐVT", gia_tri: (r: SanPham) => tenDvt(r.dvt_id) },
+                  { tieu_de: "Quy cách", gia_tri: (r: SanPham) => r.thong_so },
+                  { tieu_de: "Nhà cung cấp", gia_tri: (r: SanPham) => tenNcc(r.ncc_mac_dinh_id) },
+                  { tieu_de: "Giá nhập", gia_tri: (r: SanPham) => r.gia_nhap_gan_nhat },
+                  { tieu_de: "Giá bán", gia_tri: (r: SanPham) => r.gia_ban },
+                  ...dm.kho.map((k) => ({ tieu_de: `Tồn ${k.ma}`, gia_tri: (r: SanPham) => ton[r.ma_sp]?.[k.ma] ?? 0 })),
+                ], loc)
+              }
+              className="flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-1.5 text-xs font-semibold ring-1 ring-white/20 hover:bg-white/10"
+            >
+              <FileDown size={14} /> Xuất Excel
+            </button>
+            <button onClick={() => setForm({})} className="flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-bold hover:bg-green-700">
+              <Plus size={14} /> Thêm sản phẩm
+            </button>
+          </div>
+        </div>
+
+        {/* Tìm kiếm + nhóm + trạng thái */}
+        <div className="flex flex-wrap gap-2 border-b border-slate-200 p-3">
+          <div className="relative min-w-[220px] flex-1">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Input placeholder="Tìm theo tên vật tư, mã SKU, quy cách kỹ thuật..." value={tim} onChange={(e) => setTim(e.target.value)} className="pl-9" />
+          </div>
+          <Select className="w-56" value={nhom} onChange={(e) => { setNhom(e.target.value); setNhomCon(""); }}>
+            <option value="">Tất cả nhóm hàng ({dm.sanPham.filter((x) => !tt || x.trang_thai === tt).length})</option>
+            {dm.nhomHang.map((n) => <option key={n.id} value={n.id}>{n.ten} ({demNhom(n.id)})</option>)}
           </Select>
-          <Select value={nhomCon} onChange={(e) => setNhomCon(e.target.value)} disabled={!nhom}>
-            <option value="">Mọi nhóm con</option>
-            {dm.nhomCon.filter((c) => c.nhom_hang_id === Number(nhom)).map((n) => <option key={n.id} value={n.id}>{n.ten}</option>)}
-          </Select>
-          <Select value={tt} onChange={(e) => setTt(e.target.value)}>
+          <Select className="w-36" value={tt} onChange={(e) => setTt(e.target.value)}>
             <option value="">Mọi trạng thái</option>
             <option>Đang dùng</option>
             <option>Ngừng</option>
           </Select>
         </div>
-        {loc.length === 0 ? (
-          <Empty>Chưa có sản phẩm. Bấm “+ Thêm” hoặc chụp ảnh báo giá để nhập nhanh.</Empty>
-        ) : che === "bang" ? (
-          <Table>
-            <thead>
-              <tr>
-                <Th>Mã SP</Th>
-                <Th>Tên sản phẩm</Th>
-                <Th>Nhóm</Th>
-                <Th>ĐVT</Th>
-                <Th className="text-right">Giá nhập</Th>
-                <Th className="text-right">Giá bán</Th>
-                {dm.kho.map((k) => <Th key={k.ma} className="text-right">Tồn {k.ma}</Th>)}
-                <Th></Th>
-              </tr>
-            </thead>
-            <tbody>
-              {loc.map((x) => (
-                <tr key={x.id} className="hover:bg-slate-50">
-                  <Td className="so font-medium text-blue-700">{x.ma_sp}</Td>
-                  <Td>
-                    <div>{x.ten_sp} {x.nguon === "anh" && <Pill color="orange">ảnh</Pill>}</div>
-                    {x.thong_so && <div className="text-xs text-slate-500">{x.thong_so}</div>}
-                  </Td>
-                  <Td className="text-xs">{tenNhom(x.nhom_hang_id)}{x.nhom_con_id && ` / ${tenCon(x.nhom_con_id)}`}</Td>
-                  <Td>{tenDvt(x.dvt_id)}</Td>
-                  <Td className="so text-right">{fmtTien(x.gia_nhap_gan_nhat)}</Td>
-                  <Td className="so text-right">{fmtTien(x.gia_ban)}</Td>
-                  {dm.kho.map((k) => <Td key={k.ma} className="text-right">{fmtSo(ton[x.ma_sp]?.[k.ma] ?? 0)}</Td>)}
-                  <Td>
-                    <button onClick={() => setForm(x)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Sửa"><Pencil size={16} /></button>
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        ) : (
-          <div className="grid grid-cols-1 gap-3 p-3 md:grid-cols-2 xl:grid-cols-3">
-            {loc.map((x) => (
-              <button key={x.id} onClick={() => setForm(x)} className="rounded-xl border border-slate-200 p-3 text-left hover:border-blue-300">
-                <div className="flex justify-between gap-2">
-                  <span className="font-bold text-blue-700">{x.ma_sp}</span>
-                  <Pill color="blue">{tenNhom(x.nhom_hang_id)}</Pill>
-                </div>
-                <div className="mt-1 font-medium">{x.ten_sp}</div>
-                {x.thong_so && <div className="text-xs text-slate-500">{x.thong_so}</div>}
-                <div className="mt-2 flex justify-between border-t border-slate-100 pt-2 text-xs text-slate-600">
-                  <span>{dm.kho.map((k) => `${k.ma}: ${fmtSo(ton[x.ma_sp]?.[k.ma] ?? 0)}`).join(" · ")} {tenDvt(x.dvt_id)}</span>
-                  <span>{fmtTien(x.gia_nhap_gan_nhat)} đ</span>
-                </div>
-              </button>
+
+        {/* Lọc nhanh */}
+        <div className="space-y-1.5 border-b border-slate-200 px-3 py-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-slate-600"><Tag size={13} /> Lọc nhanh:</span>
+            <Chip on={!nhom} onClick={() => { setNhom(""); setNhomCon(""); }} label="Tất cả" n={dm.sanPham.filter((x) => !tt || x.trang_thai === tt).length} />
+            {dm.nhomHang.map((n) => (
+              <Chip key={n.id} on={nhom === String(n.id)} onClick={() => { setNhom(String(n.id)); setNhomCon(""); }} label={n.ten} n={demNhom(n.id)} />
             ))}
+          </div>
+          {nhom && dm.nhomCon.some((c) => c.nhom_hang_id === Number(nhom)) && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pl-[86px]">
+              <Chip nho on={!nhomCon} onClick={() => setNhomCon("")} label="Mọi nhóm con" />
+              {dm.nhomCon.filter((c) => c.nhom_hang_id === Number(nhom) && demCon(c.id) > 0).map((c) => (
+                <Chip nho key={c.id} on={nhomCon === String(c.id)} onClick={() => setNhomCon(String(c.id))} label={c.ten} n={demCon(c.id)} />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {chon.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-green-200 bg-green-50 px-3 py-2 text-sm">
+            <span className="font-semibold text-green-800">Đã chọn {chon.length} sản phẩm</span>
+            <Button size="sm" variant="green" onClick={() => datHang(chon.map((x) => x.id))}><ShoppingCart size={14} /> Đặt hàng các mục đã chọn</Button>
+            <Button size="sm" variant="ghost" onClick={() => setDaChon(new Set())}>Bỏ chọn</Button>
+          </div>
+        )}
+        {loi && <div className="px-3 pt-3"><ErrorBox msg={loi} /></div>}
+
+        {loc.length === 0 ? (
+          <Empty>Chưa có sản phẩm phù hợp. Bấm “Thêm sản phẩm” hoặc chụp ảnh báo giá để nhập nhanh.</Empty>
+        ) : che === "bang" ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[960px] text-[13px]">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                  <th className="w-9 px-3 py-2.5">
+                    <input type="checkbox" checked={tatCaChon} onChange={(e) => setDaChon(e.target.checked ? new Set(loc.map((x) => x.id)) : new Set())} />
+                  </th>
+                  <th className="w-10 px-2 py-2.5">STT</th>
+                  <th className="px-1.5 py-2.5">Mã SKU</th>
+                  <th className="px-1.5 py-2.5">Sản phẩm &amp; hình ảnh</th>
+                  <th className="px-1.5 py-2.5">Nhà cung cấp</th>
+                  <th className="px-1.5 py-2.5">Nhóm hạng mục</th>
+                  <th className="px-1.5 py-2.5 text-center">ĐVT</th>
+                  <th className="whitespace-nowrap px-1.5 py-2.5 text-right">Giá nhập</th>
+                  {dm.kho.map((k) => <th key={k.ma} className="whitespace-nowrap px-1.5 py-2.5 text-center">Tồn {k.ma}</th>)}
+                  <th className="px-1.5 py-2.5 text-center">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {loc.map((x, i) => {
+                  const ncc = tenNcc(x.ncc_mac_dinh_id);
+                  const con = tenCon(x.nhom_con_id);
+                  return (
+                    <tr key={x.id} className={cx("hover:bg-blue-50/40", daChon.has(x.id) && "bg-green-50/50", x.trang_thai === "Ngừng" && "opacity-50")}>
+                      <td className="px-3 py-2">
+                        <input type="checkbox" checked={daChon.has(x.id)} onChange={() => setDaChon((s) => { const n = new Set(s); if (n.has(x.id)) n.delete(x.id); else n.add(x.id); return n; })} />
+                      </td>
+                      <td className="so px-1.5 py-2 text-slate-500">{i + 1}</td>
+                      <td className="so whitespace-nowrap px-1.5 py-2 font-semibold text-blue-700">{x.ma_sp}</td>
+                      <td className="px-1.5 py-2">
+                        <div className="flex items-center gap-2.5">
+                          <AnhSp url={x.hinh_anh} />
+                          <div className="min-w-0 max-w-[250px]">
+                            <div className="line-clamp-2 font-semibold leading-snug text-slate-900" title={x.ten_sp}>
+                              {x.ten_sp} {x.nguon === "anh" && <Pill color="orange">ảnh</Pill>}
+                            </div>
+                            {x.thong_so && <div className="line-clamp-1 text-xs text-slate-500" title={x.thong_so}>{x.thong_so}</div>}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-1.5 py-2">
+                        {ncc ? (
+                          <span className="inline-flex max-w-[115px] items-center gap-1 rounded-md bg-orange-50 px-2 py-1 text-xs font-semibold text-orange-700 ring-1 ring-inset ring-orange-200" title={ncc}>
+                            <Store size={12} className="shrink-0" /><span className="truncate">{ncc}</span>
+                          </span>
+                        ) : <span className="text-xs text-slate-400">—</span>}
+                      </td>
+                      <td className="px-1.5 py-2">
+                        <span className="inline-flex max-w-[120px] items-center gap-1 rounded-full bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200" title={`${tenNhom(x.nhom_hang_id)}${con ? ` / ${con}` : ""}`}>
+                          <Tag size={11} className="shrink-0" /><span className="truncate">{con || tenNhom(x.nhom_hang_id)}</span>
+                        </span>
+                      </td>
+                      <td className="px-1.5 py-2 text-center">
+                        <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs font-semibold">{tenDvt(x.dvt_id)}</span>
+                      </td>
+                      <td className="so whitespace-nowrap px-1.5 py-2 text-right font-semibold">{x.gia_nhap_gan_nhat != null ? fmtTien(x.gia_nhap_gan_nhat) : "—"}</td>
+                      {dm.kho.map((k, j) => {
+                        const t = ton[x.ma_sp]?.[k.ma] ?? 0;
+                        const thap = x.ton_toi_thieu > 0 && t < x.ton_toi_thieu && j === 0;
+                        return (
+                          <td key={k.ma} className="px-1.5 py-2 text-center">
+                            <span className={cx("so inline-block min-w-[40px] rounded-full px-2 py-0.5 text-xs font-semibold", thap ? "bg-red-50 text-red-600" : j === 0 ? "bg-blue-50 text-blue-700" : "bg-teal-50 text-teal-700")}>
+                              {fmtSo(t)}
+                            </span>
+                          </td>
+                        );
+                      })}
+                      <td className="px-1.5 py-2">
+                        <div className="flex items-center justify-center gap-0.5">
+                          <button onClick={() => datHang([x.id])} className="mr-0.5 flex items-center gap-1 rounded-md border border-green-300 bg-green-50 px-1.5 py-0.5 text-[11px] font-bold leading-tight text-green-700 hover:bg-green-100" title="Tạo đơn mua với sản phẩm này">
+                            <ShoppingCart size={13} className="shrink-0" /><span className="w-7 text-left">Đặt hàng</span>
+                          </button>
+                          <button onClick={() => setForm(x)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Sửa"><Pencil size={15} /></button>
+                          {laAdmin && <button onClick={() => xoa(x)} className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Xóa"><Trash2 size={15} /></button>}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 bg-nen p-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {loc.map((x) => {
+              const ncc = tenNcc(x.ncc_mac_dinh_id);
+              return (
+                <div key={x.id} className={cx("flex flex-col rounded-xl border border-slate-200 bg-white p-3 text-[13px] shadow-sm", x.trang_thai === "Ngừng" && "opacity-60")}>
+                  <div className="flex items-start gap-2.5">
+                    <AnhSp url={x.hinh_anh} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="so text-xs font-semibold text-blue-700">{x.ma_sp}</span>
+                        <span className="truncate rounded-full bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600 ring-1 ring-slate-200">{tenNhom(x.nhom_hang_id)}</span>
+                      </div>
+                      <div className="mt-0.5 line-clamp-2 font-semibold leading-snug" title={x.ten_sp}>{x.ten_sp}</div>
+                    </div>
+                  </div>
+                  {x.thong_so && <div className="mt-1 line-clamp-1 text-xs text-slate-500">{x.thong_so}</div>}
+                  {ncc && <div className="mt-1.5 truncate text-xs font-semibold text-orange-700"><Store size={12} className="mr-1 inline" />{ncc}</div>}
+                  <div className="min-h-2 flex-1" />
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs">
+                    <span className="text-slate-600">{dm.kho.map((k) => `${k.ma}: ${fmtSo(ton[x.ma_sp]?.[k.ma] ?? 0)}`).join(" · ")} {tenDvt(x.dvt_id)}</span>
+                    <span className="so font-semibold">{x.gia_nhap_gan_nhat != null ? `${fmtTien(x.gia_nhap_gan_nhat)} đ` : ""}</span>
+                  </div>
+                  <div className="mt-2 flex items-center gap-1">
+                    <button onClick={() => datHang([x.id])} className="flex flex-1 items-center justify-center gap-1 rounded-md border border-green-300 bg-green-50 py-1 text-xs font-bold text-green-700 hover:bg-green-100"><ShoppingCart size={13} /> Đặt hàng</button>
+                    <button onClick={() => setForm(x)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Sửa"><Pencil size={15} /></button>
+                    {laAdmin && <button onClick={() => xoa(x)} className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Xóa"><Trash2 size={15} /></button>}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </Card>
@@ -229,6 +366,35 @@ export default function SanPhamPage() {
         </div>
         <div className="mt-3"><ErrorBox msg={loi} /></div>
       </Modal>
+    </div>
+  );
+}
+
+function Chip({ on, onClick, label, n, nho }: { on: boolean; onClick: () => void; label: string; n?: number; nho?: boolean }) {
+  return (
+    <button
+      onClick={onClick}
+      className={cx(
+        "flex shrink-0 items-center gap-1.5 rounded-lg border font-semibold transition",
+        nho ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs",
+        on ? "border-navy-900 bg-navy-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50",
+      )}
+    >
+      {label}
+      {n != null && <span className={cx("rounded-full px-1.5 text-[10px] font-bold", on ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600")}>{n}</span>}
+    </button>
+  );
+}
+
+function AnhSp({ url }: { url: string | null }) {
+  return (
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50 text-slate-300">
+      {url && /^https?:/.test(url) ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
+      ) : (
+        <ImageIcon size={18} />
+      )}
     </div>
   );
 }

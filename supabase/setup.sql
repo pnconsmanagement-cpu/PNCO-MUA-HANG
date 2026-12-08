@@ -98,6 +98,7 @@ create table doi_tac (
   id         bigint generated always as identity primary key,
   ma         text not null unique,                 -- NCC0001 / KH0001 (tự sinh)
   ten        text not null,
+  ten_viet_tat text,
   loai       text not null check (loai in ('Nhà cung cấp','Khách hàng','Cả hai')),
   mst        text unique,                          -- dùng để chống trùng khi AI đọc ảnh
   sdt        text,
@@ -119,6 +120,7 @@ create table du_an (
   ten_du_an      text not null,
   khach_hang_id  bigint not null references doi_tac(id),
   dia_chi_site   text,
+  chi_huy_truong text,                             -- chỉ huy trưởng công trình
   ngay_bat_dau   date,
   ngay_ket_thuc  date,
   trang_thai     text not null default 'Đang thi công' check (trang_thai in ('Chuẩn bị','Đang thi công','Tạm dừng','Hoàn thành')),
@@ -610,3 +612,17 @@ create policy "anh_tai_len" on storage.objects for insert to authenticated
 create policy "anh_xoa" on storage.objects for delete to authenticated
   using (bucket_id in ('chung-tu', 'chi-tieu')
          and ((storage.foldername(name))[1] = auth.uid()::text or public.la_admin()));
+
+-- ---------- 5. Quyền truy cập bảng cho app ----------
+-- Project Supabase mới không còn tự cấp quyền trên schema public cho người dùng đăng nhập,
+-- nên phải cấp rõ ràng. Ai được xem / sửa dòng nào vẫn do RLS ở trên quyết định.
+-- Không cấp gì cho anon (khách chưa đăng nhập).
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+grant execute on all functions in schema public to authenticated, service_role;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant usage, select on sequences to authenticated, service_role;
+alter default privileges in schema public grant execute on functions to authenticated, service_role;

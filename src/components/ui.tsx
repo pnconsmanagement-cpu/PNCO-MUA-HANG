@@ -285,7 +285,7 @@ export type TabItem<K extends string> = { key: K; label: string; icon?: LucideIc
 export function TabBar<K extends string>({ items, value, onChange }: { items: TabItem<K>[]; value: K; onChange: (k: K) => void }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex min-w-max gap-1 px-2 pt-2">
+      <div className="flex min-w-max gap-0.5 px-1.5 pt-1">
         {items.map((t) => {
           const Icon = t.icon;
           const on = t.key === value;
@@ -294,11 +294,11 @@ export function TabBar<K extends string>({ items, value, onChange }: { items: Ta
               key={t.key}
               onClick={() => onChange(t.key)}
               className={cx(
-                "flex items-center gap-2 rounded-t-lg border-b-[3px] px-4 py-2.5 text-[13px] font-bold uppercase tracking-wide transition",
+                "flex items-center gap-1.5 rounded-t-md border-b-2 px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition",
                 on ? "border-blue-600 bg-blue-50/60 text-blue-700" : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-800",
               )}
             >
-              {Icon && <Icon size={16} />}
+              {Icon && <Icon size={14} />}
               {t.label}
               <SoDo n={t.count} />
             </button>

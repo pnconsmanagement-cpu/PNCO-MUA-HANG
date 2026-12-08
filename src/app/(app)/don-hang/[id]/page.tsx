@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, CalendarClock, CheckCircle2, Plus, Printer, Trash2, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, fmtTien, homNay, loiDeHieu } from "@/lib/format";
@@ -121,6 +121,21 @@ export default function DonHangChiTiet() {
       }
     })();
   }, [id, laMoi, q, dm.kho, lanTai]);
+
+  // Mở từ nút "Đặt hàng" ở trang Sản phẩm: /don-hang/moi?loai=mua&sp=12,15 → điền sẵn dòng hàng + NCC mặc định
+  const daDienSp = useRef(false);
+  useEffect(() => {
+    if (!laMoi || !q || daDienSp.current || !dau || dm.sanPham.length === 0) return;
+    const ids = (q.get("sp") ?? "").split(",").map(Number).filter(Boolean);
+    daDienSp.current = true;
+    if (!ids.length) return;
+    const ds = ids.map((i) => dm.sanPham.find((s) => s.id === i)).filter((s): s is SanPham => !!s);
+    if (!ds.length) return;
+    const mua = dau.hang_muc === "Mua hàng";
+    setDong(ds.map((s) => ({ ...dongTrong(), san_pham_id: s.id, don_gia: String((mua ? s.gia_nhap_gan_nhat : s.gia_ban) ?? "") })));
+    const ncc = mua ? ds.find((s) => s.ncc_mac_dinh_id)?.ncc_mac_dinh_id : null;
+    if (ncc && !dau.doi_tac_id) setDau({ ...dau, doi_tac_id: ncc });
+  }, [laMoi, q, dau, dm.sanPham]);
 
   const laMua = dau?.hang_muc === "Mua hàng";
   const sua =
