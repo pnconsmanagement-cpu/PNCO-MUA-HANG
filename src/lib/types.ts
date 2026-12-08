@@ -14,6 +14,7 @@ export type DanhMuc = { id: number; ten: string };
 export type NhomCon = DanhMuc & { nhom_hang_id: number; thu_tu: number; hoat_dong: boolean };
 export type ViTriKho = { id: number; ma: string; ten: string; dia_chi: string | null; hoat_dong: boolean };
 export type HangMucChiTieu = DanhMuc & { thu_tu: number; hoat_dong: boolean };
+export type NhomCon2 = DanhMuc & { nhom_con_id: number; thu_tu: number; hoat_dong: boolean };
 
 export type LoaiDoiTac = "Nhà cung cấp" | "Khách hàng" | "Cả hai";
 export type DoiTac = {
@@ -52,6 +53,7 @@ export type SanPham = {
   nhom_hang_id: number;
   nhom_con_id: number | null;
   dvt_id: number;
+  nhom_con2_id: number | null;
   thong_so: string | null;
   ma_hang_ncc: string | null;
   ncc_mac_dinh_id: number | null;
@@ -61,6 +63,7 @@ export type SanPham = {
   hinh_anh: string | null;
   trang_thai: "Đang dùng" | "Ngừng";
   nguon: "tay" | "anh";
+  created_at: string;
 };
 
 export type HangMucDon = "Mua hàng" | "Bán hàng";

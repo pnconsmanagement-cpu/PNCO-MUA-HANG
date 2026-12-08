@@ -130,6 +130,18 @@ create table du_an (
   check (ngay_ket_thuc is null or ngay_bat_dau is null or ngay_ket_thuc >= ngay_bat_dau)
 );
 
+-- ---------- Nhóm con 2 (thường là nhà sản xuất), nằm dưới nhóm con 1 ----------
+-- VD: Điện → MCB → Schneider / LS / Mitsubishi
+create table nhom_hang_con_2 (
+  id          smallint generated always as identity primary key,
+  nhom_con_id smallint not null references nhom_hang_con(id) on delete restrict,
+  ten         text not null,
+  thu_tu      smallint not null default 0,
+  hoat_dong   boolean not null default true,
+  unique (nhom_con_id, ten),
+  unique (nhom_con_id, id)
+);
+
 -- ---------- Sản phẩm ----------
 create table san_pham (
   id              bigint generated always as identity primary key,
@@ -138,6 +150,7 @@ create table san_pham (
   nhom_hang_id    smallint not null references nhom_hang(id),
   nhom_con_id     smallint,
   dvt_id          smallint not null references don_vi_tinh(id),
+  nhom_con2_id    smallint,                        -- nhóm con 2 / nhà sản xuất
   thong_so        text,                            -- quy cách / model / hãng
   ma_hang_ncc     text,                            -- mã hàng in trên chứng từ NCC
   ncc_mac_dinh_id bigint references doi_tac(id),
@@ -152,7 +165,9 @@ create table san_pham (
   created_at      timestamptz not null default now(),
   unique (ncc_mac_dinh_id, ma_hang_ncc),           -- cùng NCC không trùng mã hàng
   -- nhóm con phải thuộc đúng nhóm đã chọn
-  foreign key (nhom_hang_id, nhom_con_id) references nhom_hang_con (nhom_hang_id, id)
+  foreign key (nhom_hang_id, nhom_con_id) references nhom_hang_con (nhom_hang_id, id),
+  -- nhóm con 2 phải thuộc đúng nhóm con 1
+  foreign key (nhom_con_id, nhom_con2_id) references nhom_hang_con_2 (nhom_con_id, id)
 );
 
 -- ---------- Đơn hàng (đầu đơn / chi tiết) ----------
@@ -358,6 +373,10 @@ create policy dvt_them on don_vi_tinh for insert to authenticated with check (la
 create policy dvt_sua  on don_vi_tinh for all    to authenticated using (la_admin()) with check (la_admin());  -- (app) admin sửa tên đơn vị
 
 -- Sản phẩm, đối tác: dùng chung (ai cũng xem, thêm, sửa); chỉ admin xóa
+alter table nhom_hang_con_2 enable row level security;
+create policy nc2_doc  on nhom_hang_con_2 for select to authenticated using (la_nhan_vien());
+create policy nc2_them on nhom_hang_con_2 for insert to authenticated with check (la_nhan_vien());
+create policy nc2_sua  on nhom_hang_con_2 for update to authenticated using (la_admin());
 create policy sp_doc  on san_pham for select to authenticated using (la_nhan_vien());
 create policy sp_them on san_pham for insert to authenticated with check (la_nhan_vien());
 create policy sp_sua  on san_pham for update to authenticated using (la_nhan_vien());
