@@ -98,6 +98,7 @@ create table doi_tac (
   id         bigint generated always as identity primary key,
   ma         text not null unique,                 -- NCC0001 / KH0001 (tự sinh)
   ten        text not null,
+  ten_viet_tat text,
   loai       text not null check (loai in ('Nhà cung cấp','Khách hàng','Cả hai')),
   mst        text unique,                          -- dùng để chống trùng khi AI đọc ảnh
   sdt        text,
@@ -119,6 +120,7 @@ create table du_an (
   ten_du_an      text not null,
   khach_hang_id  bigint not null references doi_tac(id),
   dia_chi_site   text,
+  chi_huy_truong text,                             -- chỉ huy trưởng công trình
   ngay_bat_dau   date,
   ngay_ket_thuc  date,
   trang_thai     text not null default 'Đang thi công' check (trang_thai in ('Chuẩn bị','Đang thi công','Tạm dừng','Hoàn thành')),

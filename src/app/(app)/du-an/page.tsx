@@ -53,6 +53,7 @@ export default function DuAnPage() {
       ten_du_an: form.ten_du_an.trim(),
       khach_hang_id: form.khach_hang_id,
       dia_chi_site: form.dia_chi_site || null,
+      chi_huy_truong: form.chi_huy_truong?.trim() || null,
       ngay_bat_dau: form.ngay_bat_dau || null,
       ngay_ket_thuc: form.ngay_ket_thuc || null,
       trang_thai: form.trang_thai ?? "Đang thi công",
@@ -152,6 +153,9 @@ export default function DuAnPage() {
             </Field>
             <Field label="Địa chỉ công trình" className="sm:col-span-2">
               <Input value={form.dia_chi_site ?? ""} onChange={(e) => setForm({ ...form, dia_chi_site: e.target.value })} />
+            </Field>
+            <Field label="Chỉ huy trưởng (CHT)" className="sm:col-span-2">
+              <Input value={form.chi_huy_truong ?? ""} onChange={(e) => setForm({ ...form, chi_huy_truong: e.target.value })} />
             </Field>
             <Field label="Ngày bắt đầu">
               <Input type="date" value={form.ngay_bat_dau ?? ""} onChange={(e) => setForm({ ...form, ngay_bat_dau: e.target.value })} />

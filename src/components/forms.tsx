@@ -55,6 +55,7 @@ export function DoiTacForm({
     setLoi(null);
     const row = {
       ten: f.ten.trim(),
+      ten_viet_tat: f.ten_viet_tat?.trim() || null,
       loai: f.loai ?? "Nhà cung cấp",
       mst: f.mst?.trim() || null,
       sdt: f.sdt || null,
@@ -109,6 +110,9 @@ export function DoiTacForm({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Tên" required className="sm:col-span-2">
             <Input value={f.ten ?? ""} onChange={(e) => set("ten", e.target.value)} />
+          </Field>
+          <Field label="Tên viết tắt">
+            <Input value={f.ten_viet_tat ?? ""} onChange={(e) => set("ten_viet_tat", e.target.value)} placeholder="VD: Tialoc Việt Nam" />
           </Field>
           <Field label="Loại">
             <Select value={f.loai ?? "Nhà cung cấp"} onChange={(e) => set("loai", e.target.value as LoaiDoiTac)}>

@@ -20,6 +20,7 @@ export type DoiTac = {
   id: number;
   ma: string;
   ten: string;
+  ten_viet_tat: string | null;
   loai: LoaiDoiTac;
   mst: string | null;
   sdt: string | null;
@@ -37,6 +38,7 @@ export type DuAn = {
   ten_du_an: string;
   khach_hang_id: number;
   dia_chi_site: string | null;
+  chi_huy_truong: string | null;
   ngay_bat_dau: string | null;
   ngay_ket_thuc: string | null;
   trang_thai: "Chuẩn bị" | "Đang thi công" | "Tạm dừng" | "Hoàn thành";
