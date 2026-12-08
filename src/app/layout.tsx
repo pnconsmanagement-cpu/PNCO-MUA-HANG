@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
+// Chữ chính: Inter (hỗ trợ tiếng Việt đầy đủ); số / mã: JetBrains Mono
+const fontChu = Inter({ subsets: ["latin", "vietnamese"], variable: "--font-chu", display: "swap" });
 const fontSo = JetBrains_Mono({ subsets: ["latin", "vietnamese"], variable: "--font-so", display: "swap" });
 
 export const metadata: Metadata = {
@@ -17,7 +19,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="vi" className={`${fontSo.variable} h-full antialiased`}>
+    <html lang="vi" className={`${fontChu.variable} ${fontSo.variable} h-full antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );
