@@ -26,7 +26,15 @@ type Ctx = {
   taiLaiDanhMuc: () => Promise<void>;
   demMenu: Record<string, number>;
   taiLaiDem: () => void;
+  /** đơn hàng đang mở trong cửa sổ nổi (null = đóng) */
+  donDangMo: MoDon | null;
+  moDon: (m: MoDon | null) => void;
+  /** tăng mỗi khi có đơn được lưu / tiếp nhận / hủy → các trang danh sách tải lại */
+  phienDon: number;
+  baoDonDoi: () => void;
 };
+
+export type MoDon = { id: number | "moi"; loai?: "mua" | "ban"; sp?: number[]; du_an?: number | null; kho?: number | null };
 
 const AppCtx = createContext<Ctx | null>(null);
 
@@ -99,6 +107,9 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
     const c = typeof window !== "undefined" ? docCache() : null;
     return c?.uid === toi.id && c.dem ? c.dem : {};
   });
+  const [donDangMo, moDon] = useState<MoDon | null>(null);
+  const [phienDon, setPhienDon] = useState(0);
+  const baoDonDoi = useCallback(() => setPhienDon((n) => n + 1), []);
   const laAdmin = toi.vai_tro === "admin";
   const laPhuTrach = laAdmin || toi.phu_trach_don;
 
@@ -136,6 +147,6 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
   }, [taiLaiDanhMuc, taiLaiDem]);
 
   return (
-    <AppCtx.Provider value={{ toi, laAdmin, laPhuTrach, dm, taiLaiDanhMuc, demMenu, taiLaiDem }}>{children}</AppCtx.Provider>
+    <AppCtx.Provider value={{ toi, laAdmin, laPhuTrach, dm, taiLaiDanhMuc, demMenu, taiLaiDem, donDangMo, moDon, phienDon, baoDonDoi }}>{children}</AppCtx.Provider>
   );
 }

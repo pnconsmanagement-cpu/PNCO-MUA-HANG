@@ -18,7 +18,7 @@ type Data = {
 };
 
 export default function TongQuan() {
-  const { toi, laAdmin, demMenu } = useApp();
+  const { toi, laAdmin, demMenu, moDon, phienDon } = useApp();
   const [d, setD] = useState<Data | null>(null);
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export default function TongQuan() {
         tonThap: [...tong.values()].filter((x) => x.min > 0 && x.ton < x.min).sort((a, b) => a.ton / a.min - b.ton / b.min),
       });
     })();
-  }, []);
+  }, [phienDon]);
 
   if (!d) return <Loading />;
   const mua = d.donThang.filter((x) => x.hang_muc === "Mua hàng");
@@ -130,7 +130,7 @@ export default function TongQuan() {
                 {d.donGanDay.map((x) => (
                   <tr key={x.id} className="hover:bg-slate-50">
                     <Td>
-                      <Link href={`/don-hang/${x.id}`} className="so font-semibold text-blue-700 hover:underline">{x.so_don}</Link>
+                      <button onClick={() => moDon({ id: x.id })} className="so font-semibold text-blue-700 hover:underline">{x.so_don}</button>
                     </Td>
                     <Td>{x.hang_muc === "Mua hàng" ? "Mua" : "Bán"}</Td>
                     <Td className="max-w-[220px] truncate">{x.ten_doi_tac}</Td>

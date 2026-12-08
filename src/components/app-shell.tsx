@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { useApp, xoaCache } from "./app-context";
+import { DonHangForm } from "./don-hang-form";
 import { cx } from "./ui";
 
 // Tên công ty hiện trên header: đặt NEXT_PUBLIC_TEN_CONG_TY trên Vercel để đổi
@@ -57,7 +58,7 @@ const badgeCls: Record<BadgeMau, string> = {
 type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void> };
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { toi, laAdmin, demMenu, dm } = useApp();
+  const { toi, laAdmin, demMenu, dm, donDangMo, moDon } = useApp();
   const path = usePathname();
   const router = useRouter();
   const [thuGon, setThuGon] = useState(false);
@@ -159,14 +160,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <div className={cx("px-3 pt-3", thuGon && "lg:px-2")}>
-        <Link
-          href="/don-hang/moi?loai=mua"
-          className="flex items-center justify-center gap-2 rounded-lg bg-green-600 px-3 py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-white shadow hover:bg-green-700"
+        <button
+          onClick={() => { setMoMobile(false); moDon({ id: "moi", loai: "mua" }); }}
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-green-600 px-3 py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-white shadow hover:bg-green-700"
           title="Tạo đơn mua hàng"
         >
           <PlusCircle size={17} />
           <span className={cx(thuGon && "lg:hidden")}>Tạo đơn mua hàng</span>
-        </Link>
+        </button>
       </div>
 
       <div className={cx("px-4 pb-1.5 pt-4 text-[11px] font-bold uppercase tracking-widest text-slate-400", thuGon && "lg:hidden")}>
@@ -246,9 +247,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-950 px-3 py-2 text-xs font-bold ring-1 ring-indigo-400/30">
             <Database size={14} className="text-indigo-300" /> Supabase: <span className="text-green-400">Kết nối</span>
           </span>
-          <Link href="/don-hang/moi?loai=mua" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-green-600 px-3 py-2 text-xs font-bold hover:bg-green-700">
+          <button onClick={() => moDon({ id: "moi", loai: "mua" })} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-green-600 px-3 py-2 text-xs font-bold hover:bg-green-700">
             <PlusCircle size={14} /> Tạo Đơn Mua (PO)
-          </Link>
+          </button>
           <Link href="/chi-tieu?them=1" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold hover:bg-blue-700">
             <Receipt size={14} /> Tạo Chi Tiêu Site
           </Link>
@@ -347,6 +348,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <main className="min-w-0 flex-1 p-3 sm:p-5">{children}</main>
       </div>
+      {donDangMo && <DonHangForm key={String(donDangMo.id) + (donDangMo.sp?.join(",") ?? "")} moTa={donDangMo} onDong={() => moDon(null)} />}
     </div>
   );
 }
