@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CalendarClock, CheckCircle2, Plus, Printer, Trash2, XCircle } from "lucide-react";
+import { ArrowLeft, CalendarClock, CheckCircle2, FileText, HardHat, Plus, Printer, ShoppingCart, Store, Tag, Trash2, Truck, Warehouse, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, fmtTien, homNay, loiDeHieu } from "@/lib/format";
 import { useQueryParams } from "@/lib/use-query";
@@ -12,7 +12,7 @@ import { useApp } from "@/components/app-context";
 import { Combobox } from "@/components/combobox";
 import { DoiTacForm, doiTacTuAnh, nhomTheoTen, SanPhamForm } from "@/components/forms";
 import { PhotoReader } from "@/components/photo-reader";
-import { Button, Card, ErrorBox, Field, Input, Loading, Modal, Pill, SectionHeader, Select, Textarea, TrangThaiPill } from "@/components/ui";
+import { Button, Card, ErrorBox, Field, FormSection, Input, Loading, Modal, Pill, SectionHeader, Select, Textarea, TrangThaiPill } from "@/components/ui";
 
 type Dong = {
   key: string;
@@ -321,54 +321,72 @@ export default function DonHangChiTiet() {
         </div>
       )}
 
-      <Card>
-        <SectionHeader title="Thông tin đơn" />
-        <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Loại đơn">
-            <Select value={dau.hang_muc} disabled={!laMoi} onChange={(e) => setDau({ ...dau, hang_muc: e.target.value as HangMucDon, doi_tac_id: null })}>
-              <option>Mua hàng</option>
-              <option>Bán hàng</option>
-            </Select>
-          </Field>
-          <Field label={laMua ? "Nhà cung cấp" : "Khách hàng"} required className="lg:col-span-2">
-            <div className="flex gap-2">
-              <Combobox
-                className="flex-1"
-                options={optDoiTac}
-                value={dau.doi_tac_id}
-                disabled={!sua}
-                onChange={(v) => setDau({ ...dau, doi_tac_id: v ? Number(v) : null })}
-                placeholder={laMua ? "Chọn nhà cung cấp..." : "Chọn khách hàng..."}
-              />
-              {sua && (
-                <Button type="button" variant="outline" onClick={() => setMoNcc({ loai: laMua ? "Nhà cung cấp" : "Khách hàng" })} title="Thêm mới">
-                  <Plus size={16} />
-                </Button>
-              )}
-            </div>
-          </Field>
-          <Field label={laMua ? "Nhận hàng tại" : "Xuất từ"}>
-            <Select value={dau.vi_tri_kho_id} disabled={!sua} onChange={(e) => setDau({ ...dau, vi_tri_kho_id: Number(e.target.value) })}>
-              {dm.kho.filter((k) => k.hoat_dong || k.id === dau.vi_tri_kho_id).map((k) => <option key={k.id} value={k.id}>{k.ten}</option>)}
-            </Select>
-          </Field>
-          <Field label="Ngày đặt">
-            <Input type="date" value={dau.ngay_dat} disabled={!sua} onChange={(e) => setDau({ ...dau, ngay_dat: e.target.value })} />
-          </Field>
-          <Field label="Ngày giao mong muốn">
-            <Input type="date" value={dau.han_giao} min={dau.ngay_dat} disabled={!sua} onChange={(e) => setDau({ ...dau, han_giao: e.target.value })} />
-          </Field>
-          <Field label="Dự án / công trình">
-            <Select value={dau.du_an_id ?? ""} disabled={!sua} onChange={(e) => setDau({ ...dau, du_an_id: e.target.value ? Number(e.target.value) : null })}>
-              <option value="">— Không gắn dự án —</option>
-              {dm.duAn.map((d) => <option key={d.id} value={d.id}>{d.ma_du_an} – {d.ten_du_an}</option>)}
-            </Select>
-          </Field>
-          <Field label={laMua ? "Số báo giá / đơn của NCC" : "Số PO của khách"}>
-            <Input value={dau.so_chung_tu_ncc} disabled={!sua} onChange={(e) => setDau({ ...dau, so_chung_tu_ncc: e.target.value })} />
-          </Field>
-          <Field label="Ghi chú" className="sm:col-span-2 lg:col-span-4">
-            <Textarea value={dau.ghi_chu} disabled={!sua} onChange={(e) => setDau({ ...dau, ghi_chu: e.target.value })} />
+      <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+        <div className="flex items-center gap-2.5 bg-navy-900 px-4 py-3 text-white">
+          {laMua ? <ShoppingCart size={18} className="text-sky-400" /> : <Truck size={18} className="text-sky-400" />}
+          <h2 className="text-[15px] font-bold">
+            Thông tin đơn {laMua ? "mua hàng" : "bán hàng"}
+            <span className="ml-1.5 text-sky-300">[{don?.so_don ?? "Số đơn tự sinh"}]</span>
+          </h2>
+        </div>
+        <div className="space-y-4 p-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Loại đơn" icon={Tag} required>
+              <Select value={dau.hang_muc} disabled={!laMoi} onChange={(e) => setDau({ ...dau, hang_muc: e.target.value as HangMucDon, doi_tac_id: null })}>
+                <option>Mua hàng</option>
+                <option>Bán hàng</option>
+              </Select>
+            </Field>
+            <Field label={laMua ? "Nhà cung cấp" : "Khách hàng"} icon={Store} required className="lg:col-span-2" hint="Chưa có trong danh sách thì bấm + để thêm mới">
+              <div className="flex gap-2">
+                <Combobox
+                  className="flex-1"
+                  options={optDoiTac}
+                  value={dau.doi_tac_id}
+                  disabled={!sua}
+                  onChange={(v) => setDau({ ...dau, doi_tac_id: v ? Number(v) : null })}
+                  placeholder={laMua ? "Gõ hoặc chọn nhà cung cấp..." : "Gõ hoặc chọn khách hàng..."}
+                />
+                {sua && (
+                  <Button type="button" variant="outline" onClick={() => setMoNcc({ loai: laMua ? "Nhà cung cấp" : "Khách hàng" })} title="Thêm mới">
+                    <Plus size={16} />
+                  </Button>
+                )}
+              </div>
+            </Field>
+            <Field label={laMua ? "Số báo giá / đơn NCC" : "Số PO của khách"} icon={FileText}>
+              <Input value={dau.so_chung_tu_ncc} disabled={!sua} onChange={(e) => setDau({ ...dau, so_chung_tu_ncc: e.target.value })} placeholder={laMua ? "VD: BG-2412/NA" : "VD: PO-0098"} />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <FormSection tone="yellow" title="Giao nhận" icon={Warehouse}>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Field label={laMua ? "Nhận hàng tại" : "Xuất từ"} required>
+                  <Select value={dau.vi_tri_kho_id} disabled={!sua} onChange={(e) => setDau({ ...dau, vi_tri_kho_id: Number(e.target.value) })}>
+                    {dm.kho.filter((k) => k.hoat_dong || k.id === dau.vi_tri_kho_id).map((k) => <option key={k.id} value={k.id}>{k.ten}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Ngày đặt" required>
+                  <Input type="date" value={dau.ngay_dat} disabled={!sua} onChange={(e) => setDau({ ...dau, ngay_dat: e.target.value })} />
+                </Field>
+                <Field label="Ngày giao mong muốn">
+                  <Input type="date" value={dau.han_giao} min={dau.ngay_dat} disabled={!sua} onChange={(e) => setDau({ ...dau, han_giao: e.target.value })} />
+                </Field>
+              </div>
+            </FormSection>
+            <FormSection tone="blue" title="Dự án / công trình" icon={HardHat}>
+              <Field label="Gắn với dự án" hint="Để tổng hợp chi phí vật tư theo công trình">
+                <Select value={dau.du_an_id ?? ""} disabled={!sua} onChange={(e) => setDau({ ...dau, du_an_id: e.target.value ? Number(e.target.value) : null })}>
+                  <option value="">— Không gắn dự án —</option>
+                  {dm.duAn.map((d) => <option key={d.id} value={d.id}>{d.ma_du_an} – {d.ten_du_an}</option>)}
+                </Select>
+              </Field>
+            </FormSection>
+          </div>
+
+          <Field label="Ghi chú" icon={FileText}>
+            <Textarea value={dau.ghi_chu} disabled={!sua} onChange={(e) => setDau({ ...dau, ghi_chu: e.target.value })} placeholder="Điều kiện giao hàng, thanh toán, người nhận tại công trường..." />
           </Field>
           {anhGhiChu && (
             <a href={anhGhiChu} target="_blank" rel="noreferrer" className="text-sm text-blue-600 underline">
@@ -376,7 +394,7 @@ export default function DonHangChiTiet() {
             </a>
           )}
         </div>
-      </Card>
+      </div>
 
       <Card>
         <SectionHeader title="Chi tiết hàng hóa" count={dong.filter((d) => d.san_pham_id).length}>
@@ -493,7 +511,9 @@ export default function DonHangChiTiet() {
       <Modal
         open={!!hopNgay}
         onClose={() => setHopNgay(null)}
+        icon={hopNgay === "tiep_nhan" ? CheckCircle2 : CalendarClock}
         title={hopNgay === "tiep_nhan" ? "Tiếp nhận đơn" : "Dời ngày giao"}
+        ma={don?.so_don}
         footer={
           <>
             <Button variant="outline" onClick={() => setHopNgay(null)}>Đóng</Button>
@@ -508,12 +528,12 @@ export default function DonHangChiTiet() {
           </>
         }
       >
-        <p className="mb-3 text-sm text-slate-600">
+        <p className="mb-4 rounded-xl border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-sm text-slate-600">
           {hopNgay === "tiep_nhan"
             ? "Đơn chuyển sang Đang xử lý và bạn là người phụ trách. Qua ngày giao, đơn tự thành Đã giao và tính vào tồn kho."
             : "Hàng giao trễ: chọn ngày giao mới. Đơn sẽ ở trạng thái Đang xử lý tới ngày đó."}
         </p>
-        <Field label="Ngày giao hàng" required>
+        <Field label="Ngày giao hàng" icon={Truck} required>
           <Input type="date" value={ngayGiao} min={don?.ngay_dat} onChange={(e) => setNgayGiao(e.target.value)} />
         </Field>
       </Modal>

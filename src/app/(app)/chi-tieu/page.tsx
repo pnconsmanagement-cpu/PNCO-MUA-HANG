@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Camera, ChevronDown, ChevronRight, FileDown, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { CalendarDays, Camera, ChevronDown, ChevronRight, CircleDollarSign, ClipboardList, FileDown, FileText, HardHat, ImagePlus, Pencil, Plus, Sparkles, Tag, Trash2, Wallet, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, fmtTien, homNay, loiDeHieu } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
@@ -10,7 +10,7 @@ import { useQueryParams } from "@/lib/use-query";
 import type { ChiTieuView } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { PhotoReader } from "@/components/photo-reader";
-import { Button, Card, cx, Empty, ErrorBox, Field, Input, Loading, Modal, SectionHeader, Select, Table, Td, Th, Textarea } from "@/components/ui";
+import { Button, Card, cx, Empty, ErrorBox, Field, FormSection, Input, Loading, Modal, SectionHeader, Select, Table, Td, Th, Textarea } from "@/components/ui";
 
 type Form = {
   id?: number;
@@ -311,7 +311,8 @@ export default function ChiTieuPage() {
       <Modal
         open={!!form}
         onClose={() => setForm(null)}
-        title={form?.id ? "Sửa phiếu chi" : "Thêm chi tiêu tại site"}
+        icon={Wallet}
+        title={form?.id ? "Sửa phiếu chi" : "Thêm mới chi tiêu tại site"}
         footer={
           <>
             {form?.id && <Button variant="danger" className="mr-auto" onClick={xoa}><Trash2 size={16} /></Button>}
@@ -321,28 +322,10 @@ export default function ChiTieuPage() {
         }
       >
         {form && (
-          <div className="space-y-3">
-            <div>
-              <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Ảnh bill</div>
-              <div className="flex flex-wrap gap-2">
-                {form.anh_bill.map((p) => (
-                  <div key={p} className="relative">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {anhUrl[p] ? <img src={anhUrl[p]} alt="bill" className="h-20 w-20 rounded-lg object-cover ring-1 ring-slate-200" /> : <div className="h-20 w-20 rounded-lg bg-slate-100" />}
-                    <button onClick={() => setForm({ ...form, anh_bill: form.anh_bill.filter((x) => x !== p) })} className="absolute -right-1.5 -top-1.5 rounded-full bg-red-600 p-0.5 text-white">
-                      <X size={12} />
-                    </button>
-                  </div>
-                ))}
-                <label className="flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-slate-300 text-xs text-slate-500 hover:border-blue-400">
-                  <ImagePlus size={20} />
-                  Chụp / chọn
-                  <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => e.target.files && themAnh(e.target.files)} />
-                </label>
-              </div>
-            </div>
+          <div className="space-y-4">
             {!form.id && (
-              <div className="flex flex-wrap items-center gap-2 rounded-lg bg-orange-50 p-2 text-xs text-orange-800">
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-orange-200 bg-orange-50/60 px-3 py-2.5 text-xs text-orange-800">
+                <Sparkles size={15} className="shrink-0 text-orange-500" />
                 <PhotoReader
                   size="sm"
                   mucDich="chi_tieu"
@@ -358,34 +341,59 @@ export default function ChiTieuPage() {
                     )
                   }
                 />
-                <span>Chụp bill để AI điền số tiền, ngày, nội dung. (Ảnh bill vẫn thêm ở ô phía trên.)</span>
+                <span>Chụp bill để AI điền số tiền, ngày, nội dung. (Ảnh bill vẫn thêm ở khung bên dưới.)</span>
               </div>
             )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="Ngày" required>
-                <Input type="date" value={form.ngay} onChange={(e) => setForm({ ...form, ngay: e.target.value })} />
-              </Field>
-              <Field label="Số tiền (VNĐ)" required>
-                <Input type="number" inputMode="numeric" min={0} value={form.so_tien} onChange={(e) => setForm({ ...form, so_tien: e.target.value })} />
-              </Field>
-              <Field label="Dự án" required>
+              <Field label="Dự án / công trình" icon={HardHat} required>
                 <Select value={form.du_an_id} onChange={(e) => setForm({ ...form, du_an_id: e.target.value })}>
                   <option value="">Chọn dự án...</option>
                   {dm.duAn.map((d) => <option key={d.id} value={d.id}>{d.ma_du_an} – {d.ten_du_an}</option>)}
                 </Select>
               </Field>
-              <Field label="Hạng mục" required>
+              <Field label="Hạng mục chi" icon={Tag} required>
                 <Select value={form.hang_muc_id} onChange={(e) => setForm({ ...form, hang_muc_id: e.target.value })}>
                   {dm.hangMucChiTieu.filter((h) => h.hoat_dong || String(h.id) === form.hang_muc_id).map((h) => <option key={h.id} value={h.id}>{h.ten}</option>)}
                 </Select>
               </Field>
-              <Field label="Chi cho việc gì" className="sm:col-span-2">
-                <Input value={form.noi_dung} onChange={(e) => setForm({ ...form, noi_dung: e.target.value })} placeholder="Ví dụ: Mua thêm 20m ống PPR" />
-              </Field>
-              <Field label="Ghi chú" className="sm:col-span-2">
-                <Textarea value={form.ghi_chu} onChange={(e) => setForm({ ...form, ghi_chu: e.target.value })} />
-              </Field>
             </div>
+            <FormSection tone="green" title="Số tiền & ngày chi" icon={CircleDollarSign}>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Số tiền" required hint={form.so_tien ? `${fmtTien(Number(form.so_tien))} đ` : "Tổng tiền trên bill"}>
+                  <div className="relative">
+                    <Input type="number" inputMode="numeric" min={0} value={form.so_tien} onChange={(e) => setForm({ ...form, so_tien: e.target.value })} placeholder="VD: 250000" className="pr-12" />
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">VNĐ</span>
+                  </div>
+                </Field>
+                <Field label="Ngày chi" icon={CalendarDays} required>
+                  <Input type="date" value={form.ngay} onChange={(e) => setForm({ ...form, ngay: e.target.value })} />
+                </Field>
+              </div>
+            </FormSection>
+            <Field label="Chi cho việc gì" icon={ClipboardList}>
+              <Input value={form.noi_dung} onChange={(e) => setForm({ ...form, noi_dung: e.target.value })} placeholder="VD: Mua thêm 20m ống PPR" />
+            </Field>
+            <FormSection tone="gray" title="Ảnh bill / hóa đơn" icon={ImagePlus} note="Chụp hoặc chọn nhiều ảnh">
+              <div className="flex flex-wrap gap-2">
+                {form.anh_bill.map((p) => (
+                  <div key={p} className="relative">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {anhUrl[p] ? <img src={anhUrl[p]} alt="bill" className="h-20 w-20 rounded-lg object-cover ring-1 ring-slate-200" /> : <div className="h-20 w-20 rounded-lg bg-slate-100" />}
+                    <button onClick={() => setForm({ ...form, anh_bill: form.anh_bill.filter((x) => x !== p) })} className="absolute -right-1.5 -top-1.5 rounded-full bg-red-600 p-0.5 text-white">
+                      <X size={12} />
+                    </button>
+                  </div>
+                ))}
+                <label className="flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-slate-300 bg-white text-xs text-slate-500 hover:border-blue-400">
+                  <ImagePlus size={20} />
+                  Chụp / chọn
+                  <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => e.target.files && themAnh(e.target.files)} />
+                </label>
+              </div>
+            </FormSection>
+            <Field label="Ghi chú" icon={FileText}>
+              <Textarea value={form.ghi_chu} onChange={(e) => setForm({ ...form, ghi_chu: e.target.value })} />
+            </Field>
             <ErrorBox msg={loi} />
           </div>
         )}

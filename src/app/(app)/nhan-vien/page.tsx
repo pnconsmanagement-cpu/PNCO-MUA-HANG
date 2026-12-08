@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { KeyRound, Pencil, UserPlus } from "lucide-react";
+import { KeyRound, Mail, Pencil, Phone, ShieldCheck, UserPlus, UserRound } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, loiDeHieu } from "@/lib/format";
 import { useQueryParams } from "@/lib/use-query";
 import type { NhanVien } from "@/lib/types";
 import { useApp } from "@/components/app-context";
-import { Button, Card, cx, ErrorBox, Field, Input, Modal, Pill, SectionHeader, Select, Table, Td, Th } from "@/components/ui";
+import { Button, Card, cx, ErrorBox, Field, FormSection, Input, Modal, Pill, SectionHeader, Select, Table, Td, Th } from "@/components/ui";
 
 type Form = Partial<NhanVien> & { mat_khau?: string };
 
@@ -128,7 +128,9 @@ export default function NhanVienPage() {
       <Modal
         open={!!form}
         onClose={() => setForm(null)}
-        title={form?.id ? `Sửa ${form.ho_ten}` : "Thêm nhân viên"}
+        icon={UserPlus}
+        title={form?.id ? "Sửa thông tin nhân viên" : "Thêm mới nhân viên"}
+        ma={form?.id ? form.tai_khoan : null}
         footer={
           <>
             <Button variant="outline" onClick={() => setForm(null)}>Đóng</Button>
@@ -137,42 +139,45 @@ export default function NhanVienPage() {
         }
       >
         {form && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Họ tên" required className="sm:col-span-2">
-              <Input value={form.ho_ten ?? ""} onChange={(e) => setForm({ ...form, ho_ten: e.target.value })} />
-            </Field>
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Họ tên" icon={UserRound} required>
+                <Input value={form.ho_ten ?? ""} onChange={(e) => setForm({ ...form, ho_ten: e.target.value })} placeholder="VD: Nguyễn Văn An" />
+              </Field>
+              <Field label="Điện thoại" icon={Phone}>
+                <Input value={form.sdt ?? ""} onChange={(e) => setForm({ ...form, sdt: e.target.value })} placeholder="VD: 0909 123 456" />
+              </Field>
+            </div>
             {!form.id && (
-              <>
-                <Field label="Tài khoản đăng nhập" required>
-                  <Input value={form.tai_khoan ?? ""} placeholder="vd: an.nguyen" onChange={(e) => setForm({ ...form, tai_khoan: e.target.value })} />
-                </Field>
-                <Field label="Mật khẩu ban đầu" required>
-                  <Input value={form.mat_khau ?? ""} onChange={(e) => setForm({ ...form, mat_khau: e.target.value })} />
-                </Field>
-                <Field label="Email (không bắt buộc)" className="sm:col-span-2">
-                  <Input type="email" value={form.email ?? ""} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-                </Field>
-              </>
+              <FormSection tone="blue" title="Tài khoản đăng nhập" icon={KeyRound} note="Gửi cho nhân viên qua Zalo / tin nhắn">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field label="Tài khoản" required hint="Chữ thường, không dấu">
+                    <Input value={form.tai_khoan ?? ""} placeholder="VD: an.nguyen" onChange={(e) => setForm({ ...form, tai_khoan: e.target.value })} />
+                  </Field>
+                  <Field label="Mật khẩu ban đầu" required hint="Ít nhất 6 ký tự">
+                    <Input value={form.mat_khau ?? ""} onChange={(e) => setForm({ ...form, mat_khau: e.target.value })} />
+                  </Field>
+                  <Field label="Email" icon={Mail} className="sm:col-span-2" hint="Không bắt buộc. Có email thì đăng nhập được bằng email.">
+                    <Input type="email" value={form.email ?? ""} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="ten@congty.vn" />
+                  </Field>
+                </div>
+              </FormSection>
             )}
-            <Field label="Điện thoại">
-              <Input value={form.sdt ?? ""} onChange={(e) => setForm({ ...form, sdt: e.target.value })} />
-            </Field>
-            <Field label="Vai trò">
-              <Select value={form.vai_tro} onChange={(e) => setForm({ ...form, vai_tro: e.target.value as NhanVien["vai_tro"] })} disabled={form.id === toi.id}>
-                <option value="nhan_vien">Nhân viên</option>
-                <option value="admin">Admin</option>
-              </Select>
-            </Field>
-            <label className="flex items-center gap-2 text-sm sm:col-span-2">
-              <input type="checkbox" checked={!!form.phu_trach_don} onChange={(e) => setForm({ ...form, phu_trach_don: e.target.checked })} />
-              Được tiếp nhận / xử lý đơn hàng của mọi người
-            </label>
-            {!form.id && (
-              <p className="text-xs text-slate-500 sm:col-span-2">
-                Nhân viên đăng nhập bằng tài khoản (hoặc email nếu có) và mật khẩu trên. Gửi cho họ qua Zalo/tin nhắn.
-              </p>
-            )}
-            <div className="sm:col-span-2"><ErrorBox msg={loi} /></div>
+            <FormSection tone="yellow" title="Phân quyền" icon={ShieldCheck}>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Vai trò" hint="Admin thấy và sửa được toàn bộ dữ liệu">
+                  <Select value={form.vai_tro} onChange={(e) => setForm({ ...form, vai_tro: e.target.value as NhanVien["vai_tro"] })} disabled={form.id === toi.id}>
+                    <option value="nhan_vien">Nhân viên</option>
+                    <option value="admin">Admin</option>
+                  </Select>
+                </Field>
+                <label className="flex items-start gap-2 self-center rounded-lg border border-amber-200 bg-white px-3 py-2.5 text-sm">
+                  <input type="checkbox" className="mt-0.5" checked={!!form.phu_trach_don} onChange={(e) => setForm({ ...form, phu_trach_don: e.target.checked })} />
+                  <span><b className="text-navy-800">Phụ trách đơn</b><span className="block text-xs text-slate-500">Được tiếp nhận / xử lý đơn hàng của mọi người</span></span>
+                </label>
+              </div>
+            </FormSection>
+            <ErrorBox msg={loi} />
           </div>
         )}
       </Modal>
@@ -180,7 +185,8 @@ export default function NhanVienPage() {
       <Modal
         open={!!doiMk}
         onClose={() => setDoiMk(null)}
-        title={`Đặt lại mật khẩu cho ${doiMk?.ho_ten ?? ""}`}
+        icon={KeyRound}
+        title={`Đặt lại mật khẩu: ${doiMk?.ho_ten ?? ""}`}
         footer={
           <>
             <Button variant="outline" onClick={() => setDoiMk(null)}>Đóng</Button>
@@ -188,7 +194,7 @@ export default function NhanVienPage() {
           </>
         }
       >
-        <Field label="Mật khẩu mới (ít nhất 6 ký tự)">
+        <Field label="Mật khẩu mới" icon={KeyRound} required hint="Ít nhất 6 ký tự">
           <Input value={mk} onChange={(e) => setMk(e.target.value)} />
         </Field>
         <div className="mt-3"><ErrorBox msg={loi} /></div>
