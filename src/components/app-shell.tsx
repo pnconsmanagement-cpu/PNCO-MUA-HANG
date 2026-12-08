@@ -30,7 +30,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
-import { useApp } from "./app-context";
+import { useApp, xoaCache } from "./app-context";
 import { cx } from "./ui";
 
 // Tên công ty hiện trên header: đặt NEXT_PUBLIC_TEN_CONG_TY trên Vercel để đổi
@@ -66,6 +66,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [installEvt, setInstallEvt] = useState<BeforeInstallPromptEvent | null>(null);
   const [anBanner, setAnBanner] = useState(true);
   const userRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const h = (e: Event) => {
@@ -74,7 +75,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       setAnBanner(localStorage.getItem("an-banner-cai-app") === "1");
     };
     window.addEventListener("beforeinstallprompt", h);
-    const dong = (e: MouseEvent) => userRef.current && !userRef.current.contains(e.target as Node) && setMoUser(false);
+    const dong = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (userRef.current?.contains(t) || menuRef.current?.contains(t)) return;
+      setMoUser(false);
+    };
     document.addEventListener("mousedown", dong);
     return () => {
       window.removeEventListener("beforeinstallprompt", h);
@@ -127,6 +132,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const dangXem = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
   async function dangXuat() {
+    xoaCache();
     await supabase().auth.signOut();
     router.replace("/dang-nhap");
     router.refresh();
@@ -288,8 +294,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
       {moUser && (
         <div
+          ref={menuRef}
           className="fixed right-4 top-28 z-50 w-52 overflow-hidden rounded-lg bg-white py-1 text-sm text-slate-700 shadow-lg ring-1 ring-slate-200"
-          onMouseDown={(e) => e.stopPropagation()}
         >
           <div className="border-b border-slate-100 px-3 py-2 text-xs text-slate-500">{toi.email ?? toi.tai_khoan}</div>
           <button onClick={dangXuat} className="flex w-full items-center gap-2 px-3 py-2 hover:bg-slate-50">

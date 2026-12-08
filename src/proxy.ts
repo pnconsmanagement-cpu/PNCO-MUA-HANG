@@ -1,31 +1,14 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 const PUBLIC_PATHS = ["/dang-nhap", "/manifest.webmanifest", "/icon.svg"];
 
-export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet, headers) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
-          Object.entries(headers ?? {}).forEach(([k, v]) => response.headers.set(k, v));
-        },
-      },
-    },
-  );
-
-  const { data } = await supabase.auth.getClaims();
-  const loggedIn = !!data?.claims;
+/**
+ * Chỉ điều hướng (chưa đăng nhập → /dang-nhap), KHÔNG gọi Supabase ở đây để mỗi lần chuyển trang
+ * không phải chờ một vòng mạng tới máy chủ Supabase. Bảo mật dữ liệu do RLS trong database đảm nhận;
+ * phiên đăng nhập được trình duyệt tự làm mới (supabase-js), API route tự kiểm tra lại người dùng.
+ */
+export function proxy(request: NextRequest) {
+  const loggedIn = request.cookies.getAll().some((c) => /^sb-.+-auth-token(\.0)?$/.test(c.name) && c.value);
   const path = request.nextUrl.pathname;
 
   if (!loggedIn && !PUBLIC_PATHS.some((p) => path.startsWith(p)) && !path.startsWith("/api/")) {
@@ -39,7 +22,7 @@ export async function proxy(request: NextRequest) {
     url.pathname = "/";
     return NextResponse.redirect(url);
   }
-  return response;
+  return NextResponse.next();
 }
 
 export const config = {

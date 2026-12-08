@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase/client";
 import type { NhanVien } from "@/lib/types";
-import { AppProvider } from "@/components/app-context";
+import { AppProvider, docCache, ghiCache, xoaCache } from "@/components/app-context";
 import { AppShell } from "@/components/app-shell";
 import { Button, Loading } from "@/components/ui";
 
@@ -11,9 +11,22 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const [toi, setToi] = useState<NhanVien | null | undefined>(undefined);
 
   useEffect(() => {
+    // Có dữ liệu lần trước thì hiện ngay, đồng thời hỏi lại máy chủ ở nền
+    const c = docCache();
+    supabase()
+      .auth.getSession() // đọc phiên trên máy, không gọi mạng
+      .then(({ data }) => {
+        if (c?.toi && data.session?.user.id === c.uid) setToi((cu) => cu ?? c.toi);
+      });
     supabase()
       .rpc("toi")
-      .then(({ data }) => setToi(data && data.id ? (data as NhanVien) : null));
+      .then(({ data, error }) => {
+        if (error && c?.toi) return; // mất mạng: giữ bản cũ
+        const nv = data && data.id ? (data as NhanVien) : null;
+        setToi(nv);
+        if (nv) ghiCache({ uid: nv.id, toi: nv });
+        else xoaCache();
+      });
   }, []);
 
   if (toi === undefined) return <Loading />;
@@ -30,6 +43,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <Button
             variant="outline"
             onClick={async () => {
+              xoaCache();
               await supabase().auth.signOut();
               window.location.href = "/dang-nhap";
             }}
