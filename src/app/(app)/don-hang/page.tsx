@@ -14,7 +14,7 @@ import { Button, Card, cx, Empty, TabBar, ErrorBox, Field, Input, Loading, Modal
 type Tab = "Mua hàng" | "Bán hàng" | "";
 
 export default function DonHangPage() {
-  const { dm, laPhuTrach, laAdmin, toi, taiLaiDem } = useApp();
+  const { dm, laPhuTrach, laAdmin, toi, taiLaiDem, moDon, phienDon } = useApp();
   const q = useQueryParams();
   const [tab, setTab] = useState<Tab>("Mua hàng");
   const [tuNgay, setTuNgay] = useState(dauThang(-2));
@@ -58,7 +58,7 @@ export default function DonHangPage() {
   useEffect(() => {
     if (!q) return;
     tai();
-  }, [tai, q]);
+  }, [tai, q, phienDon]);
 
   const loc = useMemo(() => {
     const s = tim.trim().toLowerCase();
@@ -115,9 +115,9 @@ export default function DonHangPage() {
 
   const thaoTac = (x: DonHangView) => (
     <div className="flex items-center gap-1">
-      <Link href={`/don-hang/${x.id}`} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Xem / sửa">
+      <button onClick={() => moDon({ id: x.id })} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Xem / sửa">
         {x.trang_thai === "Mới" && (x.nguoi_lap_id === toi.id || laPhuTrach) ? <Pencil size={16} /> : <Eye size={16} />}
-      </Link>
+      </button>
       <Link href={`/don-hang/${x.id}/in`} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title={x.hang_muc === "Mua hàng" ? "In phiếu nhập" : "In phiếu xuất"}>
         <Printer size={16} />
       </Link>
@@ -162,9 +162,9 @@ export default function DonHangPage() {
         >
           <ViewToggle mode={che} onChange={setChe} />
           <Button variant="green" size="sm" onClick={xuat}><FileDown size={14} /> Xuất Excel</Button>
-          <Link href={tab === "Bán hàng" ? "/don-hang/moi?loai=ban" : "/don-hang/moi?loai=mua"}>
-            <Button variant="navy" size="sm"><Plus size={14} /> {tab === "Bán hàng" ? "Tạo đơn bán" : "Tạo đơn hàng mua (PO)"}</Button>
-          </Link>
+          <Button variant="navy" size="sm" onClick={() => moDon({ id: "moi", loai: tab === "Bán hàng" ? "ban" : "mua" })}>
+            <Plus size={14} /> {tab === "Bán hàng" ? "Tạo đơn bán" : "Tạo đơn hàng mua (PO)"}
+          </Button>
         </SectionHeader>
 
         <div className="grid grid-cols-2 gap-2 border-b border-slate-200 p-3 md:grid-cols-4 xl:grid-cols-7">
@@ -229,7 +229,7 @@ export default function DonHangPage() {
               {loc.map((x) => (
                 <tr key={x.id} className="hover:bg-slate-50">
                   <Td className="whitespace-nowrap">
-                    <Link href={`/don-hang/${x.id}`} className="so font-semibold text-blue-700 hover:underline">{x.so_don}</Link>
+                    <button onClick={() => moDon({ id: x.id })} className="so font-semibold text-blue-700 hover:underline">{x.so_don}</button>
                     {!tab && <div className="text-xs text-slate-400">{x.hang_muc}</div>}
                   </Td>
                   <Td className="max-w-[220px] truncate">{x.ten_doi_tac}</Td>
@@ -252,7 +252,7 @@ export default function DonHangPage() {
             {loc.map((x) => (
               <div key={x.id} className="rounded-xl border border-slate-200 p-3">
                 <div className="flex items-start justify-between gap-2">
-                  <Link href={`/don-hang/${x.id}`} className="so font-bold text-blue-700">{x.so_don}</Link>
+                  <button onClick={() => moDon({ id: x.id })} className="so font-bold text-blue-700">{x.so_don}</button>
                   <TrangThaiPill t={x.trang_thai_hien_thi} />
                 </div>
                 <div className="mt-1 truncate text-sm font-medium">{x.ten_doi_tac}</div>

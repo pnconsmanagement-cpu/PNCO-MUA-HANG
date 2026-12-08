@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { FileDown, ImageIcon, LayoutGrid, List, Package, Pencil, Plus, Search, ShoppingCart, Store, Tag, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtSo, fmtTien, loiDeHieu } from "@/lib/format";
@@ -16,8 +15,7 @@ import { Button, Card, cx, Empty, ErrorBox, Input, Modal, Pill, Select } from "@
 type DongAnh = KetQuaAi["san_pham"][number] & { chon: boolean; nhom_id: number | undefined };
 
 export default function SanPhamPage() {
-  const { dm, laAdmin, taiLaiDanhMuc } = useApp();
-  const router = useRouter();
+  const { dm, laAdmin, taiLaiDanhMuc, moDon } = useApp();
   const [daChon, setDaChon] = useState<Set<number>>(new Set());
   const [moAnh, setMoAnh] = useState<SanPham | null>(null);
   const [tim, setTim] = useState("");
@@ -100,7 +98,7 @@ export default function SanPhamPage() {
 
   const chon = loc.filter((x) => daChon.has(x.id));
   const tatCaChon = loc.length > 0 && chon.length === loc.length;
-  const datHang = (ids: number[]) => router.push(`/don-hang/moi?loai=mua&sp=${ids.join(",")}`);
+  const datHang = (ids: number[]) => moDon({ id: "moi", loai: "mua", sp: ids });
   const demNhom = (id: number) => dm.sanPham.filter((x) => x.nhom_hang_id === id && (!tt || x.trang_thai === tt)).length;
   const demCon2 = (id: number) => dm.sanPham.filter((x) => x.nhom_con2_id === id && (!tt || x.trang_thai === tt)).length;
   const demCon = (id: number) => dm.sanPham.filter((x) => x.nhom_con_id === id && (!tt || x.trang_thai === tt)).length;
