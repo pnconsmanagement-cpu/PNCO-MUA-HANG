@@ -109,16 +109,16 @@ export default function TonKhoPage() {
           <tbody>
             {dong.map((x) => (
               <tr key={x.ma_sp} className="hover:bg-slate-50">
-                <Td className="font-medium">{x.ma_sp}</Td>
+                <Td className="so font-medium text-blue-700">{x.ma_sp}</Td>
                 <Td>{x.ten_sp}</Td>
                 <Td className="text-xs text-slate-500">{x.nhom_hang}{x.nhom_con && ` / ${x.nhom_con}`}</Td>
                 <Td>{x.dvt}</Td>
                 {dm.kho.map((k) => <Td key={k.ma} className="text-right">{fmtSo(x.theoKho[k.ma] ?? 0)}</Td>)}
-                <Td className="text-right font-bold">{fmtSo(x.tong)}</Td>
-                <Td className={x.cho > 0 ? "text-right text-green-600" : x.cho < 0 ? "text-right text-orange-600" : "text-right text-slate-400"}>
+                <Td className="so text-right font-bold">{fmtSo(x.tong)}</Td>
+                <Td className={x.cho > 0 ? "so text-right text-green-600" : x.cho < 0 ? "so text-right text-orange-600" : "so text-right text-slate-400"}>
                   {x.cho > 0 ? "+" : ""}{fmtSo(x.cho)}
                 </Td>
-                <Td className="text-right">{fmtSo(x.min)}</Td>
+                <Td className="so text-right">{fmtSo(x.min)}</Td>
                 <Td>{trangThai(x)}</Td>
               </tr>
             ))}

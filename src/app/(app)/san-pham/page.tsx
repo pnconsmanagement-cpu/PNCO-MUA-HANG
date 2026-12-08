@@ -154,15 +154,15 @@ export default function SanPhamPage() {
             <tbody>
               {loc.map((x) => (
                 <tr key={x.id} className="hover:bg-slate-50">
-                  <Td className="font-medium">{x.ma_sp}</Td>
+                  <Td className="so font-medium text-blue-700">{x.ma_sp}</Td>
                   <Td>
                     <div>{x.ten_sp} {x.nguon === "anh" && <Pill color="orange">ảnh</Pill>}</div>
                     {x.thong_so && <div className="text-xs text-slate-500">{x.thong_so}</div>}
                   </Td>
                   <Td className="text-xs">{tenNhom(x.nhom_hang_id)}{x.nhom_con_id && ` / ${tenCon(x.nhom_con_id)}`}</Td>
                   <Td>{tenDvt(x.dvt_id)}</Td>
-                  <Td className="text-right">{fmtTien(x.gia_nhap_gan_nhat)}</Td>
-                  <Td className="text-right">{fmtTien(x.gia_ban)}</Td>
+                  <Td className="so text-right">{fmtTien(x.gia_nhap_gan_nhat)}</Td>
+                  <Td className="so text-right">{fmtTien(x.gia_ban)}</Td>
                   {dm.kho.map((k) => <Td key={k.ma} className="text-right">{fmtSo(ton[x.ma_sp]?.[k.ma] ?? 0)}</Td>)}
                   <Td>
                     <button onClick={() => setForm(x)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Sửa"><Pencil size={16} /></button>

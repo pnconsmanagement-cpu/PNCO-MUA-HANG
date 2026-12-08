@@ -72,7 +72,8 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
 
   const taiLaiDem = useCallback(async () => {
     const db = supabase();
-    const [moi, dang, tk] = await Promise.all([
+    const [tongDon, moi, dang, tk] = await Promise.all([
+      db.from("v_don_hang").select("id", { count: "exact", head: true }).neq("trang_thai", "Đã hủy"),
       db.from("v_don_hang").select("id", { count: "exact", head: true }).eq("trang_thai_hien_thi", "Mới"),
       db.from("v_don_hang").select("id", { count: "exact", head: true }).eq("trang_thai_hien_thi", "Đang xử lý"),
       db.from("v_ton_kho").select("ma_sp,ton,ton_toi_thieu"),
@@ -85,7 +86,7 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
       tong.set(r.ma_sp, x);
     }
     const duoiMin = [...tong.values()].filter((x) => x.min > 0 && x.ton < x.min).length;
-    setDem({ don_moi: moi.count ?? 0, don_dang: dang.count ?? 0, duoi_min: duoiMin });
+    setDem({ don_tong: tongDon.count ?? 0, don_moi: moi.count ?? 0, don_dang: dang.count ?? 0, duoi_min: duoiMin });
   }, []);
 
   useEffect(() => {

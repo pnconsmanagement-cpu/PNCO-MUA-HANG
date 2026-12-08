@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FileDown, Pencil, Plus } from "lucide-react";
+import { Building2, FileDown, Pencil, Plus, Truck, Users } from "lucide-react";
 import { xuatExcel } from "@/lib/csv";
 import type { DoiTac } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { DoiTacForm } from "@/components/forms";
-import { Button, Card, cx, Empty, Input, Pill, SectionHeader, Table, Td, Th, ViewToggle } from "@/components/ui";
+import { Button, Card, cx, Empty, TabBar, Input, Pill, SectionHeader, Table, Td, Th, ViewToggle } from "@/components/ui";
 
 export default function DoiTacPage() {
   const { dm } = useApp();
@@ -28,18 +28,20 @@ export default function DoiTacPage() {
 
   return (
     <div className="space-y-4">
-      <div className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
-        {([["", "Tất cả"], ["Nhà cung cấp", "Nhà cung cấp"], ["Khách hàng", "Khách hàng"]] as const).map(([v, l]) => (
-          <button key={l} onClick={() => setTab(v)} className={cx("rounded-lg px-4 py-1.5 text-sm font-semibold", tab === v ? "bg-[#13294b] text-white" : "text-slate-600 hover:bg-slate-50")}>
-            {l}
-          </button>
-        ))}
-      </div>
+      <TabBar<"" | "Nhà cung cấp" | "Khách hàng">
+        value={tab}
+        onChange={setTab}
+        items={[
+          { key: "", label: "Tất cả đối tác", icon: Users, count: dm.doiTac.length },
+          { key: "Nhà cung cấp", label: "Tên nhà cung cấp", icon: Truck, count: dm.doiTac.filter((x) => x.loai !== "Khách hàng").length },
+          { key: "Khách hàng", label: "Tên khách hàng", icon: Building2, count: dm.doiTac.filter((x) => x.loai !== "Nhà cung cấp").length },
+        ]}
+      />
       <Card>
-        <SectionHeader title="Nhà cung cấp / khách hàng" count={loc.length}>
+        <SectionHeader title="Danh sách nhà cung cấp / khách hàng" count={loc.length} donVi="đối tác">
           <ViewToggle mode={che} onChange={setChe} />
           <Button
-            variant="outline"
+            variant="green"
             size="sm"
             onClick={() =>
               xuatExcel("doi-tac", [
@@ -56,7 +58,7 @@ export default function DoiTacPage() {
           >
             <FileDown size={14} /> Xuất Excel
           </Button>
-          <Button size="sm" onClick={() => setForm({ loai: tab || "Nhà cung cấp" })}><Plus size={14} /> Thêm (tay / chụp ảnh)</Button>
+          <Button variant="navy" size="sm" onClick={() => setForm({ loai: tab || "Nhà cung cấp" })}><Plus size={14} /> Thêm (tay / chụp ảnh)</Button>
         </SectionHeader>
         <div className="border-b border-slate-200 p-3">
           <Input placeholder="Tìm tên, mã, MST, số điện thoại..." value={tim} onChange={(e) => setTim(e.target.value)} />
@@ -80,7 +82,7 @@ export default function DoiTacPage() {
             <tbody>
               {loc.map((x) => (
                 <tr key={x.id} className={cx("hover:bg-slate-50", !x.hoat_dong && "opacity-50")}>
-                  <Td className="font-medium">{x.ma}</Td>
+                  <Td className="so font-medium text-blue-700">{x.ma}</Td>
                   <Td>{x.ten} {x.nguon === "anh" && <Pill color="orange">ảnh</Pill>}</Td>
                   <Td><Pill color={x.loai === "Khách hàng" ? "purple" : x.loai === "Cả hai" ? "blue" : "green"}>{x.loai}</Pill></Td>
                   <Td>{x.mst}</Td>

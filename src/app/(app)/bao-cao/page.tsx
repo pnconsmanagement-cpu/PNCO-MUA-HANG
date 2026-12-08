@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FileDown } from "lucide-react";
+import { FileDown, Receipt, ShoppingCart } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtTien } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
 import { useQueryParams } from "@/lib/use-query";
 import type { ChiTieuView, DonHangView } from "@/lib/types";
 import { useApp } from "@/components/app-context";
-import { Button, Card, cx, Empty, KpiCard, Loading, SectionHeader, Select } from "@/components/ui";
+import { Button, Card, Empty, KpiCard, Loading, SectionHeader, Select, TabBar } from "@/components/ui";
 
 type Dong = { label: string; value: number; so: number };
 
@@ -32,7 +32,7 @@ function BangThanh({ title, rows, giuThuTu, donVi = "phiếu" }: { title: string
   return (
     <Card>
       <SectionHeader title={title}>
-        <span className="text-sm text-slate-600">Tổng <b className="text-slate-900">{fmtTien(tong)}</b></span>
+        <span className="text-sm text-slate-600">Tổng <b className="so text-slate-900">{fmtTien(tong)}</b></span>
         <Button
           variant="ghost"
           size="sm"
@@ -65,7 +65,7 @@ function BangThanh({ title, rows, giuThuTu, donVi = "phiếu" }: { title: string
                   style={{ width: `${Math.max(r.value > 0 ? 1 : 0, (r.value / max) * 100)}%` }}
                 />
               </span>
-              <span className="w-28 text-right text-sm font-semibold tabular-nums text-slate-900">{fmtTien(r.value)}</span>
+              <span className="so w-32 text-right text-sm font-semibold text-slate-900">{fmtTien(r.value)}</span>
             </li>
           ))}
         </ul>
@@ -134,14 +134,15 @@ export default function BaoCaoPage() {
 
   return (
     <div className="space-y-4">
+      <TabBar<"chi_tieu" | "don_hang">
+        value={tab}
+        onChange={setTab}
+        items={[
+          { key: "chi_tieu", label: "Báo cáo chi tiêu site", icon: Receipt },
+          { key: "don_hang", label: "Báo cáo mua / bán", icon: ShoppingCart },
+        ]}
+      />
       <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
-          {([["chi_tieu", "Chi tiêu site"], ["don_hang", "Mua / Bán"]] as const).map(([v, l]) => (
-            <button key={v} onClick={() => setTab(v)} className={cx("rounded-lg px-4 py-1.5 text-sm font-semibold", tab === v ? "bg-[#13294b] text-white" : "text-slate-600 hover:bg-slate-50")}>
-              {l}
-            </button>
-          ))}
-        </div>
         <Select value={nam} onChange={(e) => setNam(Number(e.target.value))} className="w-28">
           {Array.from({ length: 6 }, (_, i) => namNay - i).map((y) => <option key={y}>{y}</option>)}
         </Select>

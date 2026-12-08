@@ -104,7 +104,7 @@ export default function DuAnPage() {
           <tbody>
             {loc.map((x) => (
               <tr key={x.id} className="hover:bg-slate-50">
-                <Td className="font-medium">{x.ma_du_an}</Td>
+                <Td className="so font-medium text-blue-700">{x.ma_du_an}</Td>
                 <Td>
                   <div>{x.ten_du_an}</div>
                   {x.dia_chi_site && <div className="text-xs text-slate-500">{x.dia_chi_site}</div>}
@@ -112,10 +112,10 @@ export default function DuAnPage() {
                 <Td>{dm.doiTac.find((d) => d.id === x.khach_hang_id)?.ten}</Td>
                 <Td className="text-xs">{fmtNgay(x.ngay_bat_dau)}{x.ngay_ket_thuc && ` → ${fmtNgay(x.ngay_ket_thuc)}`}</Td>
                 <Td><Pill color={mauTT[x.trang_thai]}>{x.trang_thai}</Pill></Td>
-                <Td className="text-right">
+                <Td className="so text-right">
                   <Link href={`/bao-cao?du_an=${x.id}`} className="hover:underline">{fmtTien(muaHang[x.id] ?? 0)}</Link>
                 </Td>
-                <Td className="text-right">
+                <Td className="so text-right">
                   <Link href={`/chi-tieu?du_an=${x.id}`} className="hover:underline">{fmtTien(chiTieu[x.id] ?? 0)}</Link>
                 </Td>
                 <Td>
