@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FileDown, ImageIcon, LayoutGrid, List, Package, Pencil, Plus, Search, ShoppingCart, Store, Tag, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
-import { fmtSo, fmtTien, loiDeHieu } from "@/lib/format";
+import { fmtSo, fmtTien, loiDeHieu, boDau } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
 import type { KetQuaAi, SanPham, TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
@@ -42,10 +42,10 @@ export default function SanPhamPage() {
   }, [dm.sanPham]);
 
   const loc = useMemo(() => {
-    const s = tim.trim().toLowerCase();
+    const s = boDau(tim.trim());
     return dm.sanPham.filter(
       (x) =>
-        (!s || `${x.ma_sp} ${x.ten_sp} ${x.thong_so ?? ""} ${x.ma_hang_ncc ?? ""} ${tenHang(x.nhom_con2_id)}`.toLowerCase().includes(s)) &&
+        (!s || boDau(`${x.ma_sp} ${x.ten_sp} ${x.thong_so ?? ""} ${x.ma_hang_ncc ?? ""} ${tenHang(x.nhom_con2_id)}`).includes(s)) &&
         (!con2 || x.nhom_con2_id === Number(con2)) &&
         (!nhom || x.nhom_hang_id === Number(nhom)) &&
         (!nhomCon || x.nhom_con_id === Number(nhomCon)) &&

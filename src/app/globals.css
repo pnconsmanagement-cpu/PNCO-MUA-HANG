@@ -8,7 +8,7 @@
   --color-navy-700: #1d3150;
   --color-navy-600: #284069;
   --color-nen: #eef1f6;
-  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-chu), "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   /* chữ số, mã đơn, ngày, tiền: kiểu mono cho thẳng cột */
   --font-mono: var(--font-so), "JetBrains Mono", Consolas, "SFMono-Regular", ui-monospace, monospace;
 }
