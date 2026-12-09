@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, Eye, EyeOff, Plus } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { loiDeHieu } from "@/lib/format";
@@ -17,6 +17,7 @@ function DanhSach({
   coHoatDong,
   coMa,
   mo_ta,
+  noiThem,
 }: {
   title: string;
   bang: string;
@@ -25,6 +26,8 @@ function DanhSach({
   coHoatDong?: boolean;
   coMa?: boolean;
   mo_ta?: string;
+  /** tên nhóm cha đang chọn, hiện trong ô nhập (VD: "Cơ Khí") */
+  noiThem?: string;
 }) {
   const { taiLaiDanhMuc, co } = useApp();
   const duocSua = co("danh_muc", "sua");
@@ -32,12 +35,43 @@ function DanhSach({
   const [ma, setMa] = useState("");
   const [sua, setSua] = useState<Record<number, string>>({});
   const [loi, setLoi] = useState<string | null>(null);
+  const [baoOk, setBaoOk] = useState<string | null>(null);
+  const [dangThem, setDangThem] = useState(false);
+  const oNhap = useRef<HTMLInputElement>(null);
 
   async function chay(p: PromiseLike<{ error: unknown }>) {
     setLoi(null);
+    setBaoOk(null);
     const { error } = await p;
-    if (error) return setLoi(loiDeHieu(error));
+    if (error) {
+      setLoi(loiDeHieu(error));
+      return false;
+    }
     await taiLaiDanhMuc();
+    return true;
+  }
+
+  async function themMoi() {
+    setLoi(null);
+    setBaoOk(null);
+    const ten = moi.trim();
+    if (!ten) {
+      setLoi(`Gõ tên mới vào ô “Thêm mới...” rồi bấm nút + (hoặc Enter).`);
+      oNhap.current?.focus();
+      return;
+    }
+    const row = them(ten, ma.trim());
+    if (!row) return;
+    setDangThem(true);
+    try {
+      if (await chay(supabase().from(bang).insert(row))) {
+        setMoi("");
+        setMa("");
+        setBaoOk(`Đã thêm “${ten}”.`);
+      }
+    } finally {
+      setDangThem(false);
+    }
   }
 
   return (
@@ -84,20 +118,21 @@ function DanhSach({
       </ul>
       {co("danh_muc", "them") && <div className="flex gap-2 border-t border-slate-200 p-3">
         {coMa && <Input className="w-24" placeholder="Mã" value={ma} onChange={(e) => setMa(e.target.value.toUpperCase())} />}
-        <Input placeholder="Thêm mới..." value={moi} onChange={(e) => setMoi(e.target.value)} />
-        <Button
-          onClick={async () => {
-            const row = moi.trim() ? them(moi.trim(), ma.trim()) : null;
-            if (!row) return;
-            await chay(supabase().from(bang).insert(row));
-            setMoi("");
-            setMa("");
-          }}
-        >
+        <Input
+          ref={oNhap}
+          placeholder={noiThem ? `Thêm mới vào ${noiThem}...` : "Thêm mới..."}
+          value={moi}
+          onChange={(e) => setMoi(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && !dangThem && themMoi()}
+        />
+        <Button onClick={themMoi} disabled={dangThem} title="Thêm">
           <Plus size={16} />
         </Button>
       </div>}
-      <div className="px-3 pb-3"><ErrorBox msg={loi} /></div>
+      <div className="space-y-2 px-3 pb-3">
+        <ErrorBox msg={loi} />
+        {baoOk && <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">{baoOk}</div>}
+      </div>
     </Card>
   );
 }
@@ -124,6 +159,7 @@ export default function DanhMucPage() {
           items={con}
           coHoatDong
           mo_ta="Ẩn nhóm con không dùng nữa thay vì xóa, để sản phẩm cũ vẫn giữ nguyên."
+          noiThem={dm.nhomHang.find((n) => n.id === nhomId)?.ten}
           them={(ten) => (nhomId ? { ten, nhom_hang_id: nhomId, thu_tu: con.length + 1 } : null)}
         />
       </div>
@@ -138,6 +174,7 @@ export default function DanhMucPage() {
           items={con2}
           coHoatDong
           mo_ta="Thuộc nhóm con 1 đang chọn. VD: Điện → MCB → Schneider, LS, Mitsubishi."
+          noiThem={con.find((c) => c.id === conId)?.ten}
           them={(ten) => (conId ? { ten, nhom_con_id: conId, thu_tu: con2.length + 1 } : null)}
         />
       </div>
