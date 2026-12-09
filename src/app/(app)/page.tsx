@@ -80,16 +80,6 @@ export default function TongQuan() {
             {demMenu.don_tong ?? 0}
             <span className="ml-1.5 font-sans text-base font-medium text-slate-400">đơn</span>
           </Link>
-          <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-            <div className="rounded-lg bg-blue-50 px-2.5 py-1.5 ring-1 ring-blue-100">
-              <div className="text-slate-500">Có hợp đồng</div>
-              <b className="so text-base text-blue-700">{d.coHopDong}</b>
-            </div>
-            <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 ring-1 ring-slate-200">
-              <div className="text-slate-500">Không hợp đồng</div>
-              <b className="so text-base text-slate-700">{Math.max(0, (demMenu.don_tong ?? 0) - d.coHopDong)}</b>
-            </div>
-          </div>
           {d.hdThieuLink > 0 && (
             <Link
               href="/don-hang?hd=thieu"
@@ -99,10 +89,18 @@ export default function TongQuan() {
             </Link>
           )}
           <div className="mt-auto flex items-end justify-between gap-2 pt-3 text-xs text-slate-500">
-            <Link href="/don-hang?tt=Mới" className={demMenu.don_moi ? "font-semibold text-red-600 hover:underline" : "hover:underline"}>
-              {demMenu.don_moi ?? 0} đơn đang trình
-            </Link>
-            <Link href="/don-hang?tt=Đang xử lý" className="text-right hover:underline">{demMenu.don_dang ?? 0} đã duyệt chờ giao</Link>
+            <span>
+              Có hợp đồng + Không hợp đồng
+              <br />
+              <span className="so text-[11px]">Có HĐ: {d.coHopDong} | Không HĐ: {Math.max(0, (demMenu.don_tong ?? 0) - d.coHopDong)}</span>
+            </span>
+            <span className="text-right">
+              <Link href="/don-hang?tt=Mới" className={demMenu.don_moi ? "font-semibold text-red-600 hover:underline" : "hover:underline"}>
+                {demMenu.don_moi ?? 0} đơn đang trình
+              </Link>
+              <br />
+              <Link href="/don-hang?tt=Đang xử lý" className="hover:underline">{demMenu.don_dang ?? 0} đã duyệt chờ giao</Link>
+            </span>
           </div>
         </Card>
         <KpiCard
