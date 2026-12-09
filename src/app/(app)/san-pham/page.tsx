@@ -218,16 +218,16 @@ export default function SanPhamPage() {
         </div>
 
         {/* Lọc nhanh */}
-        <div className="space-y-1.5 border-b border-slate-200 px-3 py-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-slate-600"><Tag size={13} /> Lọc nhanh:</span>
+        <div className="space-y-2.5 border-b border-slate-200 px-3 py-3">
+          <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
+            <span className="flex shrink-0 items-center gap-2 text-2xl font-semibold text-slate-600"><Tag size={26} /> Lọc nhanh:</span>
             <Chip on={!nhom} onClick={() => { setNhom(""); setNhomCon(""); setCon2(""); }} label="Tất cả" n={dm.sanPham.filter((x) => !tt || x.trang_thai === tt).length} />
             {dm.nhomHang.map((n) => (
               <Chip key={n.id} on={nhom === String(n.id)} onClick={() => { setNhom(String(n.id)); setNhomCon(""); setCon2(""); }} label={n.ten} n={demNhom(n.id)} />
             ))}
           </div>
           {nhom && dm.nhomCon.some((c) => c.nhom_hang_id === Number(nhom)) && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pl-[86px]">
+            <div className="flex items-center gap-2.5 overflow-x-auto pb-1 pl-[172px]">
               <Chip nho on={!nhomCon} onClick={() => setNhomCon("")} label="Mọi nhóm con" />
               {dm.nhomCon.filter((c) => c.nhom_hang_id === Number(nhom) && demCon(c.id) > 0).map((c) => (
                 <Chip nho key={c.id} on={nhomCon === String(c.id)} onClick={() => { setNhomCon(String(c.id)); setCon2(""); }} label={c.ten} n={demCon(c.id)} />
@@ -235,8 +235,8 @@ export default function SanPhamPage() {
             </div>
           )}
           {nhomCon && dm.nhomCon2.some((c) => c.nhom_con_id === Number(nhomCon)) && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pl-[86px]">
-              <span className="shrink-0 text-[11px] font-semibold text-slate-400">↳ Nhóm con 2:</span>
+            <div className="flex items-center gap-2.5 overflow-x-auto pb-1 pl-[172px]">
+              <span className="shrink-0 text-[22px] font-semibold text-slate-400">↳ Nhóm con 2:</span>
               <Chip nho on={!con2} onClick={() => setCon2("")} label="Tất cả" />
               {dm.nhomCon2.filter((c) => c.nhom_con_id === Number(nhomCon) && demCon2(c.id) > 0).map((c) => (
                 <Chip nho key={c.id} on={con2 === String(c.id)} onClick={() => setCon2(String(c.id))} label={c.ten} n={demCon2(c.id)} />
@@ -422,13 +422,13 @@ function Chip({ on, onClick, label, n, nho }: { on: boolean; onClick: () => void
     <button
       onClick={onClick}
       className={cx(
-        "flex shrink-0 items-center gap-1.5 rounded-lg border font-semibold transition",
-        nho ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs",
+        "flex shrink-0 items-center gap-2.5 rounded-xl border font-semibold transition",
+        nho ? "px-3.5 py-1.5 text-[22px]" : "px-4 py-2 text-2xl",
         on ? "border-navy-900 bg-navy-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50",
       )}
     >
       {label}
-      {n != null && <span className={cx("rounded-full px-1.5 text-[10px] font-bold", on ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600")}>{n}</span>}
+      {n != null && <span className={cx("rounded-full px-2.5 text-[20px] font-bold", on ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600")}>{n}</span>}
     </button>
   );
 }
