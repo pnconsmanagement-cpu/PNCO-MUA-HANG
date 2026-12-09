@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase/client";
 import { blobSangBase64, tenFileAnh, thuNhoAnh } from "@/lib/image";
 import type { KetQuaAi } from "@/lib/types";
 import { useApp } from "./app-context";
+import { NutSnapCut } from "./snap-cut";
 import { Button } from "./ui";
 
 type MucDich = "doi_tac" | "san_pham" | "don_hang" | "chi_tieu";
@@ -77,10 +78,13 @@ export function PhotoReader({
         className="hidden"
         onChange={(e) => e.target.files?.[0] && xuLy(e.target.files[0])}
       />
-      <Button type="button" variant="orange" size={size} onClick={() => ref.current?.click()} disabled={!!dang}>
-        {dang ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}
-        {dang ?? label}
-      </Button>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button type="button" variant="orange" size={size} onClick={() => ref.current?.click()} disabled={!!dang}>
+          {dang ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}
+          {dang ?? label}
+        </Button>
+        {!dang && <NutSnapCut size={size} onAnh={(b) => xuLy(new File([b], "snap.jpg", { type: "image/jpeg" }))} />}
+      </div>
       {loi && <span className="text-xs text-red-600">{loi}</span>}
     </div>
   );

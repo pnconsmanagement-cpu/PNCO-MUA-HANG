@@ -6,6 +6,7 @@ import { loiDeHieu } from "@/lib/format";
 import { thuNhoAnh } from "@/lib/image";
 import { supabase } from "@/lib/supabase/client";
 import { tenFileAnh } from "@/lib/image";
+import { NutSnapCut } from "./snap-cut";
 import { Button, cx } from "./ui";
 
 const BUCKET = "san-pham";
@@ -94,14 +95,14 @@ export function KhungAnh({
     onChangeRef.current(blob);
   }
 
-  async function nhanAnh(file: File | Blob | null | undefined) {
+  async function nhanAnh(file: File | Blob | null | undefined, catTiep = true) {
     if (!file || !file.type.startsWith("image/")) return setLoi("Không thấy ảnh. Hãy chụp vùng màn hình rồi bấm Ctrl+V, hoặc chọn file ảnh.");
     setLoi(null);
     try {
       const f = file instanceof File ? file : new File([file], "anh.png", { type: file.type });
       const blob = await thuNhoAnh(f, 1000, 0.85);
       datMoi(blob);
-      setDangCat(true);
+      setDangCat(catTiep);
     } catch (e) {
       setLoi(loiDeHieu(e));
     }
@@ -200,8 +201,8 @@ export function KhungAnh({
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-green-100 text-green-600"><Upload size={17} /></span>
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-100 text-orange-600"><Scissors size={17} /></span>
             </div>
-            <div className="text-sm font-bold text-navy-800">Dán ảnh chụp màn hình (Ctrl + V) hoặc tải ảnh lên để cắt</div>
-            <div className="mt-0.5 text-xs text-slate-500">Bấm Win + Shift + S để chụp vùng màn hình. Sau khi dán, kéo chuột để cắt đúng chi tiết vật tư ngay tại đây.</div>
+            <div className="text-sm font-bold text-navy-800">Bấm “Snap cut” để chụp & cắt màn hình, hoặc dán ảnh (Ctrl + V) / tải ảnh lên</div>
+            <div className="mt-0.5 text-xs text-slate-500">Snap cut: chọn cửa sổ catalogue / báo giá / web NCC rồi khoanh vùng cần lấy. Ảnh dán hoặc tải lên cũng kéo chuột cắt được ngay tại đây.</div>
           </div>
         )}
       </div>
@@ -216,6 +217,7 @@ export function KhungAnh({
           </>
         ) : (
           <>
+            <NutSnapCut onAnh={(b) => nhanAnh(b, false)} />
             <Button size="sm" variant="outline" onClick={dan}><ClipboardPaste size={14} /> Dán ảnh (Ctrl+V)</Button>
             <Button size="sm" variant="outline" className="border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100" onClick={() => chonFile.current?.click()}><Upload size={14} /> Tải ảnh từ máy</Button>
             <Button size="sm" variant="outline" onClick={() => chupCam.current?.click()}><Camera size={14} /> Chụp</Button>
