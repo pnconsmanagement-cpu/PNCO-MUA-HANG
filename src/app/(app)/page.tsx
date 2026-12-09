@@ -88,7 +88,12 @@ export default function TongQuan() {
   const dsNcc = dm.doiTac.filter((x) => x.loai === "Nhà cung cấp" || x.loai === "Cả hai");
   const nut = (bat: boolean) => cx("rounded-full border px-2.5 py-1 text-xs font-semibold", bat ? "border-blue-600 bg-blue-50 text-blue-700" : "border-slate-300 text-slate-600 hover:bg-slate-50");
 
-  const conHieuLuc = (d?.don ?? []).filter((x) => x.trang_thai !== "Đã hủy");
+  const canHD = (x: DonHangView) => Number(x.tong_thanh_toan) > MUC_CAN_HOP_DONG;
+  // mọi số liệu trên trang theo cùng bộ lọc (kể cả lọc hợp đồng)
+  const donBang = (d?.don ?? []).filter((x) =>
+    !hd ? true : x.trang_thai === "Đã hủy" ? false : hd === "can" ? canHD(x) : hd === "co" ? !!x.co_hop_dong : canHD(x) && !x.co_hop_dong,
+  );
+  const conHieuLuc = donBang.filter((x) => x.trang_thai !== "Đã hủy");
   const mua = conHieuLuc.filter((x) => x.hang_muc === "Mua hàng");
   const ban = conHieuLuc.filter((x) => x.hang_muc === "Bán hàng");
   const tienMua = mua.reduce((s, x) => s + Number(x.tong_thanh_toan), 0);
@@ -98,10 +103,6 @@ export default function TongQuan() {
   const coHopDong = donLon.filter((x) => x.co_hop_dong).length;
   const chuaHopDong = donLon.length - coHopDong;
   const dangTrinh = conHieuLuc.filter((x) => x.trang_thai_hien_thi === "Mới").length;
-  const canHD = (x: DonHangView) => Number(x.tong_thanh_toan) > MUC_CAN_HOP_DONG;
-  const donBang = (d?.don ?? []).filter((x) =>
-    !hd ? true : x.trang_thai === "Đã hủy" ? false : hd === "can" ? canHD(x) : hd === "co" ? !!x.co_hop_dong : canHD(x) && !x.co_hop_dong,
-  );
   const choGiao = conHieuLuc.filter((x) => x.trang_thai_hien_thi === "Đang xử lý").length;
 
   return (
@@ -149,16 +150,17 @@ export default function TongQuan() {
           </div>
         </Card>
         <KpiCard
-          title={`Chi phí mua hàng & site ${ky}`}
+          title={`Tổng tiền đơn hàng ${ky}`}
           icon={DollarSign}
-          value={`${fmtTien(tienMua + d.chiTieu)} đ`}
+          value={`${fmtTien(tienMua + tienBan)} đ`}
           left={
             <span>
-              Vật tư + Chi tiêu site
+              {conHieuLuc.length} đơn (trừ đơn hủy), theo bộ lọc
               <br />
-              <span className="so text-[11px]">Mua: {fmtTien(tienMua)} | Site: {fmtTien(d.chiTieu)}</span>
+              <span className="so text-[11px]">Mua: {fmtTien(tienMua)} | Bán: {fmtTien(tienBan)}</span>
             </span>
           }
+          right={!ncc && !hd ? <span className="so text-[11px]">Chi tiêu site: {fmtTien(d.chiTieu)}</span> : undefined}
         />
         <KpiCard
           title={`Doanh thu bán hàng ${ky}`}
