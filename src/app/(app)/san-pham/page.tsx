@@ -7,7 +7,7 @@ import { fmtSo, fmtTien, loiDeHieu, boDau } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
 import type { KetQuaAi, SanPham, TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
-import { layDvtId, nhomTheoTen, SanPhamForm } from "@/components/forms";
+import { layDvtId, nhomTheoTen, SanPhamForm, timNcc } from "@/components/forms";
 import { PhotoReader } from "@/components/photo-reader";
 import { AnhSanPhamModal } from "@/components/anh-san-pham";
 import { Combobox } from "@/components/combobox";
@@ -164,7 +164,7 @@ export default function SanPhamPage() {
               mucDich="san_pham"
               label="Nhập SP từ ảnh"
               onKetQua={(kq, anhId) => {
-                const ncc = dm.doiTac.find((d) => kq.ncc?.mst && d.mst === kq.ncc.mst)?.id ?? null;
+                const ncc = timNcc(kq.ncc, dm.doiTac) ?? null;
                 setAnh({ ds: kq.san_pham.map((s) => ({ ...s, chon: true, nhom_id: nhomTheoTen(s.nhom_goi_y, dm.nhomHang) })), ncc, anhId });
               }}
             />}
@@ -412,6 +412,17 @@ export default function SanPhamPage() {
         }
       >
         <p className="mb-3 text-sm text-slate-600">Kiểm tra tên, chọn nhóm hàng, bỏ chọn dòng không cần. Sản phẩm đã có trong danh mục nên bỏ chọn để tránh trùng.</p>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold uppercase tracking-wide text-navy-800">Nhà cung cấp:</span>
+          <Combobox
+            className="min-w-[260px] flex-1"
+            value={anh?.ncc ?? ""}
+            onChange={(v) => setAnh((a) => a && { ...a, ncc: v ? Number(v) : null })}
+            placeholder="Gõ hoặc chọn nhà cung cấp..."
+            options={dm.doiTac.filter((d) => d.loai !== "Khách hàng").map((d) => ({ value: d.id, label: d.ten, sub: [d.ma, d.mst && `MST ${d.mst}`].filter(Boolean).join(" · ") }))}
+          />
+          {!anh?.ncc && <span className="text-xs font-semibold text-orange-600">Chưa chọn — sản phẩm sẽ không có NCC</span>}
+        </div>
         <div className="space-y-2">
           {anh?.ds.map((s, i) => {
             const daCo = dm.sanPham.find((p) => p.ten_sp.toLowerCase() === s.ten.toLowerCase() || (s.ma_ncc && p.ma_hang_ncc === s.ma_ncc));
