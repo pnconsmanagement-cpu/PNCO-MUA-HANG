@@ -8,7 +8,7 @@ import { cuoiThang, dauThang, fmtNgay, fmtTien } from "@/lib/format";
 import type { DonHangView, TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { Combobox } from "@/components/combobox";
-import { chuanLink, MUC_CAN_HOP_DONG } from "@/components/don-hang-form";
+import { chuanLink, MUC_CAN_HOP_DONG } from "@/lib/hop-dong";
 import { Card, cx, Empty, Input, KpiCard, Loading, SectionHeader, Select, Table, Td, Th, TrangThaiPill } from "@/components/ui";
 
 type Data = {

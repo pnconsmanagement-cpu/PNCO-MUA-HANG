@@ -2,6 +2,7 @@
 
 import { KhungThongBao } from "./thong-bao";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -33,8 +34,11 @@ import {
 import { supabase } from "@/lib/supabase/client";
 import type { TrangQuyen } from "@/lib/quyen";
 import { useApp, xoaCache } from "./app-context";
-import { DonHangForm } from "./don-hang-form";
 import { cx } from "./ui";
+
+// Form đơn hàng khá lớn: chỉ tải khi mở đơn lần đầu, các trang khác mở nhanh hơn
+const taiFormDon = () => import("./don-hang-form");
+const DonHangForm = dynamic(() => taiFormDon().then((m) => m.DonHangForm));
 
 // Tên công ty hiện trên header: đặt NEXT_PUBLIC_TEN_CONG_TY trên Vercel để đổi
 const TEN_CONG_TY = process.env.NEXT_PUBLIC_TEN_CONG_TY || "CÔNG TY TNHH XÂY DỰNG - CƠ ĐIỆN PHÚC NGUYÊN";
@@ -73,6 +77,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [anBanner, setAnBanner] = useState(true);
   const userRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  // tải sẵn form đơn hàng lúc trình duyệt rảnh để lần đầu bấm mở đơn không phải chờ
+  useEffect(() => {
+    const id = setTimeout(() => void taiFormDon(), 3000);
+    return () => clearTimeout(id);
+  }, []);
 
   useEffect(() => {
     const h = (e: Event) => {

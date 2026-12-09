@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Image as ImageIcon, CalendarClock, CalendarDays, CheckCircle2, ExternalLink, FileSignature, FileText, HardHat, ListChecks, Package, Percent, Plus, Printer, Search, ShoppingCart, Store, Trash2, Truck, Warehouse, X, XCircle } from "lucide-react";
+import { chuanLink, MUC_CAN_HOP_DONG } from "@/lib/hop-dong";
 import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
 import type { DoiTac, DonHangView, HangMucDon, KetQuaAi, SanPham } from "@/lib/types";
@@ -38,14 +39,8 @@ type DauDon = {
   link_hop_dong: string;
 };
 
-/** Đơn có tổng thanh toán trên mức này thì hiện ô tick "Có hợp đồng" */
-export const MUC_CAN_HOP_DONG = 20_000_000;
-
-/** Thêm https:// nếu người dùng dán link thiếu */
-export const chuanLink = (s: string | null | undefined) => {
-  const t = (s ?? "").trim();
-  return !t ? "" : /^https?:\/\//i.test(t) ? t : `https://${t}`;
-};
+// MUC_CAN_HOP_DONG, chuanLink để ở file nhỏ riêng: trang Tổng quan / Đơn hàng dùng mà không phải tải cả form đơn hàng
+export { chuanLink, MUC_CAN_HOP_DONG };
 
 /** Ảnh nhỏ của sản phẩm trong bảng (không có ảnh thì hiện ô xám) */
 function AnhNho({ src, alt }: { src?: string | null; alt: string }) {
