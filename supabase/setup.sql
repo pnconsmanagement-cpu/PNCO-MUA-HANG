@@ -486,12 +486,16 @@ begin
 end $$;
 
 create function sinh_so_don() returns trigger language plpgsql as $$
-declare p text;
+declare k text; moi text;
 begin
   if new.so_don is null or new.so_don = '' then
-    -- DH-ddmmyy-001 (mua) / DB-ddmmyy-001 (bán): ngày đặt + số thứ tự trong ngày
-    p := case new.hang_muc when 'Mua hàng' then 'DH' else 'DB' end || '-' || to_char(new.ngay_dat, 'DDMMYY');
-    new.so_don := p || '-' || lpad(so_tiep_theo(p)::text, 3, '0');
+    -- DH-ddmmyy-NNN (mua) / DB-ddmmyy-NNN (bán): ngày đặt + số thứ tự tăng dần (không reset theo ngày)
+    k := case new.hang_muc when 'Mua hàng' then 'DH' else 'DB' end;
+    loop
+      moi := k || '-' || to_char(new.ngay_dat, 'DDMMYY') || '-' || lpad(so_tiep_theo(k)::text, 3, '0');
+      exit when not exists (select 1 from don_hang where so_don = moi);
+    end loop;
+    new.so_don := moi;
   end if;
   return new;
 end $$;

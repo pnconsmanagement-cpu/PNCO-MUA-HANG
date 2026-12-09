@@ -379,7 +379,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
               {don && <TrangThaiPill t={don.trang_thai_hien_thi} />}
             </div>
             <div className="mt-0.5 text-xs text-slate-300">
-              {sua ? "Chọn dự án, mã đơn tự tăng theo ngày, tick chọn sản phẩm từ bảng giá danh mục." : (don?.trang_thai === "Mới" ? "Bạn chỉ có quyền xem đơn này." : "Đơn đã được tiếp nhận – chỉ xem.")}
+              {sua ? "Chọn dự án, mã đơn tự cấp số thứ tự tăng dần, tick chọn sản phẩm từ bảng giá danh mục." : (don?.trang_thai === "Mới" ? "Bạn chỉ có quyền xem đơn này." : "Đơn đã được tiếp nhận – chỉ xem.")}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -481,7 +481,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                   {dm.duAn.map((a) => <option key={a.id} value={a.id}>{a.ten_du_an} ({a.ma_du_an})</option>)}
                 </Select>
               </Field>
-              <Field label="2. Mã đơn hàng" required hint={don ? "Đã cấp khi lưu" : "Tự tăng theo ngày: 001, 002..."}>
+              <Field label="2. Mã đơn hàng" required hint={don ? "Đã cấp khi lưu" : "Ngày đặt + số thứ tự tăng dần"}>
                 <Input value={don?.so_don ?? soDonDuKien} readOnly className="border-amber-300 bg-amber-50 font-mono font-bold text-orange-600" />
               </Field>
               <Field label="Ngày đặt hàng" icon={CalendarDays} required>
