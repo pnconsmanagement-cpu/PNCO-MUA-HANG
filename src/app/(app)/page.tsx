@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase/client";
 import { cuoiThang, dauThang, fmtNgay, fmtTien } from "@/lib/format";
 import type { DonHangView, TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
-import { MUC_CAN_HOP_DONG } from "@/components/don-hang-form";
+import { chuanLink, MUC_CAN_HOP_DONG } from "@/components/don-hang-form";
 import { Card, cx, Empty, Input, KpiCard, Loading, SectionHeader, Select, Table, Td, Th, TrangThaiPill } from "@/components/ui";
 
 type Data = {
@@ -37,6 +37,8 @@ export default function TongQuan() {
   const [duAn, setDuAn] = useState("");
   const [khach, setKhach] = useState("");
   const [ncc, setNcc] = useState("");
+  /** lọc bảng đơn theo hợp đồng: "" tất cả | can: đơn trên 20tr | co: có HĐ | chua: trên 20tr chưa HĐ */
+  const [hd, setHd] = useState<"" | "can" | "co" | "chua">("");
 
   useEffect(() => {
     const db = supabase();
@@ -81,12 +83,17 @@ export default function TongQuan() {
   const laTronNam = tuNgay === `${nam}-01-01` && denNgay === `${nam}-12-31`;
   const ky = tronThang ? `T${tronThang[1]}/${tronThang[0]}` : laTronNam ? `năm ${nam}` : `${fmtNgay(tuNgay)} – ${fmtNgay(denNgay)}`;
   const datKy = (a: string, b: string) => { setTuNgay(a); setDenNgay(b); };
-  const coLoc = !!(duAn || khach || ncc) || tuNgay !== dauThang() || denNgay !== cuoiThang();
+  const coLoc = !!(duAn || khach || ncc || hd) || tuNgay !== dauThang() || denNgay !== cuoiThang();
   const dsKhach = dm.doiTac.filter((x) => x.loai === "Khách hàng" || x.loai === "Cả hai");
   const dsNcc = dm.doiTac.filter((x) => x.loai === "Nhà cung cấp" || x.loai === "Cả hai");
   const nut = (bat: boolean) => cx("rounded-full border px-2.5 py-1 text-xs font-semibold", bat ? "border-blue-600 bg-blue-50 text-blue-700" : "border-slate-300 text-slate-600 hover:bg-slate-50");
 
-  const conHieuLuc = (d?.don ?? []).filter((x) => x.trang_thai !== "Đã hủy");
+  const canHD = (x: DonHangView) => Number(x.tong_thanh_toan) > MUC_CAN_HOP_DONG;
+  // mọi số liệu trên trang theo cùng bộ lọc (kể cả lọc hợp đồng)
+  const donBang = (d?.don ?? []).filter((x) =>
+    !hd ? true : x.trang_thai === "Đã hủy" ? false : hd === "can" ? canHD(x) : hd === "co" ? !!x.co_hop_dong : canHD(x) && !x.co_hop_dong,
+  );
+  const conHieuLuc = donBang.filter((x) => x.trang_thai !== "Đã hủy");
   const mua = conHieuLuc.filter((x) => x.hang_muc === "Mua hàng");
   const ban = conHieuLuc.filter((x) => x.hang_muc === "Bán hàng");
   const tienMua = mua.reduce((s, x) => s + Number(x.tong_thanh_toan), 0);
@@ -143,16 +150,17 @@ export default function TongQuan() {
           </div>
         </Card>
         <KpiCard
-          title={`Chi phí mua hàng & site ${ky}`}
+          title={`Tổng tiền đơn hàng ${ky}`}
           icon={DollarSign}
-          value={`${fmtTien(tienMua + d.chiTieu)} đ`}
+          value={`${fmtTien(tienMua + tienBan)} đ`}
           left={
             <span>
-              Vật tư + Chi tiêu site
+              {conHieuLuc.length} đơn (trừ đơn hủy), theo bộ lọc
               <br />
-              <span className="so text-[11px]">Mua: {fmtTien(tienMua)} | Site: {fmtTien(d.chiTieu)}</span>
+              <span className="so text-[11px]">Mua: {fmtTien(tienMua)} | Bán: {fmtTien(tienBan)}</span>
             </span>
           }
+          right={!ncc && !hd ? <span className="so text-[11px]">Chi tiêu site: {fmtTien(d.chiTieu)}</span> : undefined}
         />
         <KpiCard
           title={`Doanh thu bán hàng ${ky}`}
@@ -184,13 +192,13 @@ export default function TongQuan() {
           {coLoc && (
             <button
               className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100"
-              onClick={() => { datKy(dauThang(), cuoiThang()); setDuAn(""); setKhach(""); setNcc(""); }}
+              onClick={() => { datKy(dauThang(), cuoiThang()); setDuAn(""); setKhach(""); setNcc(""); setHd(""); }}
             >
               <X size={13} /> Xóa lọc
             </button>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-7">
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">
           <Select
             value={tronThang ? tronThang[1] : ""}
             onChange={(e) => e.target.value && datKy(ngayDau(nam, Number(e.target.value)), ngayCuoi(nam, Number(e.target.value)))}
@@ -224,16 +232,22 @@ export default function TongQuan() {
             <option value="">Mọi nhà cung cấp</option>
             {dsNcc.map((x) => <option key={x.id} value={x.id}>{x.ten}</option>)}
           </Select>
+          <Select value={hd} onChange={(e) => setHd(e.target.value as typeof hd)} title="Lọc bảng đơn theo hợp đồng">
+            <option value="">Mọi đơn (hợp đồng)</option>
+            <option value="can">Cần HĐ (trên 20 triệu)</option>
+            <option value="co">Có HĐ</option>
+            <option value="chua">Chưa HĐ (trên 20 triệu)</option>
+          </Select>
         </div>
       </Card>
 
       {!d ? null : (
       <div>
         <Card>
-          <SectionHeader title="Đơn hàng trong kỳ" count={d.don.length} donVi="đơn">
+          <SectionHeader title="Đơn hàng trong kỳ" count={donBang.length} donVi="đơn">
             <Link href="/don-hang" className="text-sm font-medium text-blue-600">Tất cả đơn →</Link>
           </SectionHeader>
-          {d.don.length === 0 ? (
+          {donBang.length === 0 ? (
             <Empty>Không có đơn nào khớp bộ lọc.</Empty>
           ) : (
             <Table>
@@ -245,11 +259,12 @@ export default function TongQuan() {
                   <Th>Ngày đặt</Th>
                   {laAdmin && <Th>Người đặt</Th>}
                   <Th className="text-right">Tổng tiền</Th>
+                  <Th>Hợp đồng</Th>
                   <Th>Trạng thái</Th>
                 </tr>
               </thead>
               <tbody>
-                {d.don.slice(0, 15).map((x) => (
+                {donBang.slice(0, hd ? 200 : 15).map((x) => (
                   <tr key={x.id} className="hover:bg-slate-50">
                     <Td>
                       <button onClick={() => moDon({ id: x.id })} className="so whitespace-nowrap font-semibold text-blue-700 hover:underline">{x.so_don}</button>
@@ -268,6 +283,17 @@ export default function TongQuan() {
                       </Td>
                     )}
                     <Td className="so text-right font-medium">{fmtTien(x.tong_thanh_toan)}</Td>
+                    <Td className="whitespace-nowrap text-xs">
+                      {x.link_hop_dong ? (
+                        <a href={chuanLink(x.link_hop_dong)} target="_blank" rel="noreferrer" className="font-semibold text-blue-700 hover:underline">Mở HĐ</a>
+                      ) : x.co_hop_dong ? (
+                        <span className="text-amber-600">Có HĐ, chưa link</span>
+                      ) : canHD(x) && x.trang_thai !== "Đã hủy" ? (
+                        <span className="font-semibold text-amber-600">Chưa HĐ</span>
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
+                    </Td>
                     <Td><TrangThaiPill t={x.trang_thai_hien_thi} /></Td>
                   </tr>
                 ))}
