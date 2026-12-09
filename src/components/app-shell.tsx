@@ -101,6 +101,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const menu: MenuItem[] = [
     { href: "/", icon: LayoutDashboard, title: "Tổng quan", desc: "Số liệu chính trong tháng" },
+    { href: "/san-pham", icon: Package, title: "Sản Phẩm & Vật Tư", desc: "Cơ Khí, Điện, Tự Động Hóa, PCCC", count: dm.sanPham.length, quyen: "san_pham" },
     {
       href: "/don-hang",
       icon: ShoppingCart,
@@ -120,7 +121,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       quyen: "ton_kho",
     },
     { href: "/chi-tieu", icon: Receipt, title: "Chi Tiêu Site", desc: "Bill chi phí tại công trình" },
-    { href: "/san-pham", icon: Package, title: "Sản Phẩm & Vật Tư", desc: "Cơ Khí, Điện, Tự Động Hóa, PCCC", count: dm.sanPham.length, quyen: "san_pham" },
     {
       href: "/du-an",
       icon: FolderKanban,
@@ -372,7 +372,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
       <KhungThongBao />
-      {donDangMo && <DonHangForm key={String(donDangMo.id) + (donDangMo.sp?.join(",") ?? "")} moTa={donDangMo} onDong={() => moDon(null)} />}
+      {donDangMo && <DonHangForm key={String(donDangMo.id)} moTa={donDangMo} onDong={() => moDon(null)} />}
     </div>
   );
 }

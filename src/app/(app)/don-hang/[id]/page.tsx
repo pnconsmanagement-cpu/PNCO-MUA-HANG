@@ -6,7 +6,7 @@ import { useApp } from "@/components/app-context";
 import { Loading } from "@/components/ui";
 
 /**
- * Đường dẫn cũ /don-hang/moi?loai=mua&sp=1,2 hoặc /don-hang/123:
+ * Đường dẫn cũ /don-hang/moi?loai=mua hoặc /don-hang/123:
  * chuyển về danh sách đơn và mở đơn trong cửa sổ nổi.
  */
 export default function MoDonTuDuongDan() {
@@ -21,7 +21,6 @@ export default function MoDonTuDuongDan() {
         ? {
             id: "moi",
             loai: q.get("loai") === "ban" ? "ban" : "mua",
-            sp: (q.get("sp") ?? "").split(",").map(Number).filter(Boolean),
             du_an: num("du_an"),
             kho: num("kho"),
           }

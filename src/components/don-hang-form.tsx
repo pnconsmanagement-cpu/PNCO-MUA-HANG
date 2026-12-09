@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Image as ImageIcon, CalendarClock, CalendarDays, CheckCircle2, FileText, HardHat, ListChecks, Package, Percent, Plus, Printer, Search, ShoppingCart, Store, Trash2, Truck, Warehouse, X, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
@@ -62,7 +62,6 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
   const q = useMemo(() => {
     const p = new URLSearchParams();
     if (moTa.loai) p.set("loai", moTa.loai);
-    if (moTa.sp?.length) p.set("sp", moTa.sp.join(","));
     if (moTa.du_an) p.set("du_an", String(moTa.du_an));
     if (moTa.kho) p.set("kho", String(moTa.kho));
     return p;
@@ -87,7 +86,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
   const [hopNgay, setHopNgay] = useState<"tiep_nhan" | "doi_ngay" | null>(null);
   const [ngayGiao, setNgayGiao] = useState(homNay());
   const [anhGhiChu, setAnhGhiChu] = useState<string | null>(null);
-  const [lanTai, setLanTai] = useState(0); // tăng để tải lại đơn sau khi lưu / tiếp nhận
+  const [lanTai, setLanTai] = useState(0); // tăng để tải lại đơn sau khi lưu / duyệt
   // bảng chọn vật tư
   const [tim, setTim] = useState("");
   const [vatChung, setVatChung] = useState("10");
@@ -168,21 +167,6 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
       }
     })();
   }, [id, laMoi, q, dm.kho, lanTai]);
-
-  // Mở từ nút "Đặt hàng" ở trang Sản phẩm: /don-hang/moi?loai=mua&sp=12,15 → điền sẵn dòng hàng + NCC mặc định
-  const daDienSp = useRef(false);
-  useEffect(() => {
-    if (!laMoi || !q || daDienSp.current || !dau || dm.sanPham.length === 0) return;
-    const ids = (q.get("sp") ?? "").split(",").map(Number).filter(Boolean);
-    daDienSp.current = true;
-    if (!ids.length) return;
-    const ds = ids.map((i) => dm.sanPham.find((s) => s.id === i)).filter((s): s is SanPham => !!s);
-    if (!ds.length) return;
-    const mua = dau.hang_muc === "Mua hàng";
-    setDong(ds.map((s) => ({ ...dongTrong(), san_pham_id: s.id, don_gia: String((mua ? s.gia_nhap_gan_nhat : s.gia_ban) ?? "") })));
-    const ncc = mua ? ds.find((s) => s.ncc_mac_dinh_id)?.ncc_mac_dinh_id : null;
-    if (ncc && !dau.doi_tac_id) setDau({ ...dau, doi_tac_id: ncc });
-  }, [laMoi, q, dau, dm.sanPham]);
 
   const laMua = dau?.hang_muc === "Mua hàng";
   const sua =
@@ -379,7 +363,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
               {don && <TrangThaiPill t={don.trang_thai_hien_thi} />}
             </div>
             <div className="mt-0.5 text-xs text-slate-300">
-              {sua ? "Chọn dự án, mã đơn tự cấp số thứ tự tăng dần, tick chọn sản phẩm từ bảng giá danh mục." : (don?.trang_thai === "Mới" ? "Bạn chỉ có quyền xem đơn này." : "Đơn đã được tiếp nhận – chỉ xem.")}
+              {sua ? "Chọn dự án, mã đơn tự cấp số thứ tự tăng dần, tick chọn sản phẩm từ bảng giá danh mục." : (don?.trang_thai === "Mới" ? "Bạn chỉ có quyền xem đơn này." : "Đơn đã được duyệt – chỉ xem.")}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -436,7 +420,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
               ))}
           </div>
           <span className="flex-1">
-            • {laMua ? "Dùng cho vật tư cần mua hàng. Hàng về kho khi đơn được tiếp nhận và tới ngày giao." : "Xuất hàng cho khách / công trình. Trừ tồn kho khi tới ngày giao."}
+            • {laMua ? "Dùng cho vật tư cần mua hàng. Hàng về kho khi đơn được duyệt và tới ngày giao." : "Xuất hàng cho khách / công trình. Trừ tồn kho khi tới ngày giao."}
           </span>
           <span className="flex items-center gap-1.5 font-semibold">
             <span className="h-2 w-2 rounded-full bg-green-500" /> Đã chọn <b className="text-orange-600">{daChon.size}</b> sản phẩm
@@ -450,7 +434,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
             {don.ngay_tiep_nhan && <span>Duyệt: {fmtNgay(don.ngay_tiep_nhan)}</span>}
             {don.han_giao && <span>Ngày giao: <b>{fmtNgay(don.han_giao)}</b></span>}
             <span>Số phiếu in: {don.so_phieu_in}</span>
-            {!sua && <Pill color="gray">Chỉ xem – đơn đã được tiếp nhận</Pill>}
+            {!sua && <Pill color="gray">Chỉ xem – đơn đã được duyệt</Pill>}
           </div>
         )}
 

@@ -6,7 +6,7 @@ import { homNay } from "@/lib/format";
 import { coQuyen, quyenCu, type HanhDong, type TrangQuyen } from "@/lib/quyen";
 import type { DanhMuc, DoiTac, DuAn, HangMucChiTieu, NhanVien, NhomCon, NhomCon2, SanPham, ViTriKho } from "@/lib/types";
 
-export type DanhMucChung = {
+type DanhMucChung = {
   nhomHang: DanhMuc[];
   nhomCon: NhomCon[];
   nhomCon2: NhomCon2[];
@@ -22,7 +22,7 @@ export type DanhMucChung = {
 type Ctx = {
   toi: NhanVien;
   laAdmin: boolean;
-  /** được tiếp nhận / sửa đơn của mọi người (= quyền Sửa ở trang Đơn hàng) */
+  /** được duyệt / sửa đơn của mọi người (= quyền Sửa ở trang Đơn hàng) */
   laPhuTrach: boolean;
   /** quyền theo bảng tick; admin luôn có toàn quyền */
   co: (trang: TrangQuyen, hd: HanhDong) => boolean;
@@ -33,12 +33,12 @@ type Ctx = {
   /** đơn hàng đang mở trong cửa sổ nổi (null = đóng) */
   donDangMo: MoDon | null;
   moDon: (m: MoDon | null) => void;
-  /** tăng mỗi khi có đơn được lưu / tiếp nhận / hủy → các trang danh sách tải lại */
+  /** tăng mỗi khi có đơn được lưu / duyệt / hủy → các trang danh sách tải lại */
   phienDon: number;
   baoDonDoi: () => void;
 };
 
-export type MoDon = { id: number | "moi"; loai?: "mua" | "ban"; sp?: number[]; du_an?: number | null; kho?: number | null };
+export type MoDon = { id: number | "moi"; loai?: "mua" | "ban"; du_an?: number | null; kho?: number | null };
 
 const AppCtx = createContext<Ctx | null>(null);
 
@@ -50,7 +50,7 @@ export function useApp() {
 
 const rong: DanhMucChung = { nhomHang: [], nhomCon: [], nhomCon2: [], dvt: [], kho: [], hangMucChiTieu: [], nhanVien: [], doiTac: [], duAn: [], sanPham: [] };
 
-export async function taiDanhMuc(): Promise<DanhMucChung> {
+async function taiDanhMuc(): Promise<DanhMucChung> {
   const db = supabase();
   const [nh, nc, dvt, kho, hm, nv, dt, da, sp, nc2] = await Promise.all([
     db.from("nhom_hang").select("*").order("id"),

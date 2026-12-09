@@ -19,9 +19,9 @@ export const CAC_TRANG: { ma: TrangQuyen; ten: string; co: HanhDong[]; giaiThich
     ten: "Đơn hàng",
     co: ["xem", "them", "sua", "xoa"],
     giaiThich: {
-      them: "Lập đơn (sửa, hủy đơn của mình khi còn Mới)",
+      them: "Lập đơn (sửa, hủy đơn của mình khi còn Đang trình)",
       xem: "Xem đơn của mọi người",
-      sua: "Tiếp nhận, sửa, hủy đơn của mọi người",
+      sua: "Duyệt, sửa, hủy đơn đang trình của mọi người",
       xoa: "Xóa đơn của mọi người",
     },
   },

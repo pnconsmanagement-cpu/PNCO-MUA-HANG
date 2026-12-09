@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FileDown, FileText, ImageIcon, LayoutGrid, List, Package, Pencil, Plus, Search, ShoppingCart, Tag, Trash2 } from "lucide-react";
+import { FileDown, FileText, ImageIcon, LayoutGrid, List, Package, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtSo, fmtTien, loiDeHieu, boDau } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
@@ -15,10 +15,8 @@ import { Button, Card, cx, Empty, ErrorBox, Input, Modal, Pill, Select } from "@
 type DongAnh = KetQuaAi["san_pham"][number] & { chon: boolean; nhom_id: number | undefined };
 
 export default function SanPhamPage() {
-  const { dm, co, taiLaiDanhMuc, moDon } = useApp();
+  const { dm, co, taiLaiDanhMuc } = useApp();
   const duocThem = co("san_pham", "them");
-  const duocDat = co("don_hang", "them");
-  const [daChon, setDaChon] = useState<Set<number>>(new Set());
   const [moAnh, setMoAnh] = useState<SanPham | null>(null);
   const [tim, setTim] = useState("");
   const [nhom, setNhom] = useState("");
@@ -98,9 +96,6 @@ export default function SanPhamPage() {
     }
   }
 
-  const chon = loc.filter((x) => daChon.has(x.id));
-  const tatCaChon = loc.length > 0 && chon.length === loc.length;
-  const datHang = (ids: number[]) => moDon({ id: "moi", loai: "mua", sp: ids });
   const demNhom = (id: number) => dm.sanPham.filter((x) => x.nhom_hang_id === id && (!tt || x.trang_thai === tt)).length;
   const demCon2 = (id: number) => dm.sanPham.filter((x) => x.nhom_con2_id === id && (!tt || x.trang_thai === tt)).length;
   const demCon = (id: number) => dm.sanPham.filter((x) => x.nhom_con_id === id && (!tt || x.trang_thai === tt)).length;
@@ -131,7 +126,7 @@ export default function SanPhamPage() {
               <span className="rounded-full bg-blue-500/20 px-2 py-0.5 text-[11px] font-bold text-blue-200 ring-1 ring-blue-400/40">{dm.sanPham.length} mã vật tư</span>
               <span className="rounded-full bg-green-500/15 px-2 py-0.5 text-[11px] font-bold text-green-300 ring-1 ring-green-400/40">{dm.nhomCon.filter((c) => demCon(c.id) > 0).length} nhóm con</span>
             </div>
-            <div className="mt-0.5 text-xs text-slate-300">Danh mục chuẩn kèm quy cách, nhà cung cấp và tồn kho để đặt hàng nhanh</div>
+            <div className="mt-0.5 text-xs text-slate-300">Danh mục chuẩn kèm quy cách, nhà cung cấp và tồn kho</div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex rounded-lg bg-white/5 p-0.5 ring-1 ring-white/15">
@@ -224,13 +219,6 @@ export default function SanPhamPage() {
           )}
         </div>
 
-        {chon.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-green-200 bg-green-50 px-3 py-2 text-sm">
-            <span className="font-semibold text-green-800">Đã chọn {chon.length} sản phẩm</span>
-            {duocDat && <Button size="sm" variant="green" onClick={() => datHang(chon.map((x) => x.id))}><ShoppingCart size={14} /> Đặt hàng các mục đã chọn</Button>}
-            <Button size="sm" variant="ghost" onClick={() => setDaChon(new Set())}>Bỏ chọn</Button>
-          </div>
-        )}
         {loi && <div className="px-3 pt-3"><ErrorBox msg={loi} /></div>}
 
         {loc.length === 0 ? (
@@ -240,10 +228,7 @@ export default function SanPhamPage() {
             <table className="w-full min-w-[960px] text-[13px]">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-bold uppercase tracking-wide text-slate-600">
-                  <th className="w-9 px-3 py-2.5">
-                    <input type="checkbox" checked={tatCaChon} onChange={(e) => setDaChon(e.target.checked ? new Set(loc.map((x) => x.id)) : new Set())} />
-                  </th>
-                  <th className="w-10 px-2 py-2.5">STT</th>
+                  <th className="w-12 px-3 py-2.5">STT</th>
                   <th className="px-1.5 py-2.5">Mã SKU</th>
                   <th className="px-1.5 py-2.5">Sản phẩm &amp; hình ảnh</th>
                   <th className="px-1.5 py-2.5 text-center">Catalogue</th>
@@ -260,11 +245,8 @@ export default function SanPhamPage() {
                   const ncc = tenNcc(x.ncc_mac_dinh_id);
                   const con = tenCon(x.nhom_con_id);
                   return (
-                    <tr key={x.id} className={cx("hover:bg-blue-50/40", daChon.has(x.id) && "bg-green-50/50", x.trang_thai === "Ngừng" && "opacity-50")}>
-                      <td className="px-3 py-2">
-                        <input type="checkbox" checked={daChon.has(x.id)} onChange={() => setDaChon((s) => { const n = new Set(s); if (n.has(x.id)) n.delete(x.id); else n.add(x.id); return n; })} />
-                      </td>
-                      <td className="so px-1.5 py-2 text-slate-500">{i + 1}</td>
+                    <tr key={x.id} className={cx("hover:bg-blue-50/40", x.trang_thai === "Ngừng" && "opacity-50")}>
+                      <td className="so px-3 py-2 text-slate-500">{i + 1}</td>
                       <td className="so whitespace-nowrap px-1.5 py-2 font-semibold text-blue-700">{x.ma_sp}</td>
                       <td className="px-1.5 py-2">
                         <div className="flex items-center gap-2.5">
@@ -316,12 +298,7 @@ export default function SanPhamPage() {
                       })}
                       <td className="px-1.5 py-2">
                         <div className="flex items-center justify-center gap-0.5">
-{duocDat && (
-                          <button onClick={() => datHang([x.id])} className="mr-0.5 flex items-center gap-1 rounded-md border border-green-300 bg-green-50 px-1.5 py-0.5 text-[11px] font-bold leading-tight text-green-700 hover:bg-green-100" title="Tạo đơn mua với sản phẩm này">
-                            <ShoppingCart size={13} className="shrink-0" /><span className="w-7 text-left">Đặt hàng</span>
-                          </button>
-                          )}
-                          <button onClick={() => setForm(x)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Sửa"><Pencil size={15} /></button>
+<button onClick={() => setForm(x)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Sửa"><Pencil size={15} /></button>
                           {co("san_pham", "xoa") && <button onClick={() => xoa(x)} className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Xóa"><Trash2 size={15} /></button>}
                         </div>
                       </td>
@@ -361,7 +338,6 @@ export default function SanPhamPage() {
                     <span className="so font-semibold">{x.gia_nhap_gan_nhat != null ? `${fmtTien(x.gia_nhap_gan_nhat)} đ` : ""}</span>
                   </div>
                   <div className="mt-2 flex items-center gap-1">
-                    {duocDat && <button onClick={() => datHang([x.id])} className="flex flex-1 items-center justify-center gap-1 rounded-md border border-green-300 bg-green-50 py-1 text-xs font-bold text-green-700 hover:bg-green-100"><ShoppingCart size={13} /> Đặt hàng</button>}
                     <button onClick={() => setForm(x)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Sửa"><Pencil size={15} /></button>
                     {co("san_pham", "xoa") && <button onClick={() => xoa(x)} className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Xóa"><Trash2 size={15} /></button>}
                   </div>
