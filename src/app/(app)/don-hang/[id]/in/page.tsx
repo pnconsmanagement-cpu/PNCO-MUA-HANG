@@ -13,7 +13,7 @@ import { Button, ErrorBox, Loading } from "@/components/ui";
 /** Xanh đậm theo mẫu phiếu công ty (tên công ty, tiêu đề, đường kẻ) */
 const XANH = "#1f3b73";
 
-type Dong = { id: number; so_luong: number; don_gia: number; vat_pct: number; thanh_tien: number; tien_vat: number; ghi_chu: string | null; san_pham: { ma_sp: string; ten_sp: string; thong_so: string | null; dvt_id: number } };
+type Dong = { id: number; so_luong: number; don_gia: number; vat_pct: number; thanh_tien: number; tien_vat: number; ghi_chu: string | null; san_pham: { ma_sp: string; ten_sp: string; thong_so: string | null; dvt_id: number; hinh_anh: string | null } };
 
 export default function InPhieu() {
   const { id } = useParams<{ id: string }>();
@@ -28,7 +28,7 @@ export default function InPhieu() {
       const db = supabase();
       const [d, ct] = await Promise.all([
         db.from("v_don_hang").select("*").eq("id", id).maybeSingle(),
-        db.from("chi_tiet_don_hang").select("*, san_pham(ma_sp, ten_sp, thong_so, dvt_id)").eq("don_hang_id", id).order("id"),
+        db.from("chi_tiet_don_hang").select("*, san_pham(ma_sp, ten_sp, thong_so, dvt_id, hinh_anh)").eq("don_hang_id", id).order("id"),
       ]);
       if (!d.data) return setLoi("Không tìm thấy đơn");
       setDon(d.data as DonHangView);
@@ -42,6 +42,9 @@ export default function InPhieu() {
   if (!don) return <Loading />;
   const laNhap = don.hang_muc === "Mua hàng";
   const duAn = dm.duAn.find((x) => x.id === don.du_an_id);
+  // Chỉ thêm cột Hình khi có ít nhất một sản phẩm có ảnh
+  const coAnh = dong.some((d) => d.san_pham.hinh_anh);
+  const soCotTruocTien = coAnh ? 7 : 6;
   const ngay = new Date(don.han_giao ?? don.ngay_dat);
   const ngayChu = `${String(ngay.getDate()).padStart(2, "0")} tháng ${String(ngay.getMonth() + 1).padStart(2, "0")} năm ${ngay.getFullYear()}`;
 
@@ -85,7 +88,7 @@ export default function InPhieu() {
         <table className="mt-4 w-full border-collapse text-[12px]">
           <thead>
             <tr className="bg-slate-100">
-              {["STT", "Mã hàng", "Tên hàng, quy cách", "ĐVT", "Số lượng", "Đơn giá", "Thành tiền"].map((h) => (
+              {["STT", "Mã hàng", ...(coAnh ? ["Hình"] : []), "Tên hàng, quy cách", "ĐVT", "Số lượng", "Đơn giá", "Thành tiền"].map((h) => (
                 <th key={h} className="border border-black px-2 py-1 text-center font-bold">{h}</th>
               ))}
             </tr>
@@ -95,6 +98,14 @@ export default function InPhieu() {
               <tr key={d.id}>
                 <td className="border border-black px-2 py-1 text-center">{i + 1}</td>
                 <td className="border border-black px-2 py-1">{d.san_pham.ma_sp}</td>
+                {coAnh && (
+                  <td className="w-14 border border-black p-0.5 text-center align-middle">
+                    {d.san_pham.hinh_anh && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={d.san_pham.hinh_anh} alt={d.san_pham.ten_sp} className="mx-auto h-12 w-12 object-contain" />
+                    )}
+                  </td>
+                )}
                 <td className="border border-black px-2 py-1">
                   {d.san_pham.ten_sp}
                   {d.san_pham.thong_so && <span className="text-[11px]"> – {d.san_pham.thong_so}</span>}
@@ -106,15 +117,15 @@ export default function InPhieu() {
               </tr>
             ))}
             <tr>
-              <td colSpan={6} className="border border-black px-2 py-1 text-right">Cộng tiền hàng</td>
+              <td colSpan={soCotTruocTien} className="border border-black px-2 py-1 text-right">Cộng tiền hàng</td>
               <td className="border border-black px-2 py-1 text-right">{fmtTien(don.tien_hang)}</td>
             </tr>
             <tr>
-              <td colSpan={6} className="border border-black px-2 py-1 text-right">Thuế VAT</td>
+              <td colSpan={soCotTruocTien} className="border border-black px-2 py-1 text-right">Thuế VAT</td>
               <td className="border border-black px-2 py-1 text-right">{fmtTien(don.tien_vat)}</td>
             </tr>
             <tr className="font-bold">
-              <td colSpan={6} className="border border-black px-2 py-1 text-right">Tổng cộng</td>
+              <td colSpan={soCotTruocTien} className="border border-black px-2 py-1 text-right">Tổng cộng</td>
               <td className="border border-black px-2 py-1 text-right">{fmtTien(don.tong_thanh_toan)}</td>
             </tr>
           </tbody>
