@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase/client";
 import { cuoiThang, dauThang, fmtNgay, fmtTien } from "@/lib/format";
 import type { DonHangView, TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
+import { MUC_CAN_HOP_DONG } from "@/components/don-hang-form";
 import { Card, cx, Empty, Input, KpiCard, Loading, SectionHeader, Select, Table, Td, Th, TrangThaiPill } from "@/components/ui";
 
 type Data = {
@@ -90,7 +91,10 @@ export default function TongQuan() {
   const ban = conHieuLuc.filter((x) => x.hang_muc === "Bán hàng");
   const tienMua = mua.reduce((s, x) => s + Number(x.tong_thanh_toan), 0);
   const tienBan = ban.reduce((s, x) => s + Number(x.tong_thanh_toan), 0);
-  const coHopDong = conHieuLuc.filter((x) => x.co_hop_dong).length;
+  // chỉ đơn trên 20 triệu mới thuộc diện cần hợp đồng
+  const donLon = conHieuLuc.filter((x) => Number(x.tong_thanh_toan) > MUC_CAN_HOP_DONG);
+  const coHopDong = donLon.filter((x) => x.co_hop_dong).length;
+  const chuaHopDong = donLon.length - coHopDong;
   const dangTrinh = conHieuLuc.filter((x) => x.trang_thai_hien_thi === "Mới").length;
   const choGiao = conHieuLuc.filter((x) => x.trang_thai_hien_thi === "Đang xử lý").length;
 
@@ -125,9 +129,9 @@ export default function TongQuan() {
           )}
           <div className="mt-auto flex items-end justify-between gap-2 pt-3 text-xs text-slate-500">
             <span>
-              Có hợp đồng + Không hợp đồng
+              Đơn trên 20 triệu: {donLon.length}
               <br />
-              <span className="so text-[11px]">Có HĐ: {coHopDong} | Không HĐ: {conHieuLuc.length - coHopDong}</span>
+              <span className="so text-[11px]">Có HĐ: {coHopDong} | <span className={chuaHopDong ? "font-semibold text-amber-600" : undefined}>Chưa HĐ: {chuaHopDong}</span></span>
             </span>
             <span className="text-right">
               <Link href="/don-hang?tt=Mới" className={dangTrinh ? "font-semibold text-red-600 hover:underline" : "hover:underline"}>
