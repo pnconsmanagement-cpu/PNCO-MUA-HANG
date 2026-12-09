@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FileDown, FileText, ImageIcon, LayoutGrid, List, Package, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
+import { Copy, FileDown, FileText, ImageIcon, LayoutGrid, List, Package, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtSo, fmtTien, loiDeHieu, boDau } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
@@ -25,6 +25,7 @@ export default function SanPhamPage() {
   const [tt, setTt] = useState("Đang dùng");
   const [che, setChe] = useState<"the" | "bang">("bang");
   const [form, setForm] = useState<Partial<SanPham> | null>(null);
+  const [mau, setMau] = useState<SanPham | null>(null); // sản phẩm đang chọn để copy
   const [ton, setTon] = useState<Record<string, Record<string, number>>>({});
   const [anh, setAnh] = useState<{ ds: DongAnh[]; ncc: number | null; anhId: number | null } | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
@@ -100,6 +101,21 @@ export default function SanPhamPage() {
   const demCon2 = (id: number) => dm.sanPham.filter((x) => x.nhom_con2_id === id && (!tt || x.trang_thai === tt)).length;
   const demCon = (id: number) => dm.sanPham.filter((x) => x.nhom_con_id === id && (!tt || x.trang_thai === tt)).length;
   const tenNcc = (id: number | null) => dm.doiTac.find((d) => d.id === id)?.ten ?? "";
+  /** Bấm vào dòng / thẻ để chọn làm mẫu copy (bỏ qua khi bấm nút, link, ảnh) */
+  const chonMau = (e: React.MouseEvent, x: SanPham) => {
+    if ((e.target as HTMLElement).closest("button,a,input")) return;
+    setMau((m) => (m?.id === x.id ? null : x));
+  };
+  /** Copy sản phẩm: điền sẵn nhóm, hạng mục, NCC, thương hiệu, ĐVT; tên / mã / ảnh để trống */
+  const copySp = (x: SanPham) =>
+    setForm({
+      nhom_hang_id: x.nhom_hang_id,
+      nhom_con_id: x.nhom_con_id,
+      nhom_con2_id: x.nhom_con2_id,
+      ncc_mac_dinh_id: x.ncc_mac_dinh_id,
+      dvt_id: x.dvt_id,
+      ton_toi_thieu: x.ton_toi_thieu,
+    });
 
   async function xoa(x: SanPham) {
     if (!confirm(`Xóa ${x.ma_sp} - ${x.ten_sp}?`)) return;
@@ -166,6 +182,16 @@ export default function SanPhamPage() {
             >
               <FileDown size={14} /> Xuất Excel
             </button>
+            {duocThem && (
+              <button
+                onClick={() => mau && copySp(mau)}
+                disabled={!mau}
+                title={mau ? `Tạo sản phẩm mới giống nhóm, NCC, thương hiệu của ${mau.ma_sp}` : "Bấm chọn 1 sản phẩm trong danh sách trước"}
+                className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-white/5 disabled:text-slate-400 disabled:ring-1 disabled:ring-white/15"
+              >
+                <Copy size={14} /> {mau ? `Copy ${mau.ma_sp}` : "Copy sản phẩm"}
+              </button>
+            )}
             {duocThem && (
               <button onClick={() => setForm({})} className="flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-bold hover:bg-green-700">
                 <Plus size={14} /> Thêm sản phẩm
@@ -245,7 +271,7 @@ export default function SanPhamPage() {
                   const ncc = tenNcc(x.ncc_mac_dinh_id);
                   const con = tenCon(x.nhom_con_id);
                   return (
-                    <tr key={x.id} className={cx("hover:bg-blue-50/40", x.trang_thai === "Ngừng" && "opacity-50")}>
+                    <tr key={x.id} onClick={(e) => chonMau(e, x)} className={cx("cursor-pointer hover:bg-blue-50/40", mau?.id === x.id && "bg-blue-50 outline outline-2 -outline-offset-2 outline-blue-400", x.trang_thai === "Ngừng" && "opacity-50")}>
                       <td className="so px-3 py-2 text-slate-500">{i + 1}</td>
                       <td className="so whitespace-nowrap px-1.5 py-2 font-semibold text-blue-700">{x.ma_sp}</td>
                       <td className="px-1.5 py-2">
@@ -313,7 +339,7 @@ export default function SanPhamPage() {
             {loc.map((x) => {
               const ncc = tenNcc(x.ncc_mac_dinh_id);
               return (
-                <div key={x.id} className={cx("flex flex-col rounded-xl border border-slate-200 bg-white p-3 text-[13px] shadow-sm", x.trang_thai === "Ngừng" && "opacity-60")}>
+                <div key={x.id} onClick={(e) => chonMau(e, x)} className={cx("flex cursor-pointer flex-col rounded-xl border border-slate-200 bg-white p-3 text-[13px] shadow-sm", mau?.id === x.id && "border-blue-400 ring-2 ring-blue-400", x.trang_thai === "Ngừng" && "opacity-60")}>
                   <div className="flex items-start gap-2.5">
                     <AnhSp url={x.hinh_anh} onClick={() => setMoAnh(x)} />
                     <div className="min-w-0 flex-1">
