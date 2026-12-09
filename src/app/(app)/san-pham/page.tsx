@@ -273,7 +273,7 @@ export default function SanPhamPage() {
                       </td>
                       <td className="px-1.5 py-2">
                         {ncc ? (
-                          <div className="line-clamp-2 w-[170px] font-semibold leading-snug text-slate-900" title={ncc}>{gonTenCty(ncc)}</div>
+                          <div className="line-clamp-3 w-[210px] font-semibold leading-snug text-slate-900" title={ncc}>{ncc}</div>
                         ) : <span className="text-slate-400">—</span>}
                       </td>
                       <td className="px-1.5 py-2">
@@ -330,7 +330,7 @@ export default function SanPhamPage() {
                       {x.thong_so}
                     </div>
                   )}
-                  {ncc && <div className="mt-1.5 line-clamp-2 font-semibold text-slate-900" title={ncc}>{gonTenCty(ncc)}</div>}
+                  {ncc && <div className="mt-1.5 line-clamp-2 font-semibold text-slate-900" title={ncc}>{ncc}</div>}
                   {x.link_catalogue && <a href={x.link_catalogue} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-blue-700 hover:underline"><FileText size={12} />Catalogue</a>}
                   <div className="min-h-2 flex-1" />
                   <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs">
@@ -405,16 +405,6 @@ function Chip({ on, onClick, label, n, nho }: { on: boolean; onClick: () => void
       {n != null && <span className={cx("rounded-full px-1.5 text-[10px] font-bold", on ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600")}>{n}</span>}
     </button>
   );
-}
-
-/** Rút gọn loại hình doanh nghiệp, giữ nguyên tên riêng: "CÔNG TY TNHH TM DV KỸ THUẬT NAM AN" → "Cty TNHH TM DV KỸ THUẬT NAM AN" */
-function gonTenCty(t: string) {
-  return t
-    .replace(/\s+/g, " ")
-    .replace(/trách nhiệm hữu hạn/gi, "TNHH")
-    .replace(/c[ổố] phần/gi, "CP")
-    .replace(/^công ty/i, "Cty")
-    .trim();
 }
 
 function AnhSp({ url, onClick }: { url: string | null; onClick?: () => void }) {
