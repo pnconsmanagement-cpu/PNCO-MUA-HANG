@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FileDown } from "lucide-react";
+import { FileDown, ImageIcon } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtSo, boDau } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
@@ -19,6 +19,8 @@ export default function TonKhoPage() {
   const [tim, setTim] = useState("");
   const [nhom, setNhom] = useState("");
   const [chiThap, setChiThap] = useState(false);
+  const [caKhongTon, setCaKhongTon] = useState(false);
+  const [anh, setAnh] = useState<Record<string, string | null>>({});
 
   useEffect(() => {
     if (q?.get("thap")) setChiThap(true);
@@ -26,6 +28,10 @@ export default function TonKhoPage() {
 
   useEffect(() => {
     supabase().from("v_ton_kho").select("*").order("ma_sp").then(({ data }) => setRows((data ?? []) as TonKho[]));
+    supabase()
+      .from("san_pham")
+      .select("ma_sp, hinh_anh")
+      .then(({ data }) => setAnh(Object.fromEntries((data ?? []).map((x: { ma_sp: string; hinh_anh: string | null }) => [x.ma_sp, x.hinh_anh]))));
   }, []);
 
   const khoMa = dm.kho.map((k) => k.ma);
@@ -44,9 +50,10 @@ export default function TonKhoPage() {
       (x) =>
         (!s || boDau(`${x.ma_sp} ${x.ten_sp}`).includes(s)) &&
         (!nhom || x.nhom_hang === nhom) &&
-        (!chiThap || (x.min > 0 && x.tong < x.min)),
+        // mặc định chỉ hiện vật tư đang có tồn; lọc "dưới tồn tối thiểu" thì hiện cả hàng đã hết
+        (chiThap ? x.min > 0 && x.tong < x.min : caKhongTon || x.tong > 0),
     );
-  }, [rows, tim, nhom, chiThap]);
+  }, [rows, tim, nhom, chiThap, caKhongTon]);
 
   const trangThai = (x: Dong) =>
     x.tong <= 0 && x.min > 0 ? <Pill color="red">Hết hàng</Pill> : x.min > 0 && x.tong < x.min ? <Pill color="orange">Sắp hết</Pill> : <Pill color="green">Đạt</Pill>;
@@ -80,12 +87,19 @@ export default function TonKhoPage() {
           <option value="">Mọi nhóm hàng</option>
           {dm.nhomHang.map((n) => <option key={n.id}>{n.ten}</option>)}
         </Select>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={chiThap} onChange={(e) => setChiThap(e.target.checked)} /> Chỉ hàng dưới tồn tối thiểu
-        </label>
+        <div className="flex flex-col justify-center gap-1 text-sm">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={chiThap} onChange={(e) => setChiThap(e.target.checked)} /> Chỉ hàng dưới tồn tối thiểu
+          </label>
+          {!chiThap && (
+            <label className="flex items-center gap-2 text-slate-500">
+              <input type="checkbox" checked={caKhongTon} onChange={(e) => setCaKhongTon(e.target.checked)} /> Hiện cả vật tư chưa có tồn
+            </label>
+          )}
+        </div>
       </div>
       <p className="px-4 pt-2 text-xs text-slate-500">
-        Tồn kho = các đơn mua đã giao (cộng) trừ các đơn bán đã giao. Đơn đang xử lý chưa tới ngày giao nằm ở cột “Sắp về / sắp giao”.
+        Đang hiện {chiThap ? "vật tư dưới tồn tối thiểu" : caKhongTon ? "tất cả vật tư" : "vật tư đang có tồn"}. Tồn kho = các đơn mua đã giao (cộng) trừ các đơn bán đã giao. Đơn đang xử lý chưa tới ngày giao nằm ở cột “Sắp về / sắp giao”.
       </p>
       {!rows ? (
         <Loading />
@@ -95,6 +109,7 @@ export default function TonKhoPage() {
         <Table>
           <thead>
             <tr>
+              <Th className="w-14">Ảnh</Th>
               <Th>Mã SP</Th>
               <Th>Tên sản phẩm</Th>
               <Th>Nhóm</Th>
@@ -109,6 +124,7 @@ export default function TonKhoPage() {
           <tbody>
             {dong.map((x) => (
               <tr key={x.ma_sp} className="hover:bg-slate-50">
+                <Td><AnhNho src={anh[x.ma_sp]} alt={x.ten_sp} /></Td>
                 <Td className="so font-medium text-blue-700">{x.ma_sp}</Td>
                 <Td>{x.ten_sp}</Td>
                 <Td className="text-xs text-slate-500">{x.nhom_hang}{x.nhom_con && ` / ${x.nhom_con}`}</Td>
@@ -126,5 +142,28 @@ export default function TonKhoPage() {
         </Table>
       )}
     </Card>
+  );
+}
+
+/** Ảnh nhỏ của vật tư (giống bảng Sản phẩm & Vật tư); rê chuột để xem ảnh lớn */
+function AnhNho({ src, alt }: { src?: string | null; alt: string }) {
+  const co = !!src && /^https?:/.test(src);
+  return (
+    <span className="group relative flex h-10 w-10 items-center justify-center rounded-md border border-slate-200 bg-slate-50">
+      {co ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src!} alt={alt} loading="lazy" className="h-full w-full rounded-md object-cover" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={src!}
+            alt=""
+            className="pointer-events-none absolute left-12 top-1/2 z-20 hidden h-48 w-48 -translate-y-1/2 rounded-lg border border-slate-200 bg-white object-contain p-1 shadow-xl group-hover:block"
+          />
+        </>
+      ) : (
+        <ImageIcon size={18} className="text-slate-300" />
+      )}
+    </span>
   );
 }
