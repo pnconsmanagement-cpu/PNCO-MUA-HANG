@@ -381,8 +381,8 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/60 backdrop-blur-[1px] sm:p-4">
       <div className="flex h-full w-full max-w-6xl flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
         {/* Header navy */}
-        <div className="flex shrink-0 flex-wrap items-center gap-2 bg-navy-900 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white md:gap-3 md:px-4 md:py-3.5">
-          <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 md:flex text-sky-400 ring-1 ring-sky-400/30">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 bg-blue-700 px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white md:gap-3 md:px-4 md:py-3.5">
+          <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 md:flex text-white ring-1 ring-white/30">
             {laMua ? <ShoppingCart size={22} /> : <Truck size={22} />}
           </span>
           <div className="min-w-0 flex-1">
@@ -393,12 +393,12 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
               </span>
               {don && <TrangThaiPill t={don.trang_thai_hien_thi} />}
             </div>
-            {!sua && <div className="mt-0.5 text-xs text-slate-300 md:hidden">{don?.trang_thai === "Mới" ? "Bạn chỉ có quyền xem đơn này." : "Đơn đã được duyệt – chỉ xem."}</div>}
-            <div className="mt-0.5 hidden text-xs text-slate-300 md:block">
+            {!sua && <div className="mt-0.5 text-xs text-blue-100 md:hidden">{don?.trang_thai === "Mới" ? "Bạn chỉ có quyền xem đơn này." : "Đơn đã được duyệt – chỉ xem."}</div>}
+            <div className="mt-0.5 hidden text-xs text-blue-100 md:block">
               {sua ? "Chọn dự án, mã đơn tự cấp số thứ tự tăng dần, tick chọn sản phẩm từ bảng giá danh mục." : (don?.trang_thai === "Mới" ? "Bạn chỉ có quyền xem đơn này." : "Đơn đã được duyệt – chỉ xem.")}
             </div>
           </div>
-          <button onClick={onDong} className="-mr-1 self-start rounded-lg p-2 text-slate-300 hover:bg-white/10 hover:text-white md:hidden" aria-label="Đóng" title="Đóng">
+          <button onClick={onDong} className="-mr-1 self-start rounded-lg p-2 text-blue-100 hover:bg-white/10 hover:text-white md:hidden" aria-label="Đóng" title="Đóng">
             <X size={22} />
           </button>
           <div className="flex w-full flex-wrap gap-2 md:w-auto">
@@ -424,9 +424,9 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
               </Button>
             )}
             {don && (co("don_hang", "xoa") || (don.trang_thai === "Mới" && don.nguoi_lap_id === toi.id && duocLap)) && (
-              <Button variant="ghost" className="text-slate-300 hover:bg-white/10" onClick={xoaDon} title="Xóa đơn"><Trash2 size={16} /></Button>
+              <Button variant="ghost" className="text-blue-100 hover:bg-white/10" onClick={xoaDon} title="Xóa đơn"><Trash2 size={16} /></Button>
             )}
-            <button onClick={onDong} className="hidden rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white md:block" aria-label="Đóng" title="Đóng">
+            <button onClick={onDong} className="hidden rounded-lg p-1.5 text-blue-100 hover:bg-white/10 hover:text-white md:block" aria-label="Đóng" title="Đóng">
               <X size={22} />
             </button>
           </div>
