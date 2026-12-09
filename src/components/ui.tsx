@@ -43,7 +43,7 @@ const inputCls =
 // mặc định rộng hết ô; truyền className có "w-..." để đặt độ rộng khác
 const rong = (c?: string) => (c && /(^|\s)w-/.test(c) ? "" : "w-full");
 
-export function Input(p: InputHTMLAttributes<HTMLInputElement>) {
+export function Input(p: InputHTMLAttributes<HTMLInputElement> & { ref?: React.Ref<HTMLInputElement> }) {
   return <input {...p} className={cx(inputCls, rong(p.className), p.className)} />;
 }
 export function Textarea(p: TextareaHTMLAttributes<HTMLTextAreaElement>) {

@@ -32,6 +32,7 @@ export const cuoiThang = (offset = 0) => {
 export function loiDeHieu(e: unknown): string {
   const msg = (e as { message?: string })?.message ?? String(e);
   if (msg.includes("row-level security")) return "Bạn không có quyền thực hiện thao tác này.";
+  if (msg.includes("permission denied")) return "Phiên đăng nhập đã hết hạn hoặc thiếu quyền. Hãy đăng xuất rồi đăng nhập lại.";
   if (msg.includes("duplicate key")) {
     if (msg.includes("mst")) return "Mã số thuế này đã có trong danh sách.";
     if (msg.includes("chi_tiet_don_hang")) return "Một sản phẩm bị nhập 2 dòng trong cùng đơn. Hãy gộp lại.";
