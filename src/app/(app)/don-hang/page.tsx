@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ClipboardList, Eye, FileDown, Pencil, Plus, Printer, ShoppingCart, Truck, XCircle } from "lucide-react";
+import { CheckCircle2, ClipboardList, Eye, FileDown, Pencil, Plus, Printer, ShoppingCart, Trash2, Truck, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { cuoiThang, dauThang, fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
@@ -14,13 +14,13 @@ import { Button, Card, cx, Empty, TabBar, ErrorBox, Field, Input, Loading, Modal
 type Tab = "Mua hàng" | "Bán hàng" | "";
 
 export default function DonHangPage() {
-  const { dm, laPhuTrach, co, toi, taiLaiDem, moDon, phienDon } = useApp();
+  const { dm, laAdmin, laPhuTrach, co, toi, taiLaiDem, moDon, phienDon } = useApp();
   const duocLap = co("don_hang", "them");
   const xemHet = co("don_hang", "xem") || laPhuTrach;
   const cuaMinh = (x: DonHangView) => x.nguoi_lap_id === toi.id && duocLap;
   const q = useQueryParams();
   const [tab, setTab] = useState<Tab>("Mua hàng");
-  const [tuNgay, setTuNgay] = useState(dauThang(-2));
+  const [tuNgay, setTuNgay] = useState(dauThang()); // luôn mặc định "Tháng này" mỗi lần mở trang
   const [denNgay, setDenNgay] = useState(cuoiThang());
   const [nv, setNv] = useState("");
   const [tt, setTt] = useState("");
@@ -98,6 +98,14 @@ export default function DonHangPage() {
     tai();
   }
 
+  async function xoa(x: DonHangView) {
+    if (!confirm(`XÓA HẲN đơn ${x.so_don}?\n\nĐơn và toàn bộ dòng vật tư sẽ bị xóa vĩnh viễn, tồn kho tính lại. Không khôi phục được.`)) return;
+    const { error } = await supabase().rpc("xoa_don", { p_don_hang_id: x.id });
+    if (error) return setLoi(loiDeHieu(error));
+    taiLaiDem();
+    tai();
+  }
+
   function xuat() {
     xuatExcel(`don-hang-${tuNgay}-${denNgay}`, [
       { tieu_de: "Số đơn", gia_tri: (r: DonHangView) => r.so_don },
@@ -143,6 +151,15 @@ export default function DonHangPage() {
           title="Hủy đơn (giữ lại lịch sử, không tính tồn kho)"
         >
           <XCircle size={13} /> Hủy
+        </button>
+      )}
+      {laAdmin && (
+        <button
+          onClick={() => xoa(x)}
+          className="rounded p-1.5 text-red-500 hover:bg-red-50 hover:text-red-700"
+          title="Xóa hẳn đơn (chỉ admin)"
+        >
+          <Trash2 size={16} />
         </button>
       )}
     </div>
