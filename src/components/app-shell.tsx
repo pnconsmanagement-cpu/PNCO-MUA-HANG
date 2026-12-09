@@ -83,7 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.addEventListener("beforeinstallprompt", h);
     const dong = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (userRef.current?.contains(t) || menuRef.current?.contains(t)) return;
+      if (userRef.current?.contains(t) || menuRef.current?.contains(t) || (t as Element).closest?.("[data-nut-user]")) return;
       setMoUser(false);
     };
     document.addEventListener("mousedown", dong);
@@ -220,23 +220,32 @@ export function AppShell({ children }: { children: ReactNode }) {
     </nav>
   );
 
+  // Thanh dưới đáy trên điện thoại: các màn nhân viên dùng nhiều nhất
+  const thanhDuoi: { ten: string; icon: LucideIcon; href?: string; lapDon?: boolean }[] = [
+    { ten: "Tổng quan", icon: LayoutDashboard, href: "/" },
+    { ten: "Đơn hàng", icon: ShoppingCart, href: "/don-hang" },
+    ...(duocLapDon ? [{ ten: "Tạo đơn", icon: PlusCircle, lapDon: true }] : []),
+    ...(co("ton_kho", "xem") ? [{ ten: "Tồn kho", icon: Warehouse, href: "/ton-kho" }] : [{ ten: "Chi tiêu", icon: Receipt, href: "/chi-tieu" }]),
+    { ten: "Menu", icon: Menu },
+  ];
+
   const vaiTro = laAdmin ? "Admin" : co("don_hang", "sua") ? "Phụ trách" : "Nhân viên";
 
   return (
     <div className="flex min-h-screen flex-col bg-nen">
       {/* Header 2 tầng */}
-      <header className="bg-navy-900 text-white shadow-md print:hidden">
-        <div className="flex items-center gap-3 px-3 pb-2 pt-3 sm:px-4">
-          <button className="rounded-lg p-1.5 hover:bg-white/10 lg:hidden" onClick={() => setMoMobile(true)} aria-label="Mở menu">
+      <header className="bg-navy-900 pt-[env(safe-area-inset-top)] text-white shadow-md print:hidden">
+        <div className="flex items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 md:pb-2 md:pt-3">
+          <button className="-ml-1 rounded-lg p-2 hover:bg-white/10 lg:hidden" onClick={() => setMoMobile(true)} aria-label="Mở menu">
             <Menu size={22} />
           </button>
-          <Link href="/" className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-teal-400/50 bg-navy-800 text-teal-300">
+          <Link href="/" className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+            <div className="flex h-9 w-9 shrink-0 md:h-11 md:w-11 items-center justify-center rounded-lg border border-teal-400/50 bg-navy-800 text-teal-300">
               <Building2 size={24} />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="truncate text-base font-extrabold uppercase tracking-wide sm:text-xl">{TEN_CONG_TY}</span>
+                <span className="truncate text-base font-extrabold uppercase tracking-wide sm:text-xl max-md:line-clamp-2 max-md:whitespace-normal max-sm:text-[13px] max-sm:leading-tight">{TEN_CONG_TY}</span>
                 <span className="hidden items-center gap-1 rounded border border-green-500/60 bg-green-500/10 px-2 py-0.5 text-[11px] font-bold uppercase text-green-400 sm:inline-flex">
                   <CheckCircle2 size={12} /> M&amp;E EPC Contractor
                 </span>
@@ -250,9 +259,18 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
             </div>
           </Link>
+          {/* Điện thoại: nút tài khoản nằm ngay hàng trên cùng (hàng nút nhanh bị ẩn) */}
+          <button
+            onClick={() => setMoUser(!moUser)}
+            data-nut-user
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-600 text-sm font-bold md:hidden"
+            aria-label="Tài khoản"
+          >
+            {toi.ho_ten.trim().split(/\s+/).pop()?.[0]?.toUpperCase()}
+          </button>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto px-3 pb-3 sm:px-4">
+        <div className="hidden items-center gap-2 overflow-x-auto px-3 pb-3 sm:px-4 md:flex">
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-950 px-3 py-2 text-xs font-bold ring-1 ring-indigo-400/30">
             <Database size={14} className="text-indigo-300" /> Supabase: <span className="text-green-400">Kết nối</span>
           </span>
@@ -311,10 +329,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       {moUser && (
         <div
           ref={menuRef}
-          className="fixed right-4 top-28 z-50 w-52 overflow-hidden rounded-lg bg-white py-1 text-sm text-slate-700 shadow-lg ring-1 ring-slate-200"
+          className="fixed right-3 top-[calc(env(safe-area-inset-top)+3.5rem)] z-50 w-60 overflow-hidden rounded-lg bg-white py-1 text-sm text-slate-700 shadow-lg ring-1 ring-slate-200 md:right-4 md:top-28 md:w-52"
         >
-          <div className="border-b border-slate-100 px-3 py-2 text-xs text-slate-500">{toi.email ?? toi.tai_khoan}</div>
-          <button onClick={dangXuat} className="flex w-full items-center gap-2 px-3 py-2 hover:bg-slate-50">
+          <div className="border-b border-slate-100 px-3 py-2 text-xs text-slate-500">
+            <b className="block text-sm text-slate-800 md:hidden">{toi.ho_ten} · {vaiTro}</b>
+            {toi.email ?? toi.tai_khoan}
+          </div>
+          <button onClick={dangXuat} className="flex w-full items-center gap-2 px-3 py-3 hover:bg-slate-50 md:py-2">
             <LogOut size={15} /> Đăng xuất
           </button>
         </div>
@@ -355,13 +376,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         {moMobile && (
           <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setMoMobile(false)}>
             <div className="absolute inset-0 bg-black/50" />
-            <aside className="absolute inset-y-0 left-0 w-[280px] bg-navy-900" onClick={(e) => e.stopPropagation()}>
+            <aside className="absolute inset-y-0 left-0 w-[85vw] max-w-[300px] bg-navy-900 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]" onClick={(e) => e.stopPropagation()}>
               {sidebar}
             </aside>
           </div>
         )}
 
-        <main className="min-w-0 flex-1 p-3 sm:p-5">
+        <main className="min-w-0 flex-1 p-2.5 pb-24 sm:p-5 sm:pb-24 md:pb-5">
           {khongDuocXem ? (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
               Bạn chưa được cấp quyền xem trang này. Nhờ admin tick ô “Xem” trong mục Nhân viên → Phân quyền.
@@ -371,6 +392,46 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </main>
       </div>
+      {/* Thanh điều hướng dưới đáy (điện thoại / máy tính bảng nhỏ) */}
+      <nav className="pb-an-toan fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 shadow-[0_-2px_10px_rgba(15,27,45,0.08)] backdrop-blur print:hidden md:hidden">
+        <div className="mx-auto flex max-w-lg items-stretch justify-around">
+          {thanhDuoi.map((m) =>
+            m.lapDon ? (
+              <button
+                key="lap-don"
+                onClick={() => moDon({ id: "moi", loai: "mua" })}
+                className="flex flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-bold text-green-700"
+              >
+                <span className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-green-600 text-white shadow-lg ring-4 ring-white">
+                  <PlusCircle size={24} />
+                </span>
+                Tạo đơn
+              </button>
+            ) : m.href ? (
+              <Link
+                key={m.href}
+                href={m.href}
+                className={cx(
+                  "flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold",
+                  dangXem(m.href) ? "text-blue-700" : "text-slate-500",
+                )}
+              >
+                <m.icon size={22} />
+                {m.ten}
+              </Link>
+            ) : (
+              <button
+                key="menu"
+                onClick={() => setMoMobile(true)}
+                className="flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold text-slate-500"
+              >
+                <Menu size={22} />
+                {m.ten}
+              </button>
+            ),
+          )}
+        </div>
+      </nav>
       <KhungThongBao />
       {donDangMo && <DonHangForm key={String(donDangMo.id)} moTa={donDangMo} onDong={() => moDon(null)} />}
     </div>
