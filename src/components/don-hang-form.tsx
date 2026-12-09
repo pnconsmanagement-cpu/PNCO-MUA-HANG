@@ -91,7 +91,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
   const [tim, setTim] = useState("");
   const [vatChung, setVatChung] = useState("10");
   const [locNhom, setLocNhom] = useState("");
-  const [chiNcc, setChiNcc] = useState(false);
+  const [chiNcc, setChiNcc] = useState(true); // mặc định: đơn mua đã chọn NCC thì chỉ hiện SP của NCC đó
   const [tonKho, setTonKho] = useState<Record<string, number>>({});
 
   useEffect(() => {
@@ -326,7 +326,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
   const dsLoc = dm.sanPham
     .filter((s) => s.trang_thai === "Đang dùng")
     .filter((s) => !locNhom || (locNhom.startsWith("c") ? `c${s.nhom_con_id}` === locNhom : String(s.nhom_hang_id) === locNhom))
-    .filter((s) => !chiNcc || !dau.doi_tac_id || s.ncc_mac_dinh_id === dau.doi_tac_id)
+    .filter((s) => !laMua || !chiNcc || !dau.doi_tac_id || s.ncc_mac_dinh_id === dau.doi_tac_id)
     .filter((s) => !tuKhoa || [s.ma_sp, s.ten_sp, s.ma_hang_ncc, s.thong_so, hang(s)].some((v) => boDau(v).includes(tuKhoa)))
     .sort((a, b) => a.ma_sp.localeCompare(b.ma_sp, "vi", { numeric: true }));
   const dongMoi = (s: SanPham): Dong => ({ ...dongTrong(), vat_pct: vatChung, san_pham_id: s.id, don_gia: String(giaTheoBang(s) ?? "") });
@@ -587,7 +587,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                       );
                     })}
                     {dsLoc.length === 0 && (
-                      <tr><td colSpan={7} className="px-4 py-6 text-center text-sm text-slate-400">{locNhom && !tuKhoa && !chiNcc ? "Nhóm này chưa có sản phẩm nào. Thêm sản phẩm vào nhóm ở trang Sản phẩm & Vật tư." : "Không có sản phẩm khớp bộ lọc"}</td></tr>
+                      <tr><td colSpan={7} className="px-4 py-6 text-center text-sm text-slate-400">{locNhom && !tuKhoa && !chiNcc ? "Nhóm này chưa có sản phẩm nào. Thêm sản phẩm vào nhóm ở trang Sản phẩm & Vật tư." : laMua && chiNcc && dau.doi_tac_id && !tuKhoa && !locNhom ? "NCC này chưa có sản phẩm nào (theo NCC mặc định của sản phẩm). Bỏ tick \"Chỉ SP của NCC đã chọn\" để xem tất cả." : "Không có sản phẩm khớp bộ lọc"}</td></tr>
                     )}
                   </tbody>
                 </table>
