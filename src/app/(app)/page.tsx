@@ -18,7 +18,7 @@ type Data = {
 };
 
 export default function TongQuan() {
-  const { toi, co, laPhuTrach, demMenu, moDon, phienDon } = useApp();
+  const { toi, co, laAdmin, laPhuTrach, demMenu, moDon, phienDon } = useApp();
   const xemHet = (co("don_hang", "xem") || laPhuTrach) && (co("chi_tieu", "xem") || co("chi_tieu", "sua"));
   const [d, setD] = useState<Data | null>(null);
 
@@ -123,6 +123,7 @@ export default function TongQuan() {
                   <Th>Loại</Th>
                   <Th>Đối tác</Th>
                   <Th>Ngày đặt</Th>
+                  {laAdmin && <Th>Người đặt</Th>}
                   <Th className="text-right">Tổng tiền</Th>
                   <Th>Trạng thái</Th>
                 </tr>
@@ -131,11 +132,21 @@ export default function TongQuan() {
                 {d.donGanDay.map((x) => (
                   <tr key={x.id} className="hover:bg-slate-50">
                     <Td>
-                      <button onClick={() => moDon({ id: x.id })} className="so font-semibold text-blue-700 hover:underline">{x.so_don}</button>
+                      <button onClick={() => moDon({ id: x.id })} className="so whitespace-nowrap font-semibold text-blue-700 hover:underline">{x.so_don}</button>
                     </Td>
                     <Td>{x.hang_muc === "Mua hàng" ? "Mua" : "Bán"}</Td>
                     <Td className="max-w-[220px] truncate">{x.ten_doi_tac}</Td>
                     <Td className="so whitespace-nowrap text-slate-600">{fmtNgay(x.ngay_dat)}</Td>
+                    {laAdmin && (
+                      <Td className="whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-100 text-[11px] font-bold text-blue-700">
+                            {(x.nguoi_lap ?? "?").trim().split(/\s+/).pop()?.[0]?.toUpperCase()}
+                          </span>
+                          <span className="text-slate-700">{x.nguoi_lap ?? "—"}</span>
+                        </span>
+                      </Td>
+                    )}
                     <Td className="so text-right font-medium">{fmtTien(x.tong_thanh_toan)}</Td>
                     <Td><TrangThaiPill t={x.trang_thai_hien_thi} /></Td>
                   </tr>
