@@ -17,9 +17,9 @@
   color-scheme: light;
 }
 
-/* Cỡ chữ gốc 15px (thay vì 16px): toàn bộ chữ, nút, ô nhập nhỏ lại đều tay */
+/* Cỡ chữ gốc 14px (thay vì 16px): toàn bộ chữ, nút, ô nhập nhỏ lại đều tay */
 html {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 body {
