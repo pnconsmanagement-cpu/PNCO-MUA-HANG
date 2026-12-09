@@ -391,7 +391,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
             )}
             {don && laPhuTrach && don.trang_thai === "Mới" && (
               <Button variant="green" onClick={() => { setNgayGiao(don.han_giao ?? homNay()); setHopNgay("tiep_nhan"); }}>
-                <CheckCircle2 size={16} /> Tiếp nhận
+                <CheckCircle2 size={16} /> Duyệt đơn
               </Button>
             )}
             {don && laPhuTrach && don.trang_thai === "Đang xử lý" && (
@@ -447,7 +447,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
           <div className="flex flex-wrap gap-x-6 gap-y-1 border-b border-slate-100 px-4 py-2 text-xs text-slate-600">
             <span>Người lập: <b>{don.nguoi_lap}</b></span>
             {don.nguoi_phu_trach && <span>Phụ trách: <b>{don.nguoi_phu_trach}</b></span>}
-            {don.ngay_tiep_nhan && <span>Tiếp nhận: {fmtNgay(don.ngay_tiep_nhan)}</span>}
+            {don.ngay_tiep_nhan && <span>Duyệt: {fmtNgay(don.ngay_tiep_nhan)}</span>}
             {don.han_giao && <span>Ngày giao: <b>{fmtNgay(don.han_giao)}</b></span>}
             <span>Số phiếu in: {don.so_phieu_in}</span>
             {!sua && <Pill color="gray">Chỉ xem – đơn đã được tiếp nhận</Pill>}
@@ -779,7 +779,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
         open={!!hopNgay}
         onClose={() => setHopNgay(null)}
         icon={hopNgay === "tiep_nhan" ? CheckCircle2 : CalendarClock}
-        title={hopNgay === "tiep_nhan" ? "Tiếp nhận đơn" : "Dời ngày giao"}
+        title={hopNgay === "tiep_nhan" ? "Duyệt đơn" : "Dời ngày giao"}
         ma={don?.so_don}
         footer={
           <>
@@ -797,8 +797,8 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
       >
         <p className="mb-4 rounded-xl border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-sm text-slate-600">
           {hopNgay === "tiep_nhan"
-            ? "Đơn chuyển sang Đang xử lý và bạn là người phụ trách. Qua ngày giao, đơn tự thành Đã giao và tính vào tồn kho."
-            : "Hàng giao trễ: chọn ngày giao mới. Đơn sẽ ở trạng thái Đang xử lý tới ngày đó."}
+            ? "Đơn chuyển sang Đã duyệt và bạn là người duyệt. Qua ngày giao, đơn tự thành Đã giao và tính vào tồn kho."
+            : "Hàng giao trễ: chọn ngày giao mới. Đơn sẽ ở trạng thái Đã duyệt tới ngày đó."}
         </p>
         <Field label="Ngày giao hàng" icon={Truck} required>
           <Input type="date" value={ngayGiao} min={don?.ngay_dat} onChange={(e) => setNgayGiao(e.target.value)} />

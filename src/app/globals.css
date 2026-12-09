@@ -30,6 +30,25 @@ body {
   letter-spacing: -0.01em;
 }
 
+/* Bảng danh sách (đơn hàng, tồn kho, sản phẩm...): một kiểu chữ (Inter) và một cỡ chữ cho mọi ô.
+   Số vẫn thẳng cột nhờ tabular-nums. Giữ cỡ nhỏ cho nhãn trạng thái (pill) và nút thao tác. */
+td,
+td :not(svg):not(svg *) {
+  font-family: var(--font-sans);
+}
+td {
+  font-size: 0.875rem;
+}
+td :not(svg):not(svg *):not([class*="rounded-full"]):not([class*="rounded-md"]):not(kbd) {
+  font-size: inherit;
+}
+td .so,
+td.so {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+}
+
 /* Thanh cuộn mảnh cho menu tối */
 .cuon-toi::-webkit-scrollbar {
   width: 6px;
