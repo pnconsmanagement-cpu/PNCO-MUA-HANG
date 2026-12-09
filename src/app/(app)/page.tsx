@@ -101,6 +101,7 @@ export default function TongQuan() {
   // chỉ đơn trên 20 triệu mới thuộc diện cần hợp đồng
   const donLon = conHieuLuc.filter((x) => Number(x.tong_thanh_toan) > MUC_CAN_HOP_DONG);
   const coHopDong = donLon.filter((x) => x.co_hop_dong).length;
+  const coLink = donLon.filter((x) => x.co_hop_dong && x.link_hop_dong).length;
   const chuaHopDong = donLon.length - coHopDong;
   const dangTrinh = conHieuLuc.filter((x) => x.trang_thai_hien_thi === "Mới").length;
   const choGiao = conHieuLuc.filter((x) => x.trang_thai_hien_thi === "Đang xử lý").length;
@@ -139,6 +140,8 @@ export default function TongQuan() {
               Đơn trên 20 triệu: {donLon.length}
               <br />
               <span className="so text-[11px]">Có HĐ: {coHopDong} | <span className={chuaHopDong ? "font-semibold text-amber-600" : undefined}>Chưa HĐ: {chuaHopDong}</span></span>
+              <br />
+              <span className="so text-[11px]">HĐ đã có link: {coLink}/{coHopDong}</span>
             </span>
             <span className="text-right">
               <Link href="/don-hang?tt=Mới" className={dangTrinh ? "font-semibold text-red-600 hover:underline" : "hover:underline"}>
