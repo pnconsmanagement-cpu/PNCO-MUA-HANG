@@ -3,6 +3,7 @@
 --
 -- CÁCH DÙNG: Supabase > SQL Editor > New query > dán TOÀN BỘ file này > Run.
 -- Chỉ chạy 1 lần trên project mới. (Chạy lại sẽ báo lỗi "already exists".)
+-- Sau đó chạy tiếp supabase/nang-cap/05-phan-quyen.sql (bảng tick phân quyền từng trang).
 --
 -- Gồm 2 phần:
 --   PHẦN 1: schema v5 (bảng, view, phân quyền RLS) – giữ nguyên thiết kế đã chốt

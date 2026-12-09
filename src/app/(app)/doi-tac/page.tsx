@@ -18,7 +18,7 @@ const tenLoai = (l: DoiTac["loai"]) => (l === "Khách hàng" ? "Khách hàng" : 
 const mauLoai = (l: DoiTac["loai"]) => (l === "Khách hàng" ? "purple" : l === "Cả hai" ? "blue" : "green") as "purple" | "blue" | "green";
 
 export default function DoiTacPage() {
-  const { dm, laAdmin, taiLaiDanhMuc } = useApp();
+  const { dm, co, taiLaiDanhMuc } = useApp();
   const [tab, setTab] = useState<Tab>("");
   const [tim, setTim] = useState("");
   const [che, setChe] = useState<"the" | "bang">("the");
@@ -88,7 +88,7 @@ export default function DoiTacPage() {
       <button onClick={() => setForm(x)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Sửa">
         <Pencil size={16} />
       </button>
-      {laAdmin && (
+      {co("doi_tac", "xoa") && (
         <button onClick={() => xoa(x)} className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Xóa">
           <Trash2 size={16} />
         </button>
@@ -132,9 +132,11 @@ export default function DoiTacPage() {
           >
             <FileDown size={14} /> Xuất Excel
           </Button>
-          <Button variant="navy" size="sm" onClick={() => setForm({ loai: tab || "Khách hàng" })}>
-            <Plus size={14} /> Thêm (tay / chụp ảnh)
-          </Button>
+          {co("doi_tac", "them") && (
+            <Button variant="navy" size="sm" onClick={() => setForm({ loai: tab || "Khách hàng" })}>
+              <Plus size={14} /> Thêm (tay / chụp ảnh)
+            </Button>
+          )}
         </SectionHeader>
         <div className="border-b border-slate-200 p-3">
           <Input placeholder="Tìm tên, tên viết tắt, mã, MST, số điện thoại..." value={tim} onChange={(e) => setTim(e.target.value)} />

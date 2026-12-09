@@ -15,7 +15,9 @@ import { Button, Card, cx, Empty, ErrorBox, Input, Modal, Pill, Select } from "@
 type DongAnh = KetQuaAi["san_pham"][number] & { chon: boolean; nhom_id: number | undefined };
 
 export default function SanPhamPage() {
-  const { dm, laAdmin, taiLaiDanhMuc, moDon } = useApp();
+  const { dm, co, taiLaiDanhMuc, moDon } = useApp();
+  const duocThem = co("san_pham", "them");
+  const duocDat = co("don_hang", "them");
   const [daChon, setDaChon] = useState<Set<number>>(new Set());
   const [moAnh, setMoAnh] = useState<SanPham | null>(null);
   const [tim, setTim] = useState("");
@@ -139,7 +141,7 @@ export default function SanPhamPage() {
                 </button>
               ))}
             </div>
-            <PhotoReader
+            {duocThem && <PhotoReader
               size="sm"
               mucDich="san_pham"
               label="Nhập SP từ ảnh"
@@ -147,7 +149,7 @@ export default function SanPhamPage() {
                 const ncc = dm.doiTac.find((d) => kq.ncc?.mst && d.mst === kq.ncc.mst)?.id ?? null;
                 setAnh({ ds: kq.san_pham.map((s) => ({ ...s, chon: true, nhom_id: nhomTheoTen(s.nhom_goi_y, dm.nhomHang) })), ncc, anhId });
               }}
-            />
+            />}
             <button
               onClick={() =>
                 xuatExcel("san-pham", [
@@ -168,9 +170,11 @@ export default function SanPhamPage() {
             >
               <FileDown size={14} /> Xuất Excel
             </button>
-            <button onClick={() => setForm({})} className="flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-bold hover:bg-green-700">
-              <Plus size={14} /> Thêm sản phẩm
-            </button>
+            {duocThem && (
+              <button onClick={() => setForm({})} className="flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-bold hover:bg-green-700">
+                <Plus size={14} /> Thêm sản phẩm
+              </button>
+            )}
           </div>
         </div>
 
@@ -222,7 +226,7 @@ export default function SanPhamPage() {
         {chon.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-b border-green-200 bg-green-50 px-3 py-2 text-sm">
             <span className="font-semibold text-green-800">Đã chọn {chon.length} sản phẩm</span>
-            <Button size="sm" variant="green" onClick={() => datHang(chon.map((x) => x.id))}><ShoppingCart size={14} /> Đặt hàng các mục đã chọn</Button>
+            {duocDat && <Button size="sm" variant="green" onClick={() => datHang(chon.map((x) => x.id))}><ShoppingCart size={14} /> Đặt hàng các mục đã chọn</Button>}
             <Button size="sm" variant="ghost" onClick={() => setDaChon(new Set())}>Bỏ chọn</Button>
           </div>
         )}
@@ -305,11 +309,13 @@ export default function SanPhamPage() {
                       })}
                       <td className="px-1.5 py-2">
                         <div className="flex items-center justify-center gap-0.5">
+{duocDat && (
                           <button onClick={() => datHang([x.id])} className="mr-0.5 flex items-center gap-1 rounded-md border border-green-300 bg-green-50 px-1.5 py-0.5 text-[11px] font-bold leading-tight text-green-700 hover:bg-green-100" title="Tạo đơn mua với sản phẩm này">
                             <ShoppingCart size={13} className="shrink-0" /><span className="w-7 text-left">Đặt hàng</span>
                           </button>
+                          )}
                           <button onClick={() => setForm(x)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Sửa"><Pencil size={15} /></button>
-                          {laAdmin && <button onClick={() => xoa(x)} className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Xóa"><Trash2 size={15} /></button>}
+                          {co("san_pham", "xoa") && <button onClick={() => xoa(x)} className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Xóa"><Trash2 size={15} /></button>}
                         </div>
                       </td>
                     </tr>
@@ -347,9 +353,9 @@ export default function SanPhamPage() {
                     <span className="so font-semibold">{x.gia_nhap_gan_nhat != null ? `${fmtTien(x.gia_nhap_gan_nhat)} đ` : ""}</span>
                   </div>
                   <div className="mt-2 flex items-center gap-1">
-                    <button onClick={() => datHang([x.id])} className="flex flex-1 items-center justify-center gap-1 rounded-md border border-green-300 bg-green-50 py-1 text-xs font-bold text-green-700 hover:bg-green-100"><ShoppingCart size={13} /> Đặt hàng</button>
+                    {duocDat && <button onClick={() => datHang([x.id])} className="flex flex-1 items-center justify-center gap-1 rounded-md border border-green-300 bg-green-50 py-1 text-xs font-bold text-green-700 hover:bg-green-100"><ShoppingCart size={13} /> Đặt hàng</button>}
                     <button onClick={() => setForm(x)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Sửa"><Pencil size={15} /></button>
-                    {laAdmin && <button onClick={() => xoa(x)} className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Xóa"><Trash2 size={15} /></button>}
+                    {co("san_pham", "xoa") && <button onClick={() => xoa(x)} className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Xóa"><Trash2 size={15} /></button>}
                   </div>
                 </div>
               );

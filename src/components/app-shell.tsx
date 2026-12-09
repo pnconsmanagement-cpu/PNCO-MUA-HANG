@@ -30,6 +30,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
+import type { TrangQuyen } from "@/lib/quyen";
 import { useApp, xoaCache } from "./app-context";
 import { DonHangForm } from "./don-hang-form";
 import { cx } from "./ui";
@@ -47,6 +48,8 @@ type MenuItem = {
   badge?: string;
   badgeMau?: BadgeMau;
   admin?: boolean;
+  /** cần ô "Xem" của trang này trong bảng phân quyền */
+  quyen?: TrangQuyen;
 };
 
 const badgeCls: Record<BadgeMau, string> = {
@@ -58,7 +61,8 @@ const badgeCls: Record<BadgeMau, string> = {
 type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void> };
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { toi, laAdmin, demMenu, dm, donDangMo, moDon } = useApp();
+  const { toi, laAdmin, co, demMenu, dm, donDangMo, moDon } = useApp();
+  const duocLapDon = co("don_hang", "them");
   const path = usePathname();
   const router = useRouter();
   const [thuGon, setThuGon] = useState(false);
@@ -112,9 +116,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       desc: "Tồn theo Kho / Văn phòng",
       badge: demMenu.duoi_min ? `${demMenu.duoi_min} sắp hết` : undefined,
       badgeMau: "orange",
+      quyen: "ton_kho",
     },
     { href: "/chi-tieu", icon: Receipt, title: "Chi Tiêu Site", desc: "Bill chi phí tại công trình" },
-    { href: "/san-pham", icon: Package, title: "Sản Phẩm & Vật Tư", desc: "Cơ Khí, Điện, Tự Động Hóa, PCCC", count: dm.sanPham.length },
+    { href: "/san-pham", icon: Package, title: "Sản Phẩm & Vật Tư", desc: "Cơ Khí, Điện, Tự Động Hóa, PCCC", count: dm.sanPham.length, quyen: "san_pham" },
     {
       href: "/du-an",
       icon: FolderKanban,
@@ -123,14 +128,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       count: dm.duAn.length,
       badge: dangThiCong ? `${dangThiCong} thi công` : undefined,
       badgeMau: "green",
+      quyen: "du_an",
     },
-    { href: "/doi-tac", icon: Building2, title: "NCC / Khách Hàng", desc: "Nhập tay hoặc chụp ảnh để AI đọc", count: dm.doiTac.length },
-    { href: "/bao-cao", icon: BarChart3, title: "Báo Cáo & Biểu Đồ", desc: "Theo năm, tháng, nhân viên, dự án" },
+    { href: "/doi-tac", icon: Building2, title: "NCC / Khách Hàng", desc: "Nhập tay hoặc chụp ảnh để AI đọc", count: dm.doiTac.length, quyen: "doi_tac" },
+    { href: "/bao-cao", icon: BarChart3, title: "Báo Cáo & Biểu Đồ", desc: "Theo năm, tháng, nhân viên, dự án", quyen: "bao_cao" },
     { href: "/nhan-vien", icon: Users, title: "Nhân Viên", desc: "Tài khoản & phân quyền", admin: true, count: dm.nhanVien.length },
-    { href: "/danh-muc", icon: Settings2, title: "Danh Mục", desc: "Nhóm hàng, kho, hạng mục chi", admin: true },
+    { href: "/danh-muc", icon: Settings2, title: "Danh Mục", desc: "Nhóm hàng, kho, hạng mục chi", quyen: "danh_muc" },
   ];
 
   const dangXem = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const trangHienTai = menu.find((m) => m.href !== "/" && dangXem(m.href));
+  const khongDuocXem = !!trangHienTai?.quyen && !co(trangHienTai.quyen, "xem");
 
   async function dangXuat() {
     xoaCache();
@@ -159,7 +167,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </button>
       </div>
 
-      <div className={cx("px-3 pt-3", thuGon && "lg:px-2")}>
+      {duocLapDon && <div className={cx("px-3 pt-3", thuGon && "lg:px-2")}>
         <button
           onClick={() => { setMoMobile(false); moDon({ id: "moi", loai: "mua" }); }}
           className="flex w-full items-center justify-center gap-2 rounded-lg bg-green-600 px-3 py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-white shadow hover:bg-green-700"
@@ -168,14 +176,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           <PlusCircle size={17} />
           <span className={cx(thuGon && "lg:hidden")}>Tạo đơn mua hàng</span>
         </button>
-      </div>
+      </div>}
 
       <div className={cx("px-4 pb-1.5 pt-4 text-[11px] font-bold uppercase tracking-widest text-slate-400", thuGon && "lg:hidden")}>
         Danh mục các tab
       </div>
       <div className="cuon-toi flex-1 space-y-0.5 overflow-y-auto px-2 pb-4">
         {menu
-          .filter((m) => !m.admin || laAdmin)
+          .filter((m) => (!m.admin || laAdmin) && (!m.quyen || co(m.quyen, "xem")))
           .map((m) => {
             const Icon = m.icon;
             const active = dangXem(m.href);
@@ -211,7 +219,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     </nav>
   );
 
-  const vaiTro = laAdmin ? "Admin" : toi.phu_trach_don ? "Phụ trách" : "Nhân viên";
+  const vaiTro = laAdmin ? "Admin" : co("don_hang", "sua") ? "Phụ trách" : "Nhân viên";
 
   return (
     <div className="flex min-h-screen flex-col bg-nen">
@@ -247,15 +255,21 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-950 px-3 py-2 text-xs font-bold ring-1 ring-indigo-400/30">
             <Database size={14} className="text-indigo-300" /> Supabase: <span className="text-green-400">Kết nối</span>
           </span>
-          <button onClick={() => moDon({ id: "moi", loai: "mua" })} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-green-600 px-3 py-2 text-xs font-bold hover:bg-green-700">
-            <PlusCircle size={14} /> Tạo Đơn Mua (PO)
-          </button>
-          <Link href="/chi-tieu?them=1" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold hover:bg-blue-700">
-            <Receipt size={14} /> Tạo Chi Tiêu Site
-          </Link>
-          <Link href="/ton-kho" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-2 text-xs font-bold hover:bg-orange-600">
-            <Boxes size={14} /> Xem Tồn Kho
-          </Link>
+          {duocLapDon && (
+            <button onClick={() => moDon({ id: "moi", loai: "mua" })} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-green-600 px-3 py-2 text-xs font-bold hover:bg-green-700">
+              <PlusCircle size={14} /> Tạo Đơn Mua (PO)
+            </button>
+          )}
+          {co("chi_tieu", "them") && (
+            <Link href="/chi-tieu?them=1" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold hover:bg-blue-700">
+              <Receipt size={14} /> Tạo Chi Tiêu Site
+            </Link>
+          )}
+          {co("ton_kho", "xem") && (
+            <Link href="/ton-kho" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-2 text-xs font-bold hover:bg-orange-600">
+              <Boxes size={14} /> Xem Tồn Kho
+            </Link>
+          )}
           {laAdmin && (
             <Link href="/nhan-vien" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold hover:bg-blue-800">
               <ShieldCheck size={14} /> Phân Quyền Thành Viên
@@ -346,7 +360,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        <main className="min-w-0 flex-1 p-3 sm:p-5">{children}</main>
+        <main className="min-w-0 flex-1 p-3 sm:p-5">
+          {khongDuocXem ? (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+              Bạn chưa được cấp quyền xem trang này. Nhờ admin tick ô “Xem” trong mục Nhân viên → Phân quyền.
+            </div>
+          ) : (
+            children
+          )}
+        </main>
       </div>
       {donDangMo && <DonHangForm key={String(donDangMo.id) + (donDangMo.sp?.join(",") ?? "")} moTa={donDangMo} onDong={() => moDon(null)} />}
     </div>

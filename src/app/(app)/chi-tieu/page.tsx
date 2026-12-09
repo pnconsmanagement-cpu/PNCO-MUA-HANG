@@ -27,7 +27,11 @@ type Form = {
 type Chon = { nam?: number; thang?: number; nv?: string };
 
 export default function ChiTieuPage() {
-  const { dm, toi, laAdmin } = useApp();
+  const { dm, toi, co } = useApp();
+  const duocThem = co("chi_tieu", "them");
+  // xem chi tiêu của mọi người → hiện cột / cây theo nhân viên
+  const laAdmin = co("chi_tieu", "xem") || co("chi_tieu", "sua");
+  const cuaMinh = (id?: string) => !id || (id === toi.id && duocThem);
   const q = useQueryParams();
   const namNay = new Date().getFullYear();
   const [nam, setNam] = useState(namNay);
@@ -57,7 +61,7 @@ export default function ChiTieuPage() {
   useEffect(() => {
     if (!q) return;
     if (q.get("du_an")) setDuAn(q.get("du_an")!);
-    if (q.get("them") && dm.hangMucChiTieu.length) setForm(formMoi());
+    if (q.get("them") && duocThem && dm.hangMucChiTieu.length) setForm(formMoi());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, dm.hangMucChiTieu.length]);
 
@@ -208,7 +212,7 @@ export default function ChiTieuPage() {
           >
             <FileDown size={16} /> Xuất Excel
           </Button>
-          <Button variant="green" onClick={() => { setLoi(null); setForm(formMoi()); }}><Camera size={16} /> + Chi tiêu</Button>
+          {duocThem && <Button variant="green" onClick={() => { setLoi(null); setForm(formMoi()); }}><Camera size={16} /> + Chi tiêu</Button>}
         </div>
       </div>
 
@@ -275,7 +279,7 @@ export default function ChiTieuPage() {
                         {laAdmin && <Td>{r.nguoi_nhap}</Td>}
                         <Td className="so text-right font-semibold">{fmtTien(r.so_tien)}</Td>
                         <Td>
-                          {(r.nguoi_nhap_id === toi.id || laAdmin) && (
+                          {(cuaMinh(r.nguoi_nhap_id) || co("chi_tieu", "sua") || co("chi_tieu", "xoa")) && (
                             <button
                               onClick={() => {
                                 setLoi(null);
@@ -315,9 +319,9 @@ export default function ChiTieuPage() {
         title={form?.id ? "Sửa phiếu chi" : "Thêm mới chi tiêu tại site"}
         footer={
           <>
-            {form?.id && <Button variant="danger" className="mr-auto" onClick={xoa}><Trash2 size={16} /></Button>}
+            {form?.id && (cuaMinh(form.nguoi_nhap_id) || co("chi_tieu", "xoa")) && <Button variant="danger" className="mr-auto" onClick={xoa}><Trash2 size={16} /></Button>}
             <Button variant="outline" onClick={() => setForm(null)}>Đóng</Button>
-            <Button variant="green" onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : "Lưu"}</Button>
+            {(cuaMinh(form?.nguoi_nhap_id) || co("chi_tieu", "sua")) && <Button variant="green" onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : "Lưu"}</Button>}
           </>
         }
       >
@@ -405,13 +409,13 @@ export default function ChiTieuPage() {
           <img src={xemAnh} alt="bill" className="max-h-full max-w-full rounded-lg" />
         </div>
       )}
-      <button
+      {duocThem && <button
         onClick={() => { setLoi(null); setForm(formMoi()); }}
         className="fixed bottom-5 right-5 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-green-600 text-white shadow-lg lg:hidden"
         aria-label="Thêm chi tiêu"
       >
         <Plus size={26} />
-      </button>
+      </button>}
     </div>
   );
 }

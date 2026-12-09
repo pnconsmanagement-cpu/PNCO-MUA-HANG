@@ -1,0 +1,111 @@
+// Phân quyền theo từng trang: mỗi nhân viên có bảng tick Xem / Thêm / Sửa / Xóa.
+// Phải khớp với supabase/nang-cap/05-phan-quyen.sql (database mới là nơi chặn thật sự).
+
+export type HanhDong = "xem" | "them" | "sua" | "xoa";
+export type TrangQuyen = "don_hang" | "chi_tieu" | "san_pham" | "doi_tac" | "du_an" | "danh_muc" | "ton_kho" | "bao_cao";
+export type Quyen = Partial<Record<TrangQuyen, Partial<Record<HanhDong, boolean>>>>;
+
+export const HANH_DONG: { ma: HanhDong; ten: string }[] = [
+  { ma: "xem", ten: "Xem" },
+  { ma: "them", ten: "Thêm" },
+  { ma: "sua", ten: "Sửa" },
+  { ma: "xoa", ten: "Xóa" },
+];
+
+/** Các trang có trong bảng tick. `co` = các ô có ý nghĩa với trang đó; `giaiThich` hiện dưới tên trang. */
+export const CAC_TRANG: { ma: TrangQuyen; ten: string; co: HanhDong[]; giaiThich: Partial<Record<HanhDong, string>> }[] = [
+  {
+    ma: "don_hang",
+    ten: "Đơn hàng",
+    co: ["xem", "them", "sua", "xoa"],
+    giaiThich: {
+      them: "Lập đơn (sửa, hủy đơn của mình khi còn Mới)",
+      xem: "Xem đơn của mọi người",
+      sua: "Tiếp nhận, sửa, hủy đơn của mọi người",
+      xoa: "Xóa đơn của mọi người",
+    },
+  },
+  {
+    ma: "chi_tieu",
+    ten: "Chi tiêu site",
+    co: ["xem", "them", "sua", "xoa"],
+    giaiThich: {
+      them: "Nhập chi tiêu của mình",
+      xem: "Xem chi tiêu của mọi người",
+      sua: "Sửa chi tiêu của mọi người",
+      xoa: "Xóa chi tiêu của mọi người",
+    },
+  },
+  { ma: "san_pham", ten: "Sản phẩm & vật tư", co: ["xem", "them", "sua", "xoa"], giaiThich: {} },
+  { ma: "doi_tac", ten: "NCC / Khách hàng", co: ["xem", "them", "sua", "xoa"], giaiThich: {} },
+  { ma: "du_an", ten: "Dự án", co: ["xem", "them", "sua", "xoa"], giaiThich: {} },
+  { ma: "danh_muc", ten: "Danh mục", co: ["xem", "them", "sua"], giaiThich: { xem: "Nhóm hàng, kho, đơn vị, hạng mục chi" } },
+  { ma: "ton_kho", ten: "Tồn kho", co: ["xem"], giaiThich: {} },
+  { ma: "bao_cao", ten: "Báo cáo & biểu đồ", co: ["xem"], giaiThich: {} },
+];
+
+function tao(bang: Partial<Record<TrangQuyen, HanhDong[]>>): Quyen {
+  const q: Quyen = {};
+  for (const t of CAC_TRANG) {
+    const co = bang[t.ma] ?? [];
+    q[t.ma] = Object.fromEntries(t.co.map((h) => [h, co.includes(h)]));
+  }
+  return q;
+}
+const TAT_CA: HanhDong[] = ["xem", "them", "sua", "xoa"];
+
+/** Mẫu tick nhanh */
+export const MAU_QUYEN: { ten: string; moTa: string; quyen: Quyen }[] = [
+  {
+    ten: "Nhân viên mua hàng",
+    moTa: "Lập đơn, nhập chi tiêu của mình, thêm sản phẩm / NCC",
+    quyen: tao({
+      don_hang: ["them"],
+      chi_tieu: ["them"],
+      san_pham: ["xem", "them", "sua"],
+      doi_tac: ["xem", "them", "sua"],
+      du_an: ["xem"],
+      ton_kho: ["xem"],
+      bao_cao: ["xem"],
+    }),
+  },
+  {
+    ten: "Quản lý",
+    moTa: "Xem và duyệt mọi đơn, chi tiêu; sửa danh mục, dự án",
+    quyen: tao({
+      don_hang: TAT_CA,
+      chi_tieu: TAT_CA,
+      san_pham: TAT_CA,
+      doi_tac: TAT_CA,
+      du_an: TAT_CA,
+      danh_muc: TAT_CA,
+      ton_kho: ["xem"],
+      bao_cao: ["xem"],
+    }),
+  },
+  {
+    ten: "Chỉ xem",
+    moTa: "Xem hết số liệu, không thêm / sửa / xóa gì",
+    quyen: tao({
+      don_hang: ["xem"],
+      chi_tieu: ["xem"],
+      san_pham: ["xem"],
+      doi_tac: ["xem"],
+      du_an: ["xem"],
+      danh_muc: ["xem"],
+      ton_kho: ["xem"],
+      bao_cao: ["xem"],
+    }),
+  },
+];
+
+/** Quyền của tài khoản chưa chạy nâng cấp 05 (giữ đúng cách cũ: nhân viên + ô "Phụ trách đơn") */
+export function quyenCu(phuTrach: boolean): Quyen {
+  const q = structuredClone(MAU_QUYEN[0].quyen);
+  q.don_hang = { xem: phuTrach, them: true, sua: phuTrach, xoa: false };
+  return q;
+}
+
+export function coQuyen(q: Quyen | null | undefined, trang: TrangQuyen, hd: HanhDong) {
+  return !!q?.[trang]?.[hd];
+}

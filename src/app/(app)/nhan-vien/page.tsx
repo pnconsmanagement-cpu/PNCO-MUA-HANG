@@ -6,10 +6,98 @@ import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, loiDeHieu } from "@/lib/format";
 import { useQueryParams } from "@/lib/use-query";
 import type { NhanVien } from "@/lib/types";
+import { CAC_TRANG, HANH_DONG, MAU_QUYEN, quyenCu, type HanhDong, type Quyen, type TrangQuyen } from "@/lib/quyen";
 import { useApp } from "@/components/app-context";
 import { Button, Card, cx, ErrorBox, Field, FormSection, Input, Modal, Pill, SectionHeader, Select, Table, Td, Th } from "@/components/ui";
 
 type Form = Partial<NhanVien> & { mat_khau?: string };
+
+const MAC_DINH = MAU_QUYEN[0].quyen;
+
+/** tên mẫu nếu bảng tick trùng một mẫu, không thì "Tùy chỉnh" */
+function tenMau(q: Quyen) {
+  const chuan = (x: Quyen) => JSON.stringify(CAC_TRANG.map((t) => t.co.map((h) => !!x[t.ma]?.[h])));
+  return MAU_QUYEN.find((m) => chuan(m.quyen) === chuan(q))?.ten ?? "Tùy chỉnh";
+}
+const quyenCua = (n: Partial<NhanVien>) => n.quyen ?? quyenCu(!!n.phu_trach_don);
+
+function BangQuyen({ quyen, onChange }: { quyen: Quyen; onChange: (q: Quyen) => void }) {
+  function doi(trang: TrangQuyen, hd: HanhDong, bat: boolean) {
+    const dong = { ...(quyen[trang] ?? {}), [hd]: bat };
+    // xem mọi người là điều kiện để sửa / xóa của mọi người
+    if (bat && (hd === "sua" || hd === "xoa")) dong.xem = true;
+    if (!bat && hd === "xem") {
+      dong.sua = false;
+      dong.xoa = false;
+    }
+    onChange({ ...quyen, [trang]: dong });
+  }
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-slate-600">Tick nhanh theo mẫu:</span>
+        {MAU_QUYEN.map((m) => (
+          <button
+            key={m.ten}
+            type="button"
+            title={m.moTa}
+            onClick={() => onChange(structuredClone(m.quyen))}
+            className={cx(
+              "rounded-full border px-3 py-1 text-xs font-semibold",
+              tenMau(quyen) === m.ten ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
+            )}
+          >
+            {m.ten}
+          </button>
+        ))}
+      </div>
+      <div className="overflow-x-auto rounded-lg border border-amber-200 bg-white">
+        <table className="w-full text-sm">
+          <thead className="bg-amber-50 text-[12px] uppercase tracking-wide text-navy-800">
+            <tr>
+              <th className="px-3 py-2 text-left">Trang</th>
+              {HANH_DONG.map((h) => (
+                <th key={h.ma} className="w-16 px-2 py-2 text-center">{h.ten}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {CAC_TRANG.map((t) => (
+              <tr key={t.ma}>
+                <td className="px-3 py-2">
+                  <div className="font-semibold text-navy-800">{t.ten}</div>
+                  {Object.keys(t.giaiThich).length > 0 && (
+                    <div className="text-[11px] leading-snug text-slate-500">
+                      {HANH_DONG.filter((h) => t.giaiThich[h.ma]).map((h) => `${h.ten}: ${t.giaiThich[h.ma]}`).join(" · ")}
+                    </div>
+                  )}
+                </td>
+                {HANH_DONG.map((h) => (
+                  <td key={h.ma} className="px-2 py-2 text-center">
+                    {t.co.includes(h.ma) ? (
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-blue-600"
+                        checked={!!quyen[t.ma]?.[h.ma]}
+                        onChange={(e) => doi(t.ma, h.ma, e.target.checked)}
+                        aria-label={`${t.ten}: ${h.ten}`}
+                      />
+                    ) : (
+                      <span className="text-slate-300">–</span>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[11px] text-slate-500">
+        Bỏ ô “Xem” thì trang đó ẩn khỏi menu. Sản phẩm, NCC, dự án, danh mục vẫn hiện trong ô chọn khi lập đơn / chi tiêu.
+      </p>
+    </div>
+  );
+}
 
 async function goiApi(method: "POST" | "PATCH", body: unknown) {
   const res = await fetch("/api/nhan-vien", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -28,7 +116,7 @@ export default function NhanVienPage() {
   const [dang, setDang] = useState(false);
 
   useEffect(() => {
-    if (q?.get("them")) setForm({ vai_tro: "nhan_vien", phu_trach_don: false });
+    if (q?.get("them")) setForm({ vai_tro: "nhan_vien", phu_trach_don: false, quyen: structuredClone(MAC_DINH) });
   }, [q]);
 
   if (!laAdmin) return <ErrorBox msg="Chỉ admin xem được trang này." />;
@@ -41,7 +129,13 @@ export default function NhanVienPage() {
       if (form.id) {
         const { error } = await supabase()
           .from("nhan_vien")
-          .update({ ho_ten: form.ho_ten, sdt: form.sdt || null, vai_tro: form.vai_tro, phu_trach_don: form.phu_trach_don })
+          .update({
+            ho_ten: form.ho_ten,
+            sdt: form.sdt || null,
+            vai_tro: form.vai_tro,
+            quyen: quyenCua(form),
+            phu_trach_don: !!quyenCua(form).don_hang?.sua,
+          })
           .eq("id", form.id);
         if (error) throw error;
       } else {
@@ -80,7 +174,7 @@ export default function NhanVienPage() {
   return (
     <Card>
       <SectionHeader title="Nhân viên" count={dm.nhanVien.length}>
-        <Button size="sm" onClick={() => { setLoi(null); setForm({ vai_tro: "nhan_vien", phu_trach_don: false }); }}>
+        <Button size="sm" onClick={() => { setLoi(null); setForm({ vai_tro: "nhan_vien", phu_trach_don: false, quyen: structuredClone(MAC_DINH) }); }}>
           <UserPlus size={14} /> Thêm nhân viên
         </Button>
       </SectionHeader>
@@ -91,7 +185,7 @@ export default function NhanVienPage() {
             <Th>Tài khoản đăng nhập</Th>
             <Th>Điện thoại</Th>
             <Th>Vai trò</Th>
-            <Th>Phụ trách đơn</Th>
+            <Th>Quyền</Th>
             <Th>Trạng thái</Th>
             <Th>Ngày tạo</Th>
             <Th></Th>
@@ -104,7 +198,7 @@ export default function NhanVienPage() {
               <Td>{n.email ?? n.tai_khoan}</Td>
               <Td>{n.sdt}</Td>
               <Td><Pill color={n.vai_tro === "admin" ? "purple" : "gray"}>{n.vai_tro === "admin" ? "Admin" : "Nhân viên"}</Pill></Td>
-              <Td>{(n.vai_tro === "admin" || n.phu_trach_don) && <Pill color="blue">Có</Pill>}</Td>
+              <Td>{n.vai_tro === "admin" ? <Pill color="purple">Toàn quyền</Pill> : <Pill color={tenMau(quyenCua(n)) === "Tùy chỉnh" ? "orange" : "blue"}>{tenMau(quyenCua(n))}</Pill>}</Td>
               <Td>
                 <button onClick={() => n.id !== toi.id && khoa(n)} disabled={n.id === toi.id}>
                   <Pill color={n.hoat_dong ? "green" : "red"}>{n.hoat_dong ? "Đang hoạt động" : "Đã khóa"}</Pill>
@@ -122,7 +216,7 @@ export default function NhanVienPage() {
         </tbody>
       </Table>
       <p className="px-4 py-3 text-xs text-slate-500">
-        Nhân viên chỉ thấy đơn hàng và chi tiêu của chính mình. Admin thấy tất cả. “Phụ trách đơn” được thấy và tiếp nhận đơn của mọi người.
+        Admin có toàn quyền và quản lý tài khoản. Nhân viên làm được gì do bảng tick quyền quyết định (bấm nút sửa để xem). Đơn và chi tiêu do mình lập thì luôn thấy.
       </p>
 
       <Modal
@@ -164,17 +258,14 @@ export default function NhanVienPage() {
               </FormSection>
             )}
             <FormSection tone="yellow" title="Phân quyền" icon={ShieldCheck}>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field label="Vai trò" hint="Admin thấy và sửa được toàn bộ dữ liệu">
+              <div className="space-y-3">
+                <Field label="Vai trò" hint={form.vai_tro === "admin" ? "Admin có toàn quyền mọi trang và quản lý tài khoản nhân viên" : "Làm được gì theo bảng tick bên dưới"}>
                   <Select value={form.vai_tro} onChange={(e) => setForm({ ...form, vai_tro: e.target.value as NhanVien["vai_tro"] })} disabled={form.id === toi.id}>
-                    <option value="nhan_vien">Nhân viên</option>
-                    <option value="admin">Admin</option>
+                    <option value="nhan_vien">Nhân viên (theo bảng quyền)</option>
+                    <option value="admin">Admin (toàn quyền)</option>
                   </Select>
                 </Field>
-                <label className="flex items-start gap-2 self-center rounded-lg border border-amber-200 bg-white px-3 py-2.5 text-sm">
-                  <input type="checkbox" className="mt-0.5" checked={!!form.phu_trach_don} onChange={(e) => setForm({ ...form, phu_trach_don: e.target.checked })} />
-                  <span><b className="text-navy-800">Phụ trách đơn</b><span className="block text-xs text-slate-500">Được tiếp nhận / xử lý đơn hàng của mọi người</span></span>
-                </label>
+                {form.vai_tro !== "admin" && <BangQuyen quyen={quyenCua(form)} onChange={(quyen) => setForm({ ...form, quyen })} />}
               </div>
             </FormSection>
             <ErrorBox msg={loi} />
