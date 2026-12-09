@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Image as ImageIcon, CalendarClock, CalendarDays, CheckCircle2, FileText, HardHat, ListChecks, Package, Percent, Plus, Printer, Search, ShoppingCart, Store, Trash2, Truck, Warehouse, X, XCircle } from "lucide-react";
+import { AlertTriangle, Image as ImageIcon, CalendarClock, CalendarDays, CheckCircle2, ExternalLink, FileSignature, FileText, HardHat, ListChecks, Package, Percent, Plus, Printer, Search, ShoppingCart, Store, Trash2, Truck, Warehouse, X, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
 import type { DoiTac, DonHangView, HangMucDon, KetQuaAi, SanPham } from "@/lib/types";
@@ -34,6 +34,17 @@ type DauDon = {
   so_chung_tu_ncc: string;
   ghi_chu: string;
   anh_chung_tu_id: number | null;
+  co_hop_dong: boolean;
+  link_hop_dong: string;
+};
+
+/** Đơn có tổng thanh toán trên mức này thì hiện ô tick "Có hợp đồng" */
+export const MUC_CAN_HOP_DONG = 20_000_000;
+
+/** Thêm https:// nếu người dùng dán link thiếu */
+export const chuanLink = (s: string | null | undefined) => {
+  const t = (s ?? "").trim();
+  return !t ? "" : /^https?:\/\//i.test(t) ? t : `https://${t}`;
 };
 
 /** Ảnh nhỏ của sản phẩm trong bảng (không có ảnh thì hiện ô xám) */
@@ -120,6 +131,8 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
         so_chung_tu_ncc: "",
         ghi_chu: "",
         anh_chung_tu_id: null,
+        co_hop_dong: false,
+        link_hop_dong: "",
       });
       setDong([]);
       return;
@@ -143,6 +156,8 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
         so_chung_tu_ncc: x.so_chung_tu_ncc ?? "",
         ghi_chu: x.ghi_chu ?? "",
         anh_chung_tu_id: null,
+        co_hop_dong: !!x.co_hop_dong,
+        link_hop_dong: x.link_hop_dong ?? "",
       });
       setDong(
         (ct.data ?? []).map((r) => ({
@@ -205,6 +220,10 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
     },
     { hang: 0, vat: 0 },
   );
+
+  const tongDon = tinh.hang + tinh.vat;
+  // Ô "Có hợp đồng": hiện khi đơn trên 20 triệu (hoặc đơn cũ đã tick sẵn)
+  const canHopDong = tongDon > MUC_CAN_HOP_DONG || !!dau?.co_hop_dong;
 
   const setD = (key: string, k: keyof Dong, v: unknown) => setDong((ds) => ds.map((d) => (d.key === key ? { ...d, [k]: v } : d)));
 
@@ -271,7 +290,12 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
     if (new Set(ids).size !== ids.length) return setLoi("Một sản phẩm đang nằm ở 2 dòng. Hãy gộp lại thành 1 dòng.");
     setDang(true);
     const { data, error } = await supabase().rpc("luu_don_hang", {
-      p_don: { ...dau, id: laMoi ? null : Number(id) },
+      p_don: {
+        ...dau,
+        id: laMoi ? null : Number(id),
+        co_hop_dong: canHopDong && dau.co_hop_dong,
+        link_hop_dong: canHopDong && dau.co_hop_dong ? chuanLink(dau.link_hop_dong) : "",
+      },
       p_chi_tiet: hopLe.map((d) => ({
         san_pham_id: d.san_pham_id,
         so_luong: Number(d.so_luong),
@@ -714,6 +738,37 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
               <Field label="Ghi chú" icon={FileText}>
                 <Textarea value={dau.ghi_chu} disabled={!sua} onChange={(e) => setDau({ ...dau, ghi_chu: e.target.value })} placeholder="Điều kiện giao hàng, thanh toán, người nhận tại công trường..." />
               </Field>
+              {canHopDong && (
+                <div className={cx("rounded-xl border p-3", dau.co_hop_dong ? "border-blue-300 bg-blue-50/60" : "border-amber-300 bg-amber-50/60")}>
+                  <label className={cx("flex items-center gap-2 text-sm font-bold text-navy-800", sua && "cursor-pointer")}>
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-blue-600"
+                      checked={dau.co_hop_dong}
+                      disabled={!sua}
+                      onChange={(e) => setDau({ ...dau, co_hop_dong: e.target.checked })}
+                    />
+                    <FileSignature size={16} className="text-blue-600" /> Có hợp đồng
+                    {tongDon > MUC_CAN_HOP_DONG && <span className="text-xs font-normal text-slate-500">(đơn trên 20 triệu)</span>}
+                  </label>
+                  {dau.co_hop_dong && (
+                    <div className="mt-2 flex gap-2">
+                      <Input
+                        value={dau.link_hop_dong}
+                        disabled={!sua}
+                        onChange={(e) => setDau({ ...dau, link_hop_dong: e.target.value })}
+                        placeholder="Dán link hợp đồng (Google Drive, OneDrive...)"
+                        className="flex-1"
+                      />
+                      {dau.link_hop_dong.trim() && (
+                        <a href={chuanLink(dau.link_hop_dong)} target="_blank" rel="noreferrer">
+                          <Button type="button" variant="outline" title="Mở link hợp đồng"><ExternalLink size={16} /> Mở</Button>
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
               {anhGhiChu && (
                 <a href={anhGhiChu} target="_blank" rel="noreferrer" className="text-sm text-blue-600 underline">
                   Xem ảnh chứng từ đã chụp

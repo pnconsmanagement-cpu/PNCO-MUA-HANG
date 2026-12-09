@@ -90,6 +90,8 @@ export type DonHangView = {
   du_an_id: number | null;
   so_chung_tu_ncc: string | null;
   ghi_chu: string | null;
+  co_hop_dong?: boolean | null;
+  link_hop_dong?: string | null;
   so_phieu_in: string;
   ten_doi_tac: string;
   vi_tri_kho: string;
