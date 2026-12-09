@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, CalendarDays, CheckCircle2, FileText, HardHat, ListChecks, Package, Percent, Plus, Printer, Search, ShoppingCart, Store, Trash2, Truck, Warehouse, X, XCircle } from "lucide-react";
+import { Image as ImageIcon, CalendarClock, CalendarDays, CheckCircle2, FileText, HardHat, ListChecks, Package, Percent, Plus, Printer, Search, ShoppingCart, Store, Trash2, Truck, Warehouse, X, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
 import type { DoiTac, DonHangView, HangMucDon, KetQuaAi, SanPham } from "@/lib/types";
@@ -34,6 +34,21 @@ type DauDon = {
   ghi_chu: string;
   anh_chung_tu_id: number | null;
 };
+
+/** Ảnh nhỏ của sản phẩm trong bảng (không có ảnh thì hiện ô xám) */
+function AnhNho({ src, alt }: { src?: string | null; alt: string }) {
+  const co = !!src && /^https?:/.test(src);
+  return (
+    <span className="mx-auto flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg bg-slate-50 ring-1 ring-slate-200">
+      {co ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src!} alt={alt} loading="lazy" className="h-full w-full object-contain" />
+      ) : (
+        <ImageIcon size={16} className="text-slate-300" />
+      )}
+    </span>
+  );
+}
 
 const khoa = () => Math.random().toString(36).slice(2);
 const dongTrong = (): Dong => ({ key: khoa(), san_pham_id: null, so_luong: "1", don_gia: "", vat_pct: "10", ghi_chu: "" });
@@ -337,7 +352,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/60 backdrop-blur-[1px] sm:p-4">
-      <div className="flex h-full w-full max-w-6xl flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[94vh] sm:rounded-2xl">
+      <div className="flex h-full w-full max-w-6xl flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
         {/* Header navy */}
         <div className="flex shrink-0 flex-wrap items-center gap-3 bg-navy-900 px-4 py-3.5 text-white">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400 ring-1 ring-sky-400/30">
@@ -479,71 +494,79 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
 
           {/* Bảng tick chọn vật tư */}
           {sua && (
-            <section className="overflow-hidden rounded-xl border border-sky-200 bg-sky-50/40">
-              <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+            <section className="overflow-hidden rounded-xl border border-sky-200 bg-white">
+              <div className="flex flex-wrap items-center gap-2 border-b border-sky-100 bg-sky-50/60 px-4 py-3">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-100 text-sky-600"><Package size={16} /></span>
-                <span className="text-[12px] font-bold uppercase tracking-wide text-navy-800">Mục chọn danh sách {laMua ? "mua" : "bán"} hàng (tick chọn nhiều sản phẩm)</span>
-                <Button size="sm" variant="outline" className="ml-auto" onClick={() => setMoSp({ key: "", banDau: { ncc_mac_dinh_id: laMua ? dau.doi_tac_id : null } })}>
-                  <Plus size={14} /> SP mới
-                </Button>
+                <span className="text-[12px] font-bold uppercase tracking-wide text-navy-800">Mục chọn danh sách {laMua ? "mua" : "bán"} hàng</span>
+                <span className="rounded-md bg-green-100 px-2 py-0.5 text-[11px] font-bold text-green-700 ring-1 ring-green-200">Đã tick: {daChon.size} SP</span>
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  {laMua && dau.doi_tac_id && (
+                    <label className="flex items-center gap-1.5 text-xs text-slate-600">
+                      <input type="checkbox" checked={chiNcc} onChange={(e) => setChiNcc(e.target.checked)} /> Chỉ SP của NCC đã chọn
+                    </label>
+                  )}
+                  <Button size="sm" variant="outline" className="border-sky-300 text-sky-700" onClick={chonHetDangLoc} disabled={!dsLoc.some((s) => !daChon.has(s.id))}>
+                    <ListChecks size={14} /> Chọn tất cả đang lọc ({dsLoc.length})
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setMoSp({ key: "", banDau: { ncc_mac_dinh_id: laMua ? dau.doi_tac_id : null } })}>
+                    <Plus size={14} /> SP mới
+                  </Button>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 px-4 pb-3 pt-2">
-                <button
-                  onClick={chonHetDangLoc}
-                  disabled={!dsLoc.some((s) => !daChon.has(s.id))}
-                  className="flex items-center gap-1.5 rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-50 disabled:opacity-50"
-                >
-                  <ListChecks size={14} /> Chọn tất cả đang lọc ({dsLoc.length})
-                </button>
-                <span className="rounded-lg bg-green-100 px-2.5 py-1 text-xs font-bold text-green-700 ring-1 ring-green-200">Đã tick: {daChon.size} SP</span>
-                {laMua && dau.doi_tac_id && (
-                  <label className="flex items-center gap-1.5 text-xs text-slate-600">
-                    <input type="checkbox" checked={chiNcc} onChange={(e) => setChiNcc(e.target.checked)} /> Chỉ SP của NCC đã chọn
-                  </label>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2 border-t border-sky-100 bg-white px-4 py-3">
+              <div className="flex flex-wrap gap-2 px-4 py-3">
                 <div className="relative min-w-[220px] flex-1">
                   <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <Input value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm mã VT, tên sản phẩm, model, hãng..." className="pl-9" />
+                  <Input value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm mã VT, tên sản phẩm, model, hãng... (gõ không dấu được)" className="pl-9" />
                 </div>
-                <Select value={locNhom} onChange={(e) => setLocNhom(e.target.value)} className="w-52">
+                <Select value={locNhom} onChange={(e) => setLocNhom(e.target.value)} className="w-56">
                   <option value="">Tất cả hệ thống</option>
                   {dm.nhomHang.map((n) => <option key={n.id} value={n.id}>{n.ten}</option>)}
                 </Select>
               </div>
-              <div className="max-h-[380px] overflow-y-auto bg-white">
-                <table className="w-full text-sm">
+              <div className="max-h-[420px] overflow-auto border-t border-slate-200">
+                <table className="w-full min-w-[760px] table-fixed text-sm">
+                  <colgroup>
+                    <col className="w-12" />
+                    <col className="w-16" />
+                    <col className="w-28" />
+                    <col />
+                    <col className="w-20" />
+                    <col className="w-36" />
+                    <col className="w-24" />
+                  </colgroup>
                   <thead className="sticky top-0 z-10 bg-slate-100 text-[11px] font-bold uppercase tracking-wide text-slate-600">
-                    <tr>
-                      <th className="w-12 px-3 py-2 text-center">Tick</th>
-                      <th className="px-2 py-2 text-left">Mã VT</th>
-                      <th className="px-2 py-2 text-left">Tên sản phẩm / vật tư M&E</th>
-                      <th className="px-2 py-2 text-center">ĐVT</th>
-                      <th className="px-2 py-2 text-right">Đơn giá (theo bảng)</th>
-                      <th className="px-3 py-2 text-right">Tồn kho</th>
+                    <tr className="whitespace-nowrap">
+                      <th className="px-2 py-2.5 text-center">Tick</th>
+                      <th className="px-2 py-2.5 text-center">Ảnh</th>
+                      <th className="px-2 py-2.5 text-left">Mã VT</th>
+                      <th className="px-2 py-2.5 text-left">Tên sản phẩm / vật tư M&E</th>
+                      <th className="px-2 py-2.5 text-center">ĐVT</th>
+                      <th className="px-3 py-2.5 text-right">Đơn giá</th>
+                      <th className="px-4 py-2.5 text-right">Tồn kho</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {dsLoc.slice(0, 300).map((s) => {
                       const co = daChon.has(s.id);
                       const g = giaTheoBang(s);
+                      const ton = tonKho[s.ma_sp] ?? 0;
                       return (
-                        <tr key={s.id} onClick={() => tick(s)} className={cx("cursor-pointer", co ? "bg-green-50/70" : "hover:bg-slate-50")}>
-                          <td className="px-3 py-2 text-center"><input type="checkbox" checked={co} readOnly className="h-4 w-4 accent-green-600" /></td>
-                          <td className="whitespace-nowrap px-2 py-2 font-mono text-xs font-semibold text-sky-700">{s.ma_sp}</td>
+                        <tr key={s.id} onClick={() => tick(s)} className={cx("cursor-pointer align-middle", co ? "bg-green-50/80" : "hover:bg-sky-50/50")}>
+                          <td className="px-2 py-2 text-center"><input type="checkbox" checked={co} readOnly className="h-4 w-4 accent-green-600" /></td>
+                          <td className="px-2 py-2"><AnhNho src={s.hinh_anh} alt={s.ten_sp} /></td>
+                          <td className="truncate px-2 py-2 font-mono text-xs font-semibold text-sky-700">{s.ma_sp}</td>
                           <td className="px-2 py-2">
-                            <div className="line-clamp-2 font-semibold text-slate-800">{s.ten_sp}</div>
-                            {(hang(s) || s.ma_hang_ncc) && <div className="text-[11px] text-slate-400">{[hang(s) && `Hãng: ${hang(s)}`, s.ma_hang_ncc].filter(Boolean).join(" · ")}</div>}
+                            <div className="line-clamp-2 font-semibold leading-snug text-slate-800">{s.ten_sp}</div>
+                            {(hang(s) || s.ma_hang_ncc) && <div className="truncate text-[11px] text-slate-400">{[hang(s) && `Hãng: ${hang(s)}`, s.ma_hang_ncc].filter(Boolean).join(" · ")}</div>}
                           </td>
                           <td className="px-2 py-2 text-center text-slate-600">{dm.dvt.find((x) => x.id === s.dvt_id)?.ten}</td>
-                          <td className="whitespace-nowrap px-2 py-2 text-right font-mono font-semibold text-green-700">{g != null ? `${fmtTien(g)} đ` : <span className="text-slate-300">—</span>}</td>
-                          <td className="px-3 py-2 text-right font-mono text-slate-500">{fmtTien(tonKho[s.ma_sp] ?? 0)}</td>
+                          <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-semibold text-green-700">{g != null ? `${fmtTien(g)} đ` : <span className="text-slate-300">—</span>}</td>
+                          <td className={cx("px-4 py-2 text-right font-mono", ton > 0 ? "font-semibold text-slate-700" : "text-slate-400")}>{fmtTien(ton)}</td>
                         </tr>
                       );
                     })}
                     {dsLoc.length === 0 && (
-                      <tr><td colSpan={6} className="px-4 py-6 text-center text-sm text-slate-400">Không có sản phẩm khớp bộ lọc</td></tr>
+                      <tr><td colSpan={7} className="px-4 py-6 text-center text-sm text-slate-400">Không có sản phẩm khớp bộ lọc</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -563,10 +586,11 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
               </div>
             ) : (
               <div className="overflow-x-auto rounded-lg bg-white ring-1 ring-amber-200">
-                <table className="w-full min-w-[720px] text-sm">
+                <table className="w-full min-w-[780px] text-sm">
                   <thead className="bg-amber-100/60 text-[11px] font-bold uppercase tracking-wide text-amber-900">
                     <tr>
                       <th className="w-10 px-2 py-2 text-center">#</th>
+                      <th className="w-14 px-2 py-2 text-center">Ảnh</th>
                       <th className="px-2 py-2 text-left">Sản phẩm</th>
                       <th className="w-28 px-2 py-2 text-right">Số lượng</th>
                       <th className="w-16 px-2 py-2 text-center">ĐVT</th>
@@ -581,6 +605,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                       return (
                         <tr key={d.key}>
                           <td className="px-2 py-2 text-center text-xs text-slate-400">{i + 1}</td>
+                          <td className="px-2 py-2"><AnhNho src={s?.hinh_anh} alt={s?.ten_sp ?? d.goi_y?.ten ?? ""} /></td>
                           <td className="px-2 py-2">
                             {s ? (
                               <>
