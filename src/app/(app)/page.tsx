@@ -20,6 +20,8 @@ type Data = {
   hdThieuLink: number;
 };
 
+const dauNam = () => `${new Date().getFullYear()}-01-01`;
+const cuoiNam = () => `${new Date().getFullYear()}-12-31`;
 const ngayCuoi = (y: number, m: number) => `${y}-${String(m).padStart(2, "0")}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
 const ngayDau = (y: number, m: number) => `${y}-${String(m).padStart(2, "0")}-01`;
 /** Kỳ đang xem là trọn 1 tháng → trả về [năm, tháng] */
@@ -33,8 +35,9 @@ export default function TongQuan() {
   const xemHet = (co("don_hang", "xem") || laPhuTrach) && (co("chi_tieu", "xem") || co("chi_tieu", "sua"));
   const [d, setD] = useState<Data | null>(null);
   // bộ lọc: mặc định Tháng này
-  const [tuNgay, setTuNgay] = useState(dauThang());
-  const [denNgay, setDenNgay] = useState(cuoiThang());
+  // mặc định: Năm nay
+  const [tuNgay, setTuNgay] = useState(dauNam());
+  const [denNgay, setDenNgay] = useState(cuoiNam());
   const [duAn, setDuAn] = useState("");
   const [khach, setKhach] = useState("");
   const [ncc, setNcc] = useState("");
@@ -84,7 +87,7 @@ export default function TongQuan() {
   const laTronNam = tuNgay === `${nam}-01-01` && denNgay === `${nam}-12-31`;
   const ky = tronThang ? `T${tronThang[1]}/${tronThang[0]}` : laTronNam ? `năm ${nam}` : `${fmtNgay(tuNgay)} – ${fmtNgay(denNgay)}`;
   const datKy = (a: string, b: string) => { setTuNgay(a); setDenNgay(b); };
-  const coLoc = !!(duAn || khach || ncc || hd) || tuNgay !== dauThang() || denNgay !== cuoiThang();
+  const coLoc = !!(duAn || khach || ncc || hd) || tuNgay !== dauNam() || denNgay !== cuoiNam();
   const dsKhach = dm.doiTac.filter((x) => x.loai === "Khách hàng" || x.loai === "Cả hai");
   const dsNcc = dm.doiTac.filter((x) => x.loai === "Nhà cung cấp" || x.loai === "Cả hai");
   const nut = (bat: boolean) => cx("rounded-full border px-2.5 py-1 text-xs font-semibold", bat ? "border-blue-600 bg-blue-50 text-blue-700" : "border-slate-300 text-slate-600 hover:bg-slate-50");
@@ -196,7 +199,7 @@ export default function TongQuan() {
           {coLoc && (
             <button
               className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100"
-              onClick={() => { datKy(dauThang(), cuoiThang()); setDuAn(""); setKhach(""); setNcc(""); setHd(""); }}
+              onClick={() => { datKy(dauNam(), cuoiNam()); setDuAn(""); setKhach(""); setNcc(""); setHd(""); }}
             >
               <X size={13} /> Xóa lọc
             </button>
