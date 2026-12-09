@@ -65,7 +65,7 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const k = await kiemTraAdmin();
   if (k.loi) return k.loi;
-  const b = (await req.json().catch(() => ({}))) as { id?: string; mat_khau?: string; hoat_dong?: boolean };
+  const b = (await req.json().catch(() => ({}))) as { id?: string; mat_khau?: string; hoat_dong?: boolean; tai_khoan?: string };
   if (!b.id) return Response.json({ loi: "Thiếu nhân viên" }, { status: 400 });
   if (b.id === k.uid && b.hoat_dong === false) return Response.json({ loi: "Không thể tự khóa tài khoản của mình" }, { status: 400 });
 
@@ -75,7 +75,23 @@ export async function PATCH(req: Request) {
   } catch (e) {
     return Response.json({ loi: (e as Error).message }, { status: 500 });
   }
-  const capNhat: { password?: string; ban_duration?: string } = {};
+  const capNhat: { password?: string; ban_duration?: string; email?: string; email_confirm?: boolean } = {};
+  // Đổi tên đăng nhập: tài khoản không có email đăng nhập bằng <tên>@pnco.local nên đổi luôn email đăng nhập
+  let taiKhoanMoi: string | null = null;
+  if (b.tai_khoan !== undefined) {
+    taiKhoanMoi = b.tai_khoan.trim().toLowerCase();
+    if (!/^[a-z0-9._-]{3,}$/.test(taiKhoanMoi)) {
+      return Response.json({ loi: "Tên đăng nhập ít nhất 3 ký tự, chỉ chữ không dấu, số, . _ -" }, { status: 400 });
+    }
+    const { data: trung } = await admin.from("nhan_vien").select("id").eq("tai_khoan", taiKhoanMoi).neq("id", b.id).maybeSingle();
+    if (trung) return Response.json({ loi: "Tên đăng nhập này đã có người dùng" }, { status: 400 });
+    const { data: u, error: eU } = await admin.auth.admin.getUserById(b.id);
+    if (eU || !u.user) return Response.json({ loi: eU?.message ?? "Không tìm thấy tài khoản đăng nhập" }, { status: 400 });
+    if (!u.user.email || u.user.email.endsWith("@pnco.local")) {
+      capNhat.email = `${taiKhoanMoi}@pnco.local`;
+      capNhat.email_confirm = true;
+    }
+  }
   if (b.mat_khau) {
     if (b.mat_khau.length < 6) return Response.json({ loi: "Mật khẩu ít nhất 6 ký tự" }, { status: 400 });
     capNhat.password = b.mat_khau;
@@ -83,7 +99,14 @@ export async function PATCH(req: Request) {
   if (b.hoat_dong !== undefined) capNhat.ban_duration = b.hoat_dong ? "none" : "876000h";
   if (Object.keys(capNhat).length) {
     const { error } = await admin.auth.admin.updateUserById(b.id, capNhat);
-    if (error) return Response.json({ loi: error.message }, { status: 400 });
+    if (error) {
+      const msg = error.message.includes("already") ? "Tên đăng nhập này đã có người dùng" : error.message;
+      return Response.json({ loi: msg }, { status: 400 });
+    }
+  }
+  if (taiKhoanMoi) {
+    const { error } = await admin.from("nhan_vien").update({ tai_khoan: taiKhoanMoi }).eq("id", b.id);
+    if (error) return Response.json({ loi: error.message }, { status: 500 });
   }
   if (b.hoat_dong !== undefined) {
     const { error } = await admin.from("nhan_vien").update({ hoat_dong: b.hoat_dong }).eq("id", b.id);

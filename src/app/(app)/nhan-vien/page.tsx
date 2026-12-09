@@ -138,6 +138,13 @@ export default function NhanVienPage() {
           })
           .eq("id", form.id);
         if (error) throw error;
+        // đổi tên đăng nhập / mật khẩu (qua server, cần khóa bí mật Supabase)
+        const cu = dm.nhanVien.find((n) => n.id === form.id);
+        const tkMoi = (form.tai_khoan ?? "").trim().toLowerCase();
+        const doiTk = !!cu && (form.tai_khoan ?? "").trim() !== cu.tai_khoan;
+        if (doiTk || form.mat_khau) {
+          await goiApi("PATCH", { id: form.id, ...(doiTk ? { tai_khoan: tkMoi } : {}), ...(form.mat_khau ? { mat_khau: form.mat_khau } : {}) });
+        }
       } else {
         await goiApi("POST", form);
       }
@@ -242,21 +249,33 @@ export default function NhanVienPage() {
                 <Input value={form.sdt ?? ""} onChange={(e) => setForm({ ...form, sdt: e.target.value })} placeholder="VD: 0909 123 456" />
               </Field>
             </div>
-            {!form.id && (
-              <FormSection tone="blue" title="Tài khoản đăng nhập" icon={KeyRound} note="Gửi cho nhân viên qua Zalo / tin nhắn">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field label="Tài khoản" required hint="Chữ thường, không dấu">
-                    <Input value={form.tai_khoan ?? ""} placeholder="VD: an.nguyen" onChange={(e) => setForm({ ...form, tai_khoan: e.target.value })} />
-                  </Field>
-                  <Field label="Mật khẩu ban đầu" required hint="Ít nhất 6 ký tự">
-                    <Input value={form.mat_khau ?? ""} onChange={(e) => setForm({ ...form, mat_khau: e.target.value })} />
-                  </Field>
-                  <Field label="Email" icon={Mail} className="sm:col-span-2" hint="Không bắt buộc. Có email thì đăng nhập được bằng email.">
+            <FormSection
+              tone="blue"
+              title="Tài khoản đăng nhập"
+              icon={KeyRound}
+              note={form.id ? "Để trống mật khẩu nếu không đổi" : "Gửi cho nhân viên qua Zalo / tin nhắn"}
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Tên đăng nhập" required hint="Chữ thường, không dấu, số, . _ -">
+                  <Input value={form.tai_khoan ?? ""} placeholder="VD: an.nguyen" autoComplete="off" onChange={(e) => setForm({ ...form, tai_khoan: e.target.value })} />
+                </Field>
+                <Field label={form.id ? "Mật khẩu mới" : "Mật khẩu ban đầu"} required={!form.id} hint="Ít nhất 6 ký tự">
+                  <Input
+                    value={form.mat_khau ?? ""}
+                    autoComplete="new-password"
+                    placeholder={form.id ? "Để trống = giữ mật khẩu cũ" : ""}
+                    onChange={(e) => setForm({ ...form, mat_khau: e.target.value })}
+                  />
+                </Field>
+                {!form.id ? (
+                  <Field label="Email" icon={Mail} className="sm:col-span-2" hint="Không bắt buộc. Có email thì đăng nhập bằng email.">
                     <Input type="email" value={form.email ?? ""} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="ten@congty.vn" />
                   </Field>
-                </div>
-              </FormSection>
-            )}
+                ) : (
+                  form.email && <p className="text-xs text-slate-500 sm:col-span-2">Người này đăng nhập bằng email <b>{form.email}</b>.</p>
+                )}
+              </div>
+            </FormSection>
             <FormSection tone="yellow" title="Phân quyền" icon={ShieldCheck}>
               <div className="space-y-3">
                 <Field label="Vai trò" hint={form.vai_tro === "admin" ? "Admin có toàn quyền mọi trang và quản lý tài khoản nhân viên" : "Làm được gì theo bảng tick bên dưới"}>
