@@ -325,7 +325,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
   const tuKhoa = boDau(tim.trim());
   const dsLoc = dm.sanPham
     .filter((s) => s.trang_thai === "Đang dùng")
-    .filter((s) => !locNhom || String(s.nhom_hang_id) === locNhom)
+    .filter((s) => !locNhom || (locNhom.startsWith("c") ? `c${s.nhom_con_id}` === locNhom : String(s.nhom_hang_id) === locNhom))
     .filter((s) => !chiNcc || !dau.doi_tac_id || s.ncc_mac_dinh_id === dau.doi_tac_id)
     .filter((s) => !tuKhoa || [s.ma_sp, s.ten_sp, s.ma_hang_ncc, s.thong_so, hang(s)].some((v) => boDau(v).includes(tuKhoa)))
     .sort((a, b) => a.ma_sp.localeCompare(b.ma_sp, "vi", { numeric: true }));
@@ -536,7 +536,12 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                 </div>
                 <Select value={locNhom} onChange={(e) => setLocNhom(e.target.value)} className="w-56">
                   <option value="">Tất cả hệ thống</option>
-                  {dm.nhomHang.map((n) => <option key={n.id} value={n.id}>{n.ten}</option>)}
+                  {dm.nhomHang.map((n) => [
+                    <option key={n.id} value={n.id}>{n.ten}</option>,
+                    ...dm.nhomCon
+                      .filter((c) => c.nhom_hang_id === n.id && c.hoat_dong)
+                      .map((c) => <option key={`c${c.id}`} value={`c${c.id}`}>{"\u00a0\u00a0\u00a0– "}{c.ten}</option>),
+                  ])}
                 </Select>
               </div>
               <div className="max-h-[420px] overflow-auto border-t border-slate-200">
@@ -582,7 +587,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                       );
                     })}
                     {dsLoc.length === 0 && (
-                      <tr><td colSpan={7} className="px-4 py-6 text-center text-sm text-slate-400">Không có sản phẩm khớp bộ lọc</td></tr>
+                      <tr><td colSpan={7} className="px-4 py-6 text-center text-sm text-slate-400">{locNhom && !tuKhoa && !chiNcc ? "Nhóm này chưa có sản phẩm nào. Thêm sản phẩm vào nhóm ở trang Sản phẩm & Vật tư." : "Không có sản phẩm khớp bộ lọc"}</td></tr>
                     )}
                   </tbody>
                 </table>
