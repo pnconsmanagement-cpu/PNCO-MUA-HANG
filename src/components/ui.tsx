@@ -234,13 +234,13 @@ export function SectionHeader({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3.5">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-3 md:px-4 md:py-3.5">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-[15px] font-extrabold uppercase text-slate-800">{title}</h2>
+        <h2 className="text-[14px] font-extrabold uppercase text-slate-800 md:text-[15px]">{title}</h2>
         {accent && (
           <>
             <span className="text-slate-300">—</span>
-            <span className="text-[15px] font-extrabold uppercase text-blue-700">{accent}</span>
+            <span className="text-[14px] font-extrabold uppercase text-blue-700 md:text-[15px]">{accent}</span>
           </>
         )}
         {count != null && (
@@ -328,12 +328,12 @@ export function Modal({
             {title}
             {ma && <span className="ml-1.5 text-sky-300">[{ma}]</span>}
           </h3>
-          <button onClick={onClose} className="rounded-lg p-1 text-slate-300 hover:bg-white/10 hover:text-white" aria-label="Đóng">
+          <button onClick={onClose} className="-mr-1 rounded-lg p-2 text-slate-300 hover:bg-white/10 hover:text-white md:mr-0 md:p-1" aria-label="Đóng">
             <X size={20} />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">{footer}</div>}
+        {footer && <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">{footer}</div>}
       </div>
     </div>
   );
@@ -351,7 +351,7 @@ export function ViewToggle({ mode, onChange }: { mode: "the" | "bang"; onChange:
         <button
           key={m}
           onClick={() => onChange(m)}
-          className={cx("px-2.5 py-1.5", mode === m ? "bg-navy-800 text-white" : "bg-white text-slate-600 hover:bg-slate-50")}
+          className={cx("px-3 py-2 md:px-2.5 md:py-1.5", mode === m ? "bg-navy-800 text-white" : "bg-white text-slate-600 hover:bg-slate-50")}
         >
           {m === "the" ? "Thẻ" : "Bảng"}
         </button>
@@ -375,7 +375,7 @@ export function TabBar<K extends string>({ items, value, onChange }: { items: Ta
               key={t.key}
               onClick={() => onChange(t.key)}
               className={cx(
-                "flex items-center gap-1.5 rounded-t-md border-b-2 px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition",
+                "flex items-center gap-1.5 rounded-t-md border-b-2 px-3 py-2.5 text-xs font-bold uppercase tracking-wide transition md:py-1.5",
                 on ? "border-blue-600 bg-blue-50/60 text-blue-700" : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-800",
               )}
             >

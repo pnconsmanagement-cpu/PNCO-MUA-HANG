@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ClipboardList, Eye, FileDown, Pencil, Plus, Printer, ShoppingCart, Trash2, Truck, XCircle } from "lucide-react";
+import { CheckCircle2, ClipboardList, Eye, FileDown, FileSignature, Pencil, Plus, Printer, ShoppingCart, SlidersHorizontal, Trash2, Truck, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { cuoiThang, dauThang, fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
 import { useQueryParams } from "@/lib/use-query";
 import type { DonHangView } from "@/lib/types";
 import { useApp } from "@/components/app-context";
+import { chuanLink } from "@/components/don-hang-form";
 import { Button, Card, cx, Empty, TabBar, ErrorBox, Field, Input, Loading, Modal, SectionHeader, Select, Table, Td, Th, TrangThaiPill, tenTrangThai, ViewToggle } from "@/components/ui";
 
 type Tab = "Mua hàng" | "Bán hàng" | "";
@@ -27,6 +28,7 @@ export default function DonHangPage() {
   const [duAn, setDuAn] = useState("");
   const [tim, setTim] = useState("");
   const [che, setChe] = useState<"the" | "bang">("bang");
+  const [moLoc, setMoLoc] = useState(false); // điện thoại: bộ lọc thu gọn, bấm "Bộ lọc" mới mở
   const [rows, setRows] = useState<DonHangView[] | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   const [tiepNhan, setTiepNhan] = useState<DonHangView | null>(null);
@@ -121,15 +123,34 @@ export default function DonHangPage() {
       { tieu_de: "Tiền hàng", gia_tri: (r: DonHangView) => r.tien_hang },
       { tieu_de: "VAT", gia_tri: (r: DonHangView) => r.tien_vat },
       { tieu_de: "Tổng thanh toán", gia_tri: (r: DonHangView) => r.tong_thanh_toan },
+      { tieu_de: "Có hợp đồng", gia_tri: (r: DonHangView) => (r.co_hop_dong ? "Có" : "") },
+      { tieu_de: "Link hợp đồng", gia_tri: (r: DonHangView) => r.link_hop_dong ?? "" },
     ], loc);
   }
 
+  const hopDong = (x: DonHangView) =>
+    x.link_hop_dong ? (
+      <a
+        href={chuanLink(x.link_hop_dong)}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+        title={x.link_hop_dong}
+      >
+        <FileSignature size={13} /> Mở HĐ
+      </a>
+    ) : x.co_hop_dong ? (
+      <span className="whitespace-nowrap text-xs text-amber-600" title="Đã tick Có hợp đồng nhưng chưa dán link">Chưa có link</span>
+    ) : (
+      <span className="text-slate-300">—</span>
+    );
+
   const thaoTac = (x: DonHangView) => (
-    <div className="flex items-center gap-1">
-      <button onClick={() => moDon({ id: x.id })} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Xem / sửa">
+    <div className="flex items-center gap-1.5 md:gap-1">
+      <button onClick={() => moDon({ id: x.id })} className="rounded p-2.5 text-slate-500 md:p-1.5 hover:bg-slate-100 hover:text-blue-600" title="Xem / sửa">
         {x.trang_thai === "Mới" && (cuaMinh(x) || laPhuTrach) ? <Pencil size={16} /> : <Eye size={16} />}
       </button>
-      <Link href={`/don-hang/${x.id}/in`} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title={x.hang_muc === "Mua hàng" ? "In phiếu nhập" : "In phiếu xuất"}>
+      <Link href={`/don-hang/${x.id}/in`} className="rounded p-2.5 text-slate-500 md:p-1.5 hover:bg-slate-100 hover:text-blue-600" title={x.hang_muc === "Mua hàng" ? "In phiếu nhập" : "In phiếu xuất"}>
         <Printer size={16} />
       </Link>
       {laPhuTrach && x.trang_thai === "Mới" && (
@@ -138,7 +159,7 @@ export default function DonHangPage() {
             setNgayGiao(x.han_giao ?? homNay());
             setTiepNhan(x);
           }}
-          className="inline-flex items-center gap-1 rounded-md bg-green-600 px-2 py-1 text-xs font-semibold text-white hover:bg-green-700"
+          className="inline-flex items-center gap-1 rounded-md bg-green-600 px-3 py-2 text-xs font-semibold text-white hover:bg-green-700 md:px-2 md:py-1"
           title="Duyệt đơn: chuyển sang Đã duyệt và đặt ngày giao"
         >
           <CheckCircle2 size={13} /> Duyệt
@@ -147,7 +168,7 @@ export default function DonHangPage() {
       {x.trang_thai === "Mới" && (cuaMinh(x) || laPhuTrach) && (
         <button
           onClick={() => huy(x)}
-          className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
+          className="inline-flex items-center gap-1 rounded-md border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 md:px-2 md:py-1"
           title="Hủy đơn (giữ lại lịch sử, không tính tồn kho)"
         >
           <XCircle size={13} /> Hủy
@@ -186,8 +207,11 @@ export default function DonHangPage() {
         >
           <ViewToggle mode={che} onChange={setChe} />
           <Button variant="green" size="sm" onClick={xuat}><FileDown size={14} /> Xuất Excel</Button>
+          <Button variant="outline" size="sm" className="md:hidden" onClick={() => setMoLoc(!moLoc)}>
+            <SlidersHorizontal size={14} /> {moLoc ? "Ẩn bộ lọc" : "Bộ lọc"}
+          </Button>
           {duocLap && (
-            <Button variant="navy" size="sm" onClick={() => moDon({ id: "moi", loai: tab === "Bán hàng" ? "ban" : "mua" })}>
+            <Button variant="navy" size="sm" className={cx(tab !== "Bán hàng" && "max-md:hidden")} onClick={() => moDon({ id: "moi", loai: tab === "Bán hàng" ? "ban" : "mua" })}>
               <Plus size={14} /> {tab === "Bán hàng" ? "Tạo đơn bán" : "Tạo đơn hàng mua (PO)"}
             </Button>
           )}
@@ -195,6 +219,7 @@ export default function DonHangPage() {
 
         <div className="grid grid-cols-2 gap-2 border-b border-slate-200 p-3 md:grid-cols-4 xl:grid-cols-7">
           <Input placeholder="Tìm số đơn, đối tác..." value={tim} onChange={(e) => setTim(e.target.value)} className="col-span-2 md:col-span-4 xl:col-span-2" />
+          <div className={cx("col-span-2 grid-cols-2 gap-2 md:contents", moLoc ? "grid" : "hidden")}>
           <Input type="date" value={tuNgay} onChange={(e) => setTuNgay(e.target.value)} title="Từ ngày" />
           <Input type="date" value={denNgay} onChange={(e) => setDenNgay(e.target.value)} title="Đến ngày" />
           <Select value={tt} onChange={(e) => setTt(e.target.value)}>
@@ -211,6 +236,7 @@ export default function DonHangPage() {
               {dm.nhanVien.map((n) => <option key={n.id} value={n.id}>{n.ho_ten}</option>)}
             </Select>
           )}
+          </div>
         </div>
         <div className="flex flex-wrap gap-2 px-3 py-2 text-xs">
           {[
@@ -219,11 +245,11 @@ export default function DonHangPage() {
             ["3 tháng", dauThang(-2), cuoiThang()],
             ["Năm nay", `${new Date().getFullYear()}-01-01`, `${new Date().getFullYear()}-12-31`],
           ].map(([l, a, b]) => (
-            <button key={l} onClick={() => { setTuNgay(a); setDenNgay(b); }} className={cx("rounded-full border px-2.5 py-1", tuNgay === a && denNgay === b ? "border-blue-600 bg-blue-50 text-blue-700" : "border-slate-300 text-slate-600 hover:bg-slate-50")}>
+            <button key={l} onClick={() => { setTuNgay(a); setDenNgay(b); }} className={cx("shrink-0 rounded-full border px-3 py-1.5 md:px-2.5 md:py-1", tuNgay === a && denNgay === b ? "border-blue-600 bg-blue-50 text-blue-700" : "border-slate-300 text-slate-600 hover:bg-slate-50")}>
               {l}
             </button>
           ))}
-          <span className="ml-auto self-center text-slate-500">
+          <span className="ml-auto self-center text-slate-500 max-md:w-full max-md:text-right">
             Tổng (trừ đơn hủy): <b className="so text-slate-800">{fmtTien(tong)} đ</b>
           </span>
         </div>
@@ -248,6 +274,7 @@ export default function DonHangPage() {
                 <Th className="text-right">Thuế VAT</Th>
                 <Th className="text-right">Tổng tiền</Th>
                 <Th>Trạng thái</Th>
+                <Th>Hợp đồng</Th>
                 <Th>Thao tác</Th>
               </tr>
             </thead>
@@ -268,13 +295,14 @@ export default function DonHangPage() {
                   <Td className="so text-right text-red-600">{fmtTien(x.tien_vat)}</Td>
                   <Td className="so text-right font-bold">{fmtTien(x.tong_thanh_toan)}</Td>
                   <Td><TrangThaiPill t={x.trang_thai_hien_thi} /></Td>
+                  <Td>{hopDong(x)}</Td>
                   <Td>{thaoTac(x)}</Td>
                 </tr>
               ))}
             </tbody>
           </Table>
         ) : (
-          <div className="grid grid-cols-1 gap-3 p-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2.5 p-2.5 md:grid-cols-2 md:gap-3 md:p-3 xl:grid-cols-3">
             {loc.map((x) => (
               <div key={x.id} className="rounded-xl border border-slate-200 p-3">
                 <div className="flex items-start justify-between gap-2">
@@ -286,7 +314,8 @@ export default function DonHangPage() {
                   Đặt {fmtNgay(x.ngay_dat)}{x.han_giao && ` · Giao ${fmtNgay(x.han_giao)}`} · {x.vi_tri_kho}
                 </div>
                 <div className="text-xs text-slate-500">{x.nguoi_lap}{x.du_an_id && ` · ${tenDuAn(x.du_an_id)}`}</div>
-                <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2">
+                {(x.co_hop_dong || x.link_hop_dong) && <div className="mt-1.5">{hopDong(x)}</div>}
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-slate-100 pt-2">
                   <span className="so font-bold">{fmtTien(x.tong_thanh_toan)} đ</span>
                   {thaoTac(x)}
                 </div>

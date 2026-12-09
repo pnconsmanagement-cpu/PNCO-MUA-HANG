@@ -54,6 +54,20 @@ td.so {
   letter-spacing: normal;
 }
 
+/* Điện thoại: ô nhập cỡ chữ 16px để iPhone không tự phóng to khi bấm vào ô */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Chừa chỗ cho thanh điều hướng dưới đáy (điện thoại) và vùng "tai thỏ" */
+.pb-an-toan {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
 /* Thanh cuộn mảnh cho menu tối */
 .cuon-toi::-webkit-scrollbar {
   width: 6px;

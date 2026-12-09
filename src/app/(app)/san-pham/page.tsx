@@ -24,6 +24,10 @@ export default function SanPhamPage() {
   const [con2, setCon2] = useState("");
   const [tt, setTt] = useState("Đang dùng");
   const [che, setChe] = useState<"the" | "bang">("bang");
+  // điện thoại: mặc định xem dạng thẻ (bảng quá rộng)
+  useEffect(() => {
+    if (window.innerWidth < 768) setChe("the");
+  }, []);
   const [form, setForm] = useState<Partial<SanPham> | null>(null);
   const [mau, setMau] = useState<SanPham | null>(null); // sản phẩm đang chọn để copy
   const [ton, setTon] = useState<Record<string, Record<string, number>>>({});
@@ -142,7 +146,7 @@ export default function SanPhamPage() {
               <span className="rounded-full bg-blue-500/20 px-2 py-0.5 text-[11px] font-bold text-blue-200 ring-1 ring-blue-400/40">{dm.sanPham.length} mã vật tư</span>
               <span className="rounded-full bg-green-500/15 px-2 py-0.5 text-[11px] font-bold text-green-300 ring-1 ring-green-400/40">{dm.nhomCon.filter((c) => demCon(c.id) > 0).length} nhóm con</span>
             </div>
-            <div className="mt-0.5 text-xs text-slate-300">Danh mục chuẩn kèm quy cách, nhà cung cấp và tồn kho</div>
+            <div className="mt-0.5 hidden text-xs text-slate-300 md:block">Danh mục chuẩn kèm quy cách, nhà cung cấp và tồn kho</div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex rounded-lg bg-white/5 p-0.5 ring-1 ring-white/15">
@@ -202,11 +206,11 @@ export default function SanPhamPage() {
 
         {/* Tìm kiếm + nhóm + trạng thái */}
         <div className="flex flex-wrap gap-2 border-b border-slate-200 p-3">
-          <div className="relative min-w-[220px] flex-1">
+          <div className="relative w-full md:w-auto md:min-w-[220px] md:flex-1">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <Input placeholder="Tìm theo tên vật tư, mã SKU, quy cách kỹ thuật..." value={tim} onChange={(e) => setTim(e.target.value)} className="pl-9" />
           </div>
-          <Select className="w-56" value={nhom} onChange={(e) => { setNhom(e.target.value); setNhomCon(""); setCon2(""); }}>
+          <Select className="max-md:min-w-0 max-md:flex-1 md:w-56" value={nhom} onChange={(e) => { setNhom(e.target.value); setNhomCon(""); setCon2(""); }}>
             <option value="">Tất cả nhóm hàng ({dm.sanPham.filter((x) => !tt || x.trang_thai === tt).length})</option>
             {dm.nhomHang.map((n) => <option key={n.id} value={n.id}>{n.ten} ({demNhom(n.id)})</option>)}
           </Select>
@@ -335,7 +339,7 @@ export default function SanPhamPage() {
             </table>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 bg-nen p-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2.5 bg-nen p-2.5 sm:grid-cols-2 md:gap-3 md:p-3 xl:grid-cols-3 2xl:grid-cols-4">
             {loc.map((x) => {
               const ncc = tenNcc(x.ncc_mac_dinh_id);
               return (
@@ -364,8 +368,8 @@ export default function SanPhamPage() {
                     <span className="so font-semibold">{x.gia_nhap_gan_nhat != null ? `${fmtTien(x.gia_nhap_gan_nhat)} đ` : ""}</span>
                   </div>
                   <div className="mt-2 flex items-center gap-1">
-                    <button onClick={() => setForm(x)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Sửa"><Pencil size={15} /></button>
-                    {co("san_pham", "xoa") && <button onClick={() => xoa(x)} className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Xóa"><Trash2 size={15} /></button>}
+                    <button onClick={() => setForm(x)} className="rounded p-2.5 md:p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Sửa"><Pencil size={15} /></button>
+                    {co("san_pham", "xoa") && <button onClick={() => xoa(x)} className="rounded p-2.5 md:p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Xóa"><Trash2 size={15} /></button>}
                   </div>
                 </div>
               );
