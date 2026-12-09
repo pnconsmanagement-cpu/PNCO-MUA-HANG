@@ -10,6 +10,9 @@ import type { DoiTac, DonHangView } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { Button, ErrorBox, Loading } from "@/components/ui";
 
+/** Xanh đậm theo mẫu phiếu công ty (tên công ty, tiêu đề, đường kẻ) */
+const XANH = "#1f3b73";
+
 type Dong = { id: number; so_luong: number; don_gia: number; vat_pct: number; thanh_tien: number; tien_vat: number; ghi_chu: string | null; san_pham: { ma_sp: string; ten_sp: string; thong_so: string | null; dvt_id: number } };
 
 export default function InPhieu() {
@@ -40,6 +43,7 @@ export default function InPhieu() {
   const laNhap = don.hang_muc === "Mua hàng";
   const duAn = dm.duAn.find((x) => x.id === don.du_an_id);
   const ngay = new Date(don.han_giao ?? don.ngay_dat);
+  const ngayChu = `${String(ngay.getDate()).padStart(2, "0")} tháng ${String(ngay.getMonth() + 1).padStart(2, "0")} năm ${ngay.getFullYear()}`;
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -49,21 +53,24 @@ export default function InPhieu() {
         <Button className="ml-auto" onClick={() => window.print()}><Printer size={16} /> In phiếu</Button>
       </div>
 
-      <div className="bg-white p-8 text-[13px] leading-relaxed text-black shadow print:p-0 print:shadow-none">
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="font-bold">CÔNG TY PNCONs</div>
-            <div className="text-xs">M&amp;E EPC CONTRACTOR</div>
+      <div className="phieu-in bg-white p-8 text-[13px] leading-relaxed text-black shadow print:p-0 print:shadow-none">
+        <div className="flex items-start justify-between gap-4">
+          <div className="leading-snug">
+            <div className="text-[17px] font-bold uppercase" style={{ color: XANH }}>Công ty TNHH Xây Dựng - Cơ Điện Phúc Nguyên</div>
+            <div className="text-[12px]"><span className="text-slate-500">Địa chỉ:</span> <b>226/22/18 Đường Số 8, KP3, Linh Xuân, Tp. Hồ Chí Minh</b></div>
+            <div className="text-[12px]">
+              <span className="text-slate-500">Mã số thuế:</span> <b>0317469961</b>
+              <span className="text-slate-500"> — Điện thoại:</span> <b>0938538298</b>
+            </div>
           </div>
-          <div className="text-right text-xs">
-            <div>Số: <b>{don.so_phieu_in}</b></div>
-            <div>Theo đơn: {don.so_don}</div>
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-pnco.svg" alt="PNCO Construction" className="h-12 w-auto shrink-0" />
         </div>
+        <div className="mt-2 border-t-2" style={{ borderColor: XANH }} />
 
-        <h1 className="mt-6 text-center text-xl font-bold uppercase">{laNhap ? "Phiếu nhập kho" : "Phiếu xuất kho"}</h1>
-        <div className="mb-5 text-center italic">
-          Ngày {String(ngay.getDate()).padStart(2, "0")} tháng {String(ngay.getMonth() + 1).padStart(2, "0")} năm {ngay.getFullYear()}
+        <h1 className="mt-4 text-center text-[22px] font-bold uppercase" style={{ color: XANH }}>{laNhap ? "Phiếu nhập kho" : "Phiếu xuất kho"}</h1>
+        <div className="mb-5 text-center text-[12px] italic text-slate-700">
+          Số phiếu: <b>{don.so_phieu_in}</b> — Theo đơn: <b>{don.so_don}</b> — Ngày {ngayChu}
         </div>
 
         <div className="space-y-1">
@@ -114,15 +121,27 @@ export default function InPhieu() {
         </table>
         <div className="mt-2 italic">Số tiền bằng chữ: {docSoTien(Number(don.tong_thanh_toan))}.</div>
 
-        <div className="mt-8 grid grid-cols-4 text-center">
-          {["Người lập phiếu", laNhap ? "Người giao hàng" : "Người nhận hàng", "Thủ kho", "Kế toán"].map((t) => (
+        <div className="mt-6 text-right text-[12px] font-bold italic">Tp. Hồ Chí Minh, ngày {ngayChu}</div>
+        <div className="mt-2 grid grid-cols-4 text-center" style={{ breakInside: "avoid" }}>
+          {[
+            { t: "Người lập phiếu", ten: don.nguoi_lap },
+            { t: laNhap ? "Người giao hàng" : "Người nhận hàng", ten: null },
+            { t: "Thủ kho", ten: null },
+            { t: "Kế toán", ten: null },
+          ].map(({ t, ten }) => (
             <div key={t}>
-              <div className="font-bold">{t}</div>
-              <div className="text-[11px] italic">(Ký, ghi rõ họ tên)</div>
-              <div className="h-20" />
-              {t === "Người lập phiếu" && <div>{don.nguoi_lap}</div>}
+              <div className="text-[12px] font-bold uppercase">{t}</div>
+              <div className="text-[11px] italic text-slate-500">(Ký, ghi rõ họ tên)</div>
+              <div className="h-16" />
+              <div className="min-h-5 text-[12px] font-bold">{ten}</div>
             </div>
           ))}
+        </div>
+
+        {/* Chân trang: trên màn hình hiện ở cuối phiếu; khi in, trình duyệt lặp lại ở đáy mỗi trang (globals.css) */}
+        <div className="mt-6 flex justify-between border-t border-slate-400 pt-1 text-[11px] text-slate-700 print:hidden">
+          <span>Công ty TNHH Xây Dựng - Cơ Điện Phúc Nguyên &nbsp;&nbsp;&nbsp; - https://pncons.com.vn</span>
+          <span>1/1</span>
         </div>
       </div>
     </div>
