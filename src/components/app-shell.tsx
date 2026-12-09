@@ -1,5 +1,6 @@
 "use client";
 
+import { KhungThongBao } from "./thong-bao";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -370,6 +371,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </main>
       </div>
+      <KhungThongBao />
       {donDangMo && <DonHangForm key={String(donDangMo.id) + (donDangMo.sp?.join(",") ?? "")} moTa={donDangMo} onDong={() => moDon(null)} />}
     </div>
   );

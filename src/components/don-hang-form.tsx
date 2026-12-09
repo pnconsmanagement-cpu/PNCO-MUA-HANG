@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Image as ImageIcon, CalendarClock, CalendarDays, CheckCircle2, FileText, HardHat, ListChecks, Package, Percent, Plus, Printer, Search, ShoppingCart, Store, Trash2, Truck, Warehouse, X, XCircle } from "lucide-react";
+import { AlertTriangle, Image as ImageIcon, CalendarClock, CalendarDays, CheckCircle2, FileText, HardHat, ListChecks, Package, Percent, Plus, Printer, Search, ShoppingCart, Store, Trash2, Truck, Warehouse, X, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
 import type { DoiTac, DonHangView, HangMucDon, KetQuaAi, SanPham } from "@/lib/types";
@@ -10,6 +10,7 @@ import { useApp, type MoDon } from "@/components/app-context";
 import { Combobox } from "@/components/combobox";
 import { DoiTacForm, doiTacTuAnh, nhomTheoTen, SanPhamForm } from "@/components/forms";
 import { PhotoReader } from "@/components/photo-reader";
+import { thongBao } from "@/components/thong-bao";
 import { Button, cx, ErrorBox, Field, FormSection, Input, Loading, Modal, Pill, Select, Textarea, TrangThaiPill } from "@/components/ui";
 
 type Dong = {
@@ -56,7 +57,7 @@ const dongTrong = (): Dong => ({ key: khoa(), san_pham_id: null, so_luong: "1", 
 
 /** Form lập / xem / sửa đơn hàng, hiện dạng cửa sổ nổi (popup) trên trang hiện tại */
 export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void }) {
-  const [id, setId] = useState(String(moTa.id));
+  const id = String(moTa.id);
   const laMoi = id === "moi";
   const q = useMemo(() => {
     const p = new URLSearchParams();
@@ -73,6 +74,13 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
   const [dau, setDau] = useState<DauDon | null>(null);
   const [dong, setDong] = useState<Dong[]>([]);
   const [loi, setLoi] = useState<string | null>(null);
+  const [thieu, setThieu] = useState<"du_an" | "doi_tac" | null>(null);
+  /** Báo thiếu ô bắt buộc: tô đỏ ô đó, cuộn tới và hiện lời nhắc cạnh nút Lưu */
+  function baoThieu(o: "du_an" | "doi_tac", msg: string) {
+    setThieu(o);
+    setLoi(msg);
+    document.getElementById(`dh-${o}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
   const [dang, setDang] = useState(false);
   const [moNcc, setMoNcc] = useState<Partial<DoiTac> | null>(null);
   const [moSp, setMoSp] = useState<{ key: string; banDau: Partial<SanPham> & { dvt_ten?: string } } | null>(null);
@@ -267,8 +275,9 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
   async function luu() {
     if (!dau) return;
     setLoi(null);
-    if (laMoi && laMua && !dau.du_an_id) return setLoi("Chọn dự án thi công (bước 1)");
-    if (!dau.doi_tac_id) return setLoi(laMua ? "Chọn nhà cung cấp" : "Chọn khách hàng");
+    setThieu(null);
+    if (laMoi && laMua && !dau.du_an_id) return baoThieu("du_an", "Chưa chọn dự án thi công (bước 1)");
+    if (!dau.doi_tac_id) return baoThieu("doi_tac", laMua ? "Chưa chọn nhà cung cấp" : "Chưa chọn khách hàng");
     const chuaKhop = dong.filter((d) => !d.san_pham_id && d.goi_y);
     if (chuaKhop.length) return setLoi(`Còn ${chuaKhop.length} dòng từ ảnh chưa có trong danh mục sản phẩm. Bấm “Tạo SP” ở từng dòng.`);
     const hopLe = dong.filter((d) => d.san_pham_id);
@@ -291,8 +300,10 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
     if (error) return setLoi(loiDeHieu(error));
     taiLaiDem();
     baoDonDoi();
-    if (laMoi) setId(String(data)); // mở lại đúng đơn vừa lưu để xem số đơn, in phiếu
-    else setLanTai((n) => n + 1);
+    // lưu xong: đóng cửa sổ, báo đã lưu (danh sách đơn tự tải lại)
+    const so = laMoi ? (await supabase().from("don_hang").select("so_don").eq("id", Number(data)).maybeSingle()).data?.so_don : don?.so_don;
+    thongBao(laMoi ? `Đã lưu đơn ${so ?? "mới"}` : `Đã lưu thay đổi đơn ${so ?? ""}`);
+    onDong();
   }
 
   async function goiRpc(ten: string, args: Record<string, unknown>) {
@@ -368,7 +379,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
               {don && <TrangThaiPill t={don.trang_thai_hien_thi} />}
             </div>
             <div className="mt-0.5 text-xs text-slate-300">
-              {sua ? "Chọn dự án, mã đơn tự tăng theo ngày, tick chọn sản phẩm từ bảng giá danh mục." : (don?.trang_thai === "Mới" ? "Bạn chỉ có quyền xem đơn này." : "Đơn đã được tiếp nhận – chỉ xem.")}
+              {sua ? "Chọn dự án, mã đơn tự cấp số thứ tự tăng dần, tick chọn sản phẩm từ bảng giá danh mục." : (don?.trang_thai === "Mới" ? "Bạn chỉ có quyền xem đơn này." : "Đơn đã được tiếp nhận – chỉ xem.")}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -452,27 +463,47 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                 icon={HardHat}
                 required={laMua}
                 className="sm:col-span-2"
-                hint={kh ? <>Chủ đầu tư: <b className="text-slate-600">{kh.ten}</b></> : "Để tổng hợp chi phí vật tư theo công trình"}
+                hint={
+                  thieu === "du_an" ? <b className="text-red-600">Chọn dự án trước khi lưu đơn</b> : kh ? <>Chủ đầu tư: <b className="text-slate-600">{kh.ten}</b></> : "Để tổng hợp chi phí vật tư theo công trình"
+                }
               >
-                <Select value={dau.du_an_id ?? ""} disabled={!sua} onChange={(e) => setDau({ ...dau, du_an_id: e.target.value ? Number(e.target.value) : null })}>
+                <Select
+                  id="dh-du_an"
+                  value={dau.du_an_id ?? ""}
+                  disabled={!sua}
+                  className={cx(thieu === "du_an" && "border-red-400 ring-2 ring-red-100")}
+                  onChange={(e) => {
+                    setDau({ ...dau, du_an_id: e.target.value ? Number(e.target.value) : null });
+                    if (thieu === "du_an") { setThieu(null); setLoi(null); }
+                  }}
+                >
                   <option value="">— Chọn dự án / công trình —</option>
                   {dm.duAn.map((a) => <option key={a.id} value={a.id}>{a.ten_du_an} ({a.ma_du_an})</option>)}
                 </Select>
               </Field>
-              <Field label="2. Mã đơn hàng" required hint={don ? "Đã cấp khi lưu" : "Tự tăng theo ngày: 001, 002..."}>
+              <Field label="2. Mã đơn hàng" required hint={don ? "Đã cấp khi lưu" : "Ngày đặt + số thứ tự tăng dần"}>
                 <Input value={don?.so_don ?? soDonDuKien} readOnly className="border-amber-300 bg-amber-50 font-mono font-bold text-orange-600" />
               </Field>
               <Field label="Ngày đặt hàng" icon={CalendarDays} required>
                 <Input type="date" value={dau.ngay_dat} disabled={!sua} onChange={(e) => setDau({ ...dau, ngay_dat: e.target.value })} />
               </Field>
-              <Field label={laMua ? "Nhà cung cấp" : "Khách hàng"} icon={Store} required className="sm:col-span-2">
-                <div className="flex gap-2">
+              <Field
+                label={laMua ? "Nhà cung cấp" : "Khách hàng"}
+                icon={Store}
+                required
+                className="sm:col-span-2"
+                hint={thieu === "doi_tac" ? <b className="text-red-600">{laMua ? "Chọn nhà cung cấp trước khi lưu đơn" : "Chọn khách hàng trước khi lưu đơn"}</b> : undefined}
+              >
+                <div id="dh-doi_tac" className={cx("flex gap-2 rounded-lg", thieu === "doi_tac" && "ring-2 ring-red-300 ring-offset-1")}>
                   <Combobox
                     className="flex-1"
                     options={optDoiTac}
                     value={dau.doi_tac_id}
                     disabled={!sua}
-                    onChange={(v) => setDau({ ...dau, doi_tac_id: v ? Number(v) : null })}
+                    onChange={(v) => {
+                      setDau({ ...dau, doi_tac_id: v ? Number(v) : null });
+                      if (thieu === "doi_tac" && v) { setThieu(null); setLoi(null); }
+                    }}
                     placeholder={laMua ? "Gõ hoặc chọn nhà cung cấp..." : "Gõ hoặc chọn khách hàng..."}
                   />
                   {sua && (
@@ -715,7 +746,11 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
 
         {/* Thanh nút cuối cửa sổ */}
         <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
-          {sua && <span className="mr-auto text-xs text-slate-500">{dongHienThi.length} mặt hàng · Tổng <b className="text-navy-800">{fmtTien(tinh.hang + tinh.vat)} đ</b></span>}
+          {sua && loi ? (
+            <span className="mr-auto flex min-w-0 items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700">
+              <AlertTriangle size={14} className="shrink-0" /> <span className="truncate" title={loi}>{loi}</span>
+            </span>
+          ) : sua && <span className="mr-auto text-xs text-slate-500">{dongHienThi.length} mặt hàng · Tổng <b className="text-navy-800">{fmtTien(tinh.hang + tinh.vat)} đ</b></span>}
           <Button variant="outline" onClick={onDong}>Đóng</Button>
           {sua && <Button variant="green" onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : laMoi ? "Lưu đơn hàng" : "Lưu thay đổi"}</Button>}
         </div>
