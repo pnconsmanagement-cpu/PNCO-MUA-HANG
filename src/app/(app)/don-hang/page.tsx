@@ -136,7 +136,7 @@ export default function DonHangPage() {
           <CheckCircle2 size={13} /> Duyệt
         </button>
       )}
-      {x.trang_thai !== "Đã hủy" && ((x.trang_thai === "Mới" && cuaMinh(x)) || laPhuTrach) && (
+      {x.trang_thai === "Mới" && (cuaMinh(x) || laPhuTrach) && (
         <button
           onClick={() => huy(x)}
           className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
