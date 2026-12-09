@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Boxes, ClipboardList, DollarSign, TrendingUp } from "lucide-react";
+import { AlertTriangle, Boxes, ClipboardList, DollarSign, TrendingUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { cuoiThang, dauThang, fmtNgay, fmtSo, fmtTien } from "@/lib/format";
@@ -15,6 +15,9 @@ type Data = {
   chiTieuThang: number;
   soPhieuChi: number;
   tonThap: { ma_sp: string; ten_sp: string; dvt: string; ton: number; min: number }[];
+  /** đơn (trừ đơn hủy) có tick Có hợp đồng / trong đó chưa dán link */
+  coHopDong: number;
+  hdThieuLink: number;
 };
 
 export default function TongQuan() {
@@ -25,11 +28,13 @@ export default function TongQuan() {
   useEffect(() => {
     const db = supabase();
     (async () => {
-      const [gan, thang, ct, tk] = await Promise.all([
+      const [gan, thang, ct, tk, hd, hdThieu] = await Promise.all([
         db.from("v_don_hang").select("*").order("ngay_dat", { ascending: false }).order("so_don", { ascending: false }).limit(8),
         db.from("v_don_hang").select("*").gte("ngay_dat", dauThang()).lte("ngay_dat", cuoiThang()).neq("trang_thai", "Đã hủy"),
         db.from("chi_tieu").select("so_tien").gte("ngay", dauThang()).lte("ngay", cuoiThang()),
         db.from("v_ton_kho").select("*"),
+        db.from("don_hang").select("id", { count: "exact", head: true }).neq("trang_thai", "Đã hủy").eq("co_hop_dong", true),
+        db.from("don_hang").select("id", { count: "exact", head: true }).neq("trang_thai", "Đã hủy").eq("co_hop_dong", true).is("link_hop_dong", null),
       ]);
       const tong = new Map<string, { ma_sp: string; ten_sp: string; dvt: string; ton: number; min: number }>();
       for (const r of (tk.data ?? []) as TonKho[]) {
@@ -42,6 +47,8 @@ export default function TongQuan() {
         donThang: (thang.data ?? []) as DonHangView[],
         chiTieuThang: (ct.data ?? []).reduce((s, r) => s + Number(r.so_tien), 0),
         soPhieuChi: ct.data?.length ?? 0,
+        coHopDong: hd.count ?? 0,
+        hdThieuLink: hdThieu.count ?? 0,
         tonThap: [...tong.values()].filter((x) => x.min > 0 && x.ton < x.min).sort((a, b) => a.ton / a.min - b.ton / b.min),
       });
     })();
@@ -64,20 +71,40 @@ export default function TongQuan() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
-          title="Đơn đang trình Đơn hàng chờ & đang xử lý đã duyệt"
-          icon={ClipboardList}
-          mau="red"
-          value={demMenu.don_moi ?? 0}
-          phu={`/ ${demMenu.don_tong ?? 0}`}
-          badge={demMenu.don_moi ? "Cần xử lý" : undefined}
-          left={
-            <Link href="/don-hang?tt=Mới" className="font-semibold text-red-600 hover:underline">
+        <Card className="flex flex-col p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">Tổng số đơn hàng</div>
+            <ClipboardList size={18} className="shrink-0 text-slate-400" />
+          </div>
+          <Link href="/don-hang" className="so mt-2 text-[26px] font-bold leading-tight text-slate-900 hover:underline">
+            {demMenu.don_tong ?? 0}
+            <span className="ml-1.5 font-sans text-base font-medium text-slate-400">đơn</span>
+          </Link>
+          <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+            <div className="rounded-lg bg-blue-50 px-2.5 py-1.5 ring-1 ring-blue-100">
+              <div className="text-slate-500">Có hợp đồng</div>
+              <b className="so text-base text-blue-700">{d.coHopDong}</b>
+            </div>
+            <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 ring-1 ring-slate-200">
+              <div className="text-slate-500">Không hợp đồng</div>
+              <b className="so text-base text-slate-700">{Math.max(0, (demMenu.don_tong ?? 0) - d.coHopDong)}</b>
+            </div>
+          </div>
+          {d.hdThieuLink > 0 && (
+            <Link
+              href="/don-hang?hd=thieu"
+              className="mt-2 flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-100"
+            >
+              <AlertTriangle size={14} className="shrink-0" /> {d.hdThieuLink} đơn có hợp đồng chưa có link. Bấm để bổ sung →
+            </Link>
+          )}
+          <div className="mt-auto flex items-end justify-between gap-2 pt-3 text-xs text-slate-500">
+            <Link href="/don-hang?tt=Mới" className={demMenu.don_moi ? "font-semibold text-red-600 hover:underline" : "hover:underline"}>
               {demMenu.don_moi ?? 0} đơn đang trình
             </Link>
-          }
-          right={<Link href="/don-hang?tt=Đang xử lý" className="hover:underline">{demMenu.don_dang ?? 0} đã duyệt chờ giao</Link>}
-        />
+            <Link href="/don-hang?tt=Đang xử lý" className="text-right hover:underline">{demMenu.don_dang ?? 0} đã duyệt chờ giao</Link>
+          </div>
+        </Card>
         <KpiCard
           title={`Chi phí mua hàng & site T${thang}`}
           icon={DollarSign}

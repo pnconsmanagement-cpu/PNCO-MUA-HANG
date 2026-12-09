@@ -33,10 +33,18 @@ export default function DonHangPage() {
   const [loi, setLoi] = useState<string | null>(null);
   const [tiepNhan, setTiepNhan] = useState<DonHangView | null>(null);
   const [ngayGiao, setNgayGiao] = useState(homNay());
+  const [thieuLink, setThieuLink] = useState(false); // lọc đơn có hợp đồng nhưng chưa dán link (từ trang Tổng quan)
 
   useEffect(() => {
     if (!q) return;
     if (q.get("tt")) setTt(q.get("tt")!);
+    if (q.get("hd") === "thieu") {
+      // xem hết các đơn thiếu link, không giới hạn tháng
+      setThieuLink(true);
+      setTab("");
+      setTuNgay("2000-01-01");
+      setDenNgay("2100-12-31");
+    }
     if (q.get("loai") === "ban") setTab("Bán hàng");
     if (window.innerWidth < 768) setChe("the");
   }, [q]);
@@ -55,10 +63,11 @@ export default function DonHangPage() {
     if (nv) r = r.eq("nguoi_lap_id", nv);
     if (tt) r = r.eq("trang_thai_hien_thi", tt);
     if (duAn) r = r.eq("du_an_id", duAn);
+    if (thieuLink) r = r.eq("co_hop_dong", true).is("link_hop_dong", null).neq("trang_thai", "Đã hủy");
     const { data, error } = await r.limit(2000);
     if (error) setLoi(loiDeHieu(error));
     setRows((data ?? []) as DonHangView[]);
-  }, [tab, tuNgay, denNgay, nv, tt, duAn]);
+  }, [tab, tuNgay, denNgay, nv, tt, duAn, thieuLink]);
 
   useEffect(() => {
     if (!q) return;
@@ -249,6 +258,15 @@ export default function DonHangPage() {
               {l}
             </button>
           ))}
+          {thieuLink && (
+            <button
+              onClick={() => { setThieuLink(false); setTuNgay(dauThang()); setDenNgay(cuoiThang()); }}
+              className="rounded-full border border-amber-400 bg-amber-50 px-2.5 py-1 font-semibold text-amber-700 hover:bg-amber-100"
+              title="Bỏ lọc"
+            >
+              Đang lọc: đơn có HĐ chưa có link ✕
+            </button>
+          )}
           <span className="ml-auto self-center text-slate-500 max-md:w-full max-md:text-right">
             Tổng (trừ đơn hủy): <b className="so text-slate-800">{fmtTien(tong)} đ</b>
           </span>
