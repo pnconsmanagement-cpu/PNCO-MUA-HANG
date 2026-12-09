@@ -102,6 +102,13 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
   const [tim, setTim] = useState("");
   const [vatChung, setVatChung] = useState("10");
   const [locNhom, setLocNhom] = useState("");
+  // đơn đã có: thu gọn bảng chọn, chỉ hiện các mục đã đặt (bấm "Thêm / bỏ sản phẩm" để mở)
+  const [moChon, setMoChon] = useState(laMoi);
+  const [moChonCho, setMoChonCho] = useState(id);
+  if (moChonCho !== id) {
+    setMoChonCho(id);
+    setMoChon(laMoi);
+  }
   const [chiNcc, setChiNcc] = useState(true); // mặc định: đơn mua đã chọn NCC thì chỉ hiện SP của NCC đó
   const [tonKho, setTonKho] = useState<Record<string, number>>({});
 
@@ -537,7 +544,17 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
           </FormSection>
 
           {/* Bảng tick chọn vật tư */}
-          {sua && (
+          {sua && !moChon && (
+            <section className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50/60 px-3 py-3 md:px-4">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-100 text-sky-600"><Package size={16} /></span>
+              <span className="text-[12px] font-bold uppercase tracking-wide text-navy-800">Mục chọn danh sách {laMua ? "mua" : "bán"} hàng</span>
+              <span className="text-xs text-slate-500">Đang hiện các mục đã đặt bên dưới.</span>
+              <Button size="sm" variant="outline" className="border-sky-300 text-sky-700 md:ml-auto" onClick={() => setMoChon(true)}>
+                <Plus size={14} /> Thêm / bỏ sản phẩm
+              </Button>
+            </section>
+          )}
+          {sua && moChon && (
             <section className="overflow-hidden rounded-xl border border-sky-200 bg-white">
               <div className="flex flex-wrap items-center gap-2 border-b border-sky-100 bg-sky-50/60 px-3 py-3 md:px-4">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-100 text-sky-600"><Package size={16} /></span>
@@ -555,6 +572,11 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                   <Button size="sm" variant="outline" onClick={() => setMoSp({ key: "", banDau: { ncc_mac_dinh_id: laMua ? dau.doi_tac_id : null } })}>
                     <Plus size={14} /> SP mới
                   </Button>
+                  {!laMoi && (
+                    <Button size="sm" variant="outline" onClick={() => setMoChon(false)}>
+                      <X size={14} /> Thu gọn
+                    </Button>
+                  )}
                 </div>
               </div>
               <div className="flex flex-wrap gap-2 px-3 py-3 md:px-4">
