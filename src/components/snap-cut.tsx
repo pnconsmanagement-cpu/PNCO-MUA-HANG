@@ -3,26 +3,52 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { Crop, Maximize, Scissors, X } from "lucide-react";
-import { Button, cx } from "./ui";
+import { Button } from "./ui";
 
 /** Trình duyệt có cho chụp màn hình không (máy tính: Chrome/Edge/Firefox/Safari mới; điện thoại: không) */
 export function coTheChupManHinh() {
   return typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia;
 }
 
-/** Xin chụp màn hình / cửa sổ / tab, lấy 1 khung hình rồi tắt chia sẻ ngay */
+/**
+ * Xin chụp màn hình / cửa sổ / tab, lấy 1 khung hình rồi tắt chia sẻ ngay.
+ * Giữ nguyên tab app (không nhảy sang cửa sổ được chia sẻ) để màn hình cắt hiện ngay trước mắt.
+ */
 async function chupManHinh(): Promise<{ url: string; w: number; h: number }> {
-  const stream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: "never" } as MediaTrackConstraints, audio: false });
+  type CC = { setFocusBehavior?: (b: string) => void };
+  const W = window as unknown as { CaptureController?: new () => CC };
+  const controller = W.CaptureController ? new W.CaptureController() : undefined;
+  const opts = {
+    video: { displaySurface: "monitor", cursor: "never" },
+    audio: false,
+    selfBrowserSurface: "include",
+    monitorTypeSurfaces: "include",
+    surfaceSwitching: "exclude",
+    ...(controller ? { controller } : {}),
+  } as DisplayMediaStreamOptions;
+  const stream = await navigator.mediaDevices.getDisplayMedia(opts);
+  // Chrome/Edge: không chuyển sang cửa sổ/tab vừa chọn, ở lại app để cắt
+  try {
+    controller?.setFocusBehavior?.("no-focus-change");
+  } catch {
+    /* trình duyệt cũ: bỏ qua */
+  }
   try {
     const video = document.createElement("video");
     video.srcObject = stream;
     video.muted = true;
     video.playsInline = true;
-    await video.play();
-    // đợi vài khung để hình ổn định (tránh khung đen đầu tiên)
-    await new Promise((r) => setTimeout(r, 350));
+    await Promise.race([
+      video.play(),
+      new Promise((_, loi) => setTimeout(() => loi(new Error("Không nhận được hình từ màn hình đã chọn")), 5000)),
+    ]);
+    // đợi có khung hình thật (tránh khung đen / kích thước 0)
+    const batDau = Date.now();
+    while ((!video.videoWidth || video.readyState < 2) && Date.now() - batDau < 3000) await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 250));
     const w = video.videoWidth;
     const h = video.videoHeight;
+    if (!w || !h) throw new Error("Không nhận được hình từ màn hình đã chọn");
     const c = document.createElement("canvas");
     c.width = w;
     c.height = h;
@@ -30,6 +56,7 @@ async function chupManHinh(): Promise<{ url: string; w: number; h: number }> {
     return { url: c.toDataURL("image/png"), w, h };
   } finally {
     stream.getTracks().forEach((t) => t.stop());
+    window.focus();
   }
 }
 
@@ -72,6 +99,7 @@ export function NutSnapCut({
   const [hoTro, setHoTro] = useState(false);
   const [anh, setAnh] = useState<{ url: string; w: number; h: number } | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
+  const [dangChup, setDangChup] = useState(false);
 
   useEffect(() => {
     setHoTro(coTheChupManHinh());
@@ -81,11 +109,21 @@ export function NutSnapCut({
 
   async function batDau() {
     setLoi(null);
+    setDangChup(true);
+    const t0 = Date.now();
     try {
       setAnh(await chupManHinh());
     } catch (e) {
       const ten = (e as Error).name;
-      if (ten !== "NotAllowedError" && ten !== "AbortError") setLoi("Không chụp được màn hình: " + (e as Error).message);
+      // Bấm "Hủy" ở hộp chọn màn hình: không báo lỗi
+      if ((ten === "NotAllowedError" || ten === "AbortError") && Date.now() - t0 > 600) return;
+      setLoi(
+        ten === "NotAllowedError"
+          ? "Trình duyệt đang chặn chụp màn hình cho trang này."
+          : "Không chụp được màn hình: " + ((e as Error).message || ten),
+      );
+    } finally {
+      setDangChup(false);
     }
   }
 
@@ -94,14 +132,22 @@ export function NutSnapCut({
       <Button
         type="button"
         size={size}
-        variant="outline"
-        className={cx("border-orange-300 bg-orange-50 text-orange-700 hover:bg-orange-100", className)}
+        variant="orange"
+        className={className}
         onClick={batDau}
-        title="Chụp màn hình / cửa sổ khác rồi khoanh vùng cần cắt"
+        disabled={dangChup}
+        title="Chụp màn hình rồi kéo chuột khoanh vùng cần cắt (giống Snipping Tool)"
       >
-        <Scissors size={14} /> {label}
+        <Scissors size={14} /> {dangChup ? "Đang chụp..." : label}
       </Button>
-      {loi && <span className="text-xs text-red-600">{loi}</span>}
+      {loi && (
+        <div className="basis-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-left text-xs text-red-700">
+          <b>{loi}</b> Cách khác nhanh tương tự: bấm <kbd className="rounded border bg-white px-1 font-mono">Win</kbd> +{" "}
+          <kbd className="rounded border bg-white px-1 font-mono">Shift</kbd> + <kbd className="rounded border bg-white px-1 font-mono">S</kbd> để cắt
+          vùng màn hình, rồi bấm <kbd className="rounded border bg-white px-1 font-mono">Ctrl</kbd> +{" "}
+          <kbd className="rounded border bg-white px-1 font-mono">V</kbd> vào form.
+        </div>
+      )}
       {anh &&
         createPortal(
           <KhungCat

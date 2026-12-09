@@ -382,6 +382,23 @@ export function SanPhamForm({
               {nhomCon.map((n) => <option key={n.id} value={n.id}>{n.ten}</option>)}
             </Select>
           </Field>
+          <div className="grid grid-cols-1 gap-3 sm:col-span-3 sm:grid-cols-2">
+            <Field label="Nhà cung cấp" icon={Store}>
+              <Combobox options={nccOpts} value={f.ncc_mac_dinh_id} onChange={(v) => set("ncc_mac_dinh_id", v ? Number(v) : null)} placeholder="Gõ hoặc chọn từ bảng nhà cung cấp..." />
+            </Field>
+            <Field label="Thương hiệu / hãng (nhóm con 2)" icon={Factory} hint={f.nhom_con_id ? "Gõ tên mới để thêm vào danh mục" : "Chọn hạng mục (nhóm con) trước"}>
+              <Input
+                list="ds-nhom-con-2"
+                value={f.con2_ten ?? ""}
+                disabled={!f.nhom_con_id}
+                placeholder="VD: CADIVI, Schneider, Viking, Tyco..."
+                onChange={(e) => set("con2_ten", e.target.value)}
+              />
+              <datalist id="ds-nhom-con-2">
+                {dm.nhomCon2.filter((h) => h.nhom_con_id === f.nhom_con_id && h.hoat_dong).map((h) => <option key={h.id} value={h.ten} />)}
+              </datalist>
+            </Field>
+          </div>
           <Field label="Tên sản phẩm / vật tư" required className="sm:col-span-3">
             <Input value={f.ten_sp ?? ""} onChange={(e) => set("ten_sp", e.target.value)} placeholder="VD: Ắc quy khô 12V 7.2Ah / Đầu phun Sprinkler Tyco / Cáp đồng CADIVI..." />
           </Field>
@@ -413,25 +430,6 @@ export function SanPhamForm({
           </div>
         </FormSection>
 
-        <FormSection tone="white">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Nhà cung cấp" icon={Store}>
-              <Combobox options={nccOpts} value={f.ncc_mac_dinh_id} onChange={(v) => set("ncc_mac_dinh_id", v ? Number(v) : null)} placeholder="Gõ hoặc chọn từ bảng nhà cung cấp..." />
-            </Field>
-            <Field label="Thương hiệu / hãng (nhóm con 2)" icon={Factory} hint={f.nhom_con_id ? "Gõ tên mới để thêm vào danh mục" : "Chọn hạng mục (nhóm con) trước"}>
-              <Input
-                list="ds-nhom-con-2"
-                value={f.con2_ten ?? ""}
-                disabled={!f.nhom_con_id}
-                placeholder="VD: CADIVI, Schneider, Viking, Tyco..."
-                onChange={(e) => set("con2_ten", e.target.value)}
-              />
-              <datalist id="ds-nhom-con-2">
-                {dm.nhomCon2.filter((h) => h.nhom_con_id === f.nhom_con_id && h.hoat_dong).map((h) => <option key={h.id} value={h.ten} />)}
-              </datalist>
-            </Field>
-          </div>
-        </FormSection>
 
         <FormSection tone="green" title="Đơn giá" icon={CircleDollarSign} note="VNĐ, chưa gồm VAT">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
