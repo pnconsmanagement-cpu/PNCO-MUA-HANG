@@ -25,7 +25,7 @@ import {
   User,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
-import { loiDeHieu } from "@/lib/format";
+import { boDau, loiDeHieu } from "@/lib/format";
 import type { DoiTac, KetQuaAi, LoaiDoiTac, SanPham } from "@/lib/types";
 import { useApp } from "./app-context";
 import { Combobox } from "./combobox";
@@ -226,6 +226,26 @@ export async function layDvtId(ten: string, ds: { id: number; ten: string }[]): 
   return data.id;
 }
 
+/** Tìm NCC trong danh mục theo kết quả AI đọc ảnh: khớp MST trước, không có thì khớp tên (bỏ dấu, bỏ "công ty / TNHH...") */
+export function timNcc(n: { ten: string | null; mst: string | null } | null | undefined, ds: { id: number; ten: string; mst: string | null; loai?: string }[]) {
+  if (!n) return undefined;
+  const so = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
+  const mst = so(n.mst);
+  if (mst) {
+    const r = ds.find((d) => so(d.mst) === mst);
+    if (r) return r.id;
+  }
+  const gon = (v: string | null | undefined) =>
+    boDau(v)
+      .replace(/\b(cong ty|cty|tnhh|co phan|cp|mtv|mot thanh vien|tm|dv|thuong mai|dich vu|san xuat|sx|va)\b/g, " ")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  const t = gon(n.ten);
+  if (t.length < 3) return undefined;
+  const ncc = ds.filter((d) => d.loai !== "Khách hàng");
+  return (ncc.find((d) => gon(d.ten) === t) ?? ncc.find((d) => { const g = gon(d.ten); return g.length >= 3 && (g.includes(t) || t.includes(g)); }))?.id;
+}
+
 export function nhomTheoTen(ten: string | null, ds: { id: number; ten: string }[]) {
   if (!ten) return undefined;
   const t = ten.toLowerCase();
@@ -359,7 +379,7 @@ export function SanPhamForm({
                   dvt_ten: sp.dvt ?? x.dvt_ten,
                   gia_nhap_gan_nhat: sp.don_gia ?? x.gia_nhap_gan_nhat,
                   nhom_hang_id: nhomTheoTen(sp.nhom_goi_y, dm.nhomHang) ?? x.nhom_hang_id,
-                  ncc_mac_dinh_id: dm.doiTac.find((d) => kq.ncc?.mst && d.mst === kq.ncc.mst)?.id ?? x.ncc_mac_dinh_id,
+                  ncc_mac_dinh_id: timNcc(kq.ncc, dm.doiTac) ?? x.ncc_mac_dinh_id,
                   nguon: "anh",
                   anh_chung_tu_id: anhId,
                 }));
@@ -385,7 +405,7 @@ export function SanPhamForm({
             </Select>
           </Field>
           <div className="grid grid-cols-1 gap-3 sm:col-span-3 sm:grid-cols-2">
-            <Field label="Nhà cung cấp" icon={Store}>
+            <Field label="Nhà cung cấp" icon={Store} hint={!f.ncc_mac_dinh_id && <span className="font-semibold text-orange-600">Chưa chọn nhà cung cấp</span>}>
               <Combobox options={nccOpts} value={f.ncc_mac_dinh_id} onChange={(v) => set("ncc_mac_dinh_id", v ? Number(v) : null)} placeholder="Gõ hoặc chọn từ bảng nhà cung cấp..." />
             </Field>
             <Field label="Thương hiệu / hãng (nhóm con 2)" icon={Factory} hint={f.nhom_con_id ? "Gõ tên mới để thêm vào danh mục" : "Chọn hạng mục (nhóm con) trước"}>
