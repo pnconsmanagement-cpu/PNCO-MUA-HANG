@@ -4,9 +4,10 @@ import Link from "next/link";
 import { AlertTriangle, Boxes, ClipboardList, DollarSign, Filter, TrendingUp, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
-import { cuoiThang, dauThang, fmtNgay, fmtSo, fmtTien } from "@/lib/format";
+import { cuoiThang, dauThang, fmtNgay, fmtTien } from "@/lib/format";
 import type { DonHangView, TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
+import { MUC_CAN_HOP_DONG } from "@/components/don-hang-form";
 import { Card, cx, Empty, Input, KpiCard, Loading, SectionHeader, Select, Table, Td, Th, TrangThaiPill } from "@/components/ui";
 
 type Data = {
@@ -90,7 +91,10 @@ export default function TongQuan() {
   const ban = conHieuLuc.filter((x) => x.hang_muc === "Bán hàng");
   const tienMua = mua.reduce((s, x) => s + Number(x.tong_thanh_toan), 0);
   const tienBan = ban.reduce((s, x) => s + Number(x.tong_thanh_toan), 0);
-  const coHopDong = conHieuLuc.filter((x) => x.co_hop_dong).length;
+  // chỉ đơn trên 20 triệu mới thuộc diện cần hợp đồng
+  const donLon = conHieuLuc.filter((x) => Number(x.tong_thanh_toan) > MUC_CAN_HOP_DONG);
+  const coHopDong = donLon.filter((x) => x.co_hop_dong).length;
+  const chuaHopDong = donLon.length - coHopDong;
   const dangTrinh = conHieuLuc.filter((x) => x.trang_thai_hien_thi === "Mới").length;
   const choGiao = conHieuLuc.filter((x) => x.trang_thai_hien_thi === "Đang xử lý").length;
 
@@ -125,9 +129,9 @@ export default function TongQuan() {
           )}
           <div className="mt-auto flex items-end justify-between gap-2 pt-3 text-xs text-slate-500">
             <span>
-              Có hợp đồng + Không hợp đồng
+              Đơn trên 20 triệu: {donLon.length}
               <br />
-              <span className="so text-[11px]">Có HĐ: {coHopDong} | Không HĐ: {conHieuLuc.length - coHopDong}</span>
+              <span className="so text-[11px]">Có HĐ: {coHopDong} | <span className={chuaHopDong ? "font-semibold text-amber-600" : undefined}>Chưa HĐ: {chuaHopDong}</span></span>
             </span>
             <span className="text-right">
               <Link href="/don-hang?tt=Mới" className={dangTrinh ? "font-semibold text-red-600 hover:underline" : "hover:underline"}>
@@ -224,8 +228,8 @@ export default function TongQuan() {
       </Card>
 
       {!d ? null : (
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+      <div>
+        <Card>
           <SectionHeader title="Đơn hàng trong kỳ" count={d.don.length} donVi="đơn">
             <Link href="/don-hang" className="text-sm font-medium text-blue-600">Tất cả đơn →</Link>
           </SectionHeader>
@@ -272,29 +276,6 @@ export default function TongQuan() {
           )}
         </Card>
 
-        <Card>
-          <SectionHeader title="Sắp hết hàng" count={d.tonThap.length} donVi="mặt hàng" />
-          {d.tonThap.length === 0 ? (
-            <Empty>Không có mặt hàng nào dưới mức tồn tối thiểu.</Empty>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {d.tonThap.slice(0, 10).map((x) => (
-                <li key={x.ma_sp} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm">
-                  <div className="min-w-0">
-                    <div className="truncate font-medium">{x.ten_sp}</div>
-                    <div className="text-xs text-slate-500">{x.ma_sp}</div>
-                  </div>
-                  <div className="text-right">
-                    <div className={x.ton <= 0 ? "so font-bold text-red-600" : "so font-bold text-orange-600"}>
-                      {fmtSo(x.ton)} {x.dvt}
-                    </div>
-                    <div className="text-xs text-slate-400">tối thiểu {fmtSo(x.min)}</div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
       </div>
       )}
     </div>
