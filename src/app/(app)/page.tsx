@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AlertTriangle, Boxes, ClipboardList, DollarSign, Filter, TrendingUp, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
-import { cuoiThang, dauThang, fmtNgay, fmtSo, fmtTien } from "@/lib/format";
+import { cuoiThang, dauThang, fmtNgay, fmtTien } from "@/lib/format";
 import type { DonHangView, TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { Card, cx, Empty, Input, KpiCard, Loading, SectionHeader, Select, Table, Td, Th, TrangThaiPill } from "@/components/ui";
@@ -224,8 +224,8 @@ export default function TongQuan() {
       </Card>
 
       {!d ? null : (
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+      <div>
+        <Card>
           <SectionHeader title="Đơn hàng trong kỳ" count={d.don.length} donVi="đơn">
             <Link href="/don-hang" className="text-sm font-medium text-blue-600">Tất cả đơn →</Link>
           </SectionHeader>
@@ -272,29 +272,6 @@ export default function TongQuan() {
           )}
         </Card>
 
-        <Card>
-          <SectionHeader title="Sắp hết hàng" count={d.tonThap.length} donVi="mặt hàng" />
-          {d.tonThap.length === 0 ? (
-            <Empty>Không có mặt hàng nào dưới mức tồn tối thiểu.</Empty>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {d.tonThap.slice(0, 10).map((x) => (
-                <li key={x.ma_sp} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm">
-                  <div className="min-w-0">
-                    <div className="truncate font-medium">{x.ten_sp}</div>
-                    <div className="text-xs text-slate-500">{x.ma_sp}</div>
-                  </div>
-                  <div className="text-right">
-                    <div className={x.ton <= 0 ? "so font-bold text-red-600" : "so font-bold text-orange-600"}>
-                      {fmtSo(x.ton)} {x.dvt}
-                    </div>
-                    <div className="text-xs text-slate-400">tối thiểu {fmtSo(x.min)}</div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
       </div>
       )}
     </div>
