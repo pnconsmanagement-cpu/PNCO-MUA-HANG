@@ -206,7 +206,7 @@ export function DoiTacForm({
 type SanPhamNhap = Partial<SanPham> & { dvt_ten?: string; con2_ten?: string; anh_chung_tu_id?: number | null };
 
 /** Tìm id nhóm con 2 (nhà sản xuất) theo tên trong 1 nhóm con 1; chưa có thì thêm mới. Bỏ trống → null */
-export async function layNhomCon2Id(ten: string | undefined, nhomConId: number | null | undefined, ds: { id: number; ten: string; nhom_con_id: number }[]): Promise<number | null> {
+async function layNhomCon2Id(ten: string | undefined, nhomConId: number | null | undefined, ds: { id: number; ten: string; nhom_con_id: number }[]): Promise<number | null> {
   const t = (ten ?? "").trim();
   if (!t || !nhomConId) return null;
   const co = ds.find((d) => d.nhom_con_id === nhomConId && d.ten.toLowerCase() === t.toLowerCase());

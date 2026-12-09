@@ -6,7 +6,7 @@ import { Crop, Maximize, Scissors, X } from "lucide-react";
 import { Button } from "./ui";
 
 /** Trình duyệt có cho chụp màn hình không (máy tính: Chrome/Edge/Firefox/Safari mới; điện thoại: không) */
-export function coTheChupManHinh() {
+function coTheChupManHinh() {
   return typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia;
 }
 

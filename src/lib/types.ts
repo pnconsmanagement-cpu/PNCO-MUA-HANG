@@ -72,7 +72,7 @@ export type SanPham = {
 };
 
 export type HangMucDon = "Mua hàng" | "Bán hàng";
-export type TrangThaiHienThi = "Mới" | "Đang xử lý" | "Đã giao" | "Đã hủy";
+type TrangThaiHienThi = "Mới" | "Đang xử lý" | "Đã giao" | "Đã hủy";
 
 export type DonHangView = {
   id: number;
@@ -100,15 +100,6 @@ export type DonHangView = {
   tien_hang: number;
   tien_vat: number;
   tong_thanh_toan: number;
-};
-
-export type ChiTietDon = {
-  id?: number;
-  san_pham_id: number;
-  so_luong: number;
-  don_gia: number;
-  vat_pct: number;
-  ghi_chu: string | null;
 };
 
 export type TonKho = {

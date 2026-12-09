@@ -202,7 +202,7 @@ export function Pill({ color = "gray", children }: { color?: PillColor; children
 }
 
 /** Tên hiển thị của trạng thái đơn: "Mới" = Đang trình (chờ duyệt), "Đang xử lý" = Đã duyệt (chờ giao) */
-export const TEN_TRANG_THAI: Record<string, string> = { "Mới": "Đang trình", "Đang xử lý": "Đã duyệt" };
+const TEN_TRANG_THAI: Record<string, string> = { "Mới": "Đang trình", "Đang xử lý": "Đã duyệt" };
 export const tenTrangThai = (t: string) => TEN_TRANG_THAI[t] ?? t;
 
 export function TrangThaiPill({ t }: { t: string }) {
@@ -211,7 +211,7 @@ export function TrangThaiPill({ t }: { t: string }) {
 }
 
 /** Đỏ tròn: số việc cần xử lý / số dòng */
-export function SoDo({ n, nhat }: { n?: number; nhat?: boolean }) {
+function SoDo({ n, nhat }: { n?: number; nhat?: boolean }) {
   if (!n) return null;
   return (
     <span className={cx("inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold", nhat ? "bg-slate-200 text-slate-600" : "bg-red-600 text-white")}>
@@ -360,7 +360,7 @@ export function ViewToggle({ mode, onChange }: { mode: "the" | "bang"; onChange:
   );
 }
 
-export type TabItem<K extends string> = { key: K; label: string; icon?: LucideIcon; count?: number };
+type TabItem<K extends string> = { key: K; label: string; icon?: LucideIcon; count?: number };
 
 /** Thanh tab trắng: chữ in hoa đậm, icon, số đỏ; tab đang chọn chữ xanh + gạch chân */
 export function TabBar<K extends string>({ items, value, onChange }: { items: TabItem<K>[]; value: K; onChange: (k: K) => void }) {

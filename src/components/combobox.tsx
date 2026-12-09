@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cx } from "./ui";
 
-export type Opt = { value: string | number; label: string; sub?: string };
+type Opt = { value: string | number; label: string; sub?: string };
 
 /** Ô chọn có tìm kiếm (dùng cho danh sách dài: sản phẩm, đối tác) */
 export function Combobox({
