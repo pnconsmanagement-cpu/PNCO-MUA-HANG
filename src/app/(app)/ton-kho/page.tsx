@@ -1,19 +1,23 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FileDown, ImageIcon } from "lucide-react";
+import { FileDown, ImageIcon, Pencil } from "lucide-react";
+import { thongBao } from "@/components/thong-bao";
 import { supabase } from "@/lib/supabase/client";
-import { fmtSo, boDau } from "@/lib/format";
+import { boDau, fmtSo, loiDeHieu } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
 import { useQueryParams } from "@/lib/use-query";
 import type { TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
-import { Button, Card, Empty, Input, Loading, Pill, SectionHeader, Select, Table, Td, Th } from "@/components/ui";
+import { Button, Card, Empty, ErrorBox, Field, Input, Loading, Modal, Pill, SectionHeader, Select, Table, Td, Th } from "@/components/ui";
 
 type Dong = { ma_sp: string; ten_sp: string; nhom_hang: string; nhom_con: string | null; dvt: string; theoKho: Record<string, number>; tong: number; cho: number; min: number };
 
 export default function TonKhoPage() {
-  const { dm } = useApp();
+  const { dm, laAdmin } = useApp();
+  const duocSua = laAdmin; // chỉ admin sửa thẳng số tồn; nhân viên giảm tồn bằng phiếu xuất
+  const [lanTai, setLanTai] = useState(0);
+  const [sua, setSua] = useState<Dong | null>(null);
   const q = useQueryParams();
   const [rows, setRows] = useState<TonKho[] | null>(null);
   const [tim, setTim] = useState("");
@@ -21,6 +25,7 @@ export default function TonKhoPage() {
   const [chiThap, setChiThap] = useState(false);
   const [caKhongTon, setCaKhongTon] = useState(false);
   const [anh, setAnh] = useState<Record<string, string | null>>({});
+  const [spId, setSpId] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (q?.get("thap")) setChiThap(true);
@@ -30,9 +35,13 @@ export default function TonKhoPage() {
     supabase().from("v_ton_kho").select("*").order("ma_sp").then(({ data }) => setRows((data ?? []) as TonKho[]));
     supabase()
       .from("san_pham")
-      .select("ma_sp, hinh_anh")
-      .then(({ data }) => setAnh(Object.fromEntries((data ?? []).map((x: { ma_sp: string; hinh_anh: string | null }) => [x.ma_sp, x.hinh_anh]))));
-  }, []);
+      .select("id, ma_sp, hinh_anh")
+      .then(({ data }) => {
+        const ds = (data ?? []) as { id: number; ma_sp: string; hinh_anh: string | null }[];
+        setAnh(Object.fromEntries(ds.map((x) => [x.ma_sp, x.hinh_anh])));
+        setSpId(Object.fromEntries(ds.map((x) => [x.ma_sp, x.id])));
+      });
+  }, [lanTai]);
 
   const khoMa = dm.kho.map((k) => k.ma);
 
@@ -119,6 +128,7 @@ export default function TonKhoPage() {
               <Th className="text-right">Sắp về / giao</Th>
               <Th className="text-right">Tối thiểu</Th>
               <Th>Tình trạng</Th>
+              {duocSua && <Th className="w-12" />}
             </tr>
           </thead>
           <tbody>
@@ -136,12 +146,93 @@ export default function TonKhoPage() {
                 </Td>
                 <Td className="so text-right">{fmtSo(x.min)}</Td>
                 <Td>{trangThai(x)}</Td>
+                {duocSua && (
+                  <Td>
+                    <button onClick={() => setSua(x)} className="rounded-md p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-600" title="Sửa số lượng tồn">
+                      <Pencil size={15} />
+                    </button>
+                  </Td>
+                )}
               </tr>
             ))}
           </tbody>
         </Table>
       )}
+      {sua && (
+        <SuaTon
+          dong={sua}
+          spId={spId[sua.ma_sp]}
+          onClose={() => setSua(null)}
+          onSaved={() => {
+            setSua(null);
+            setLanTai((n) => n + 1);
+          }}
+        />
+      )}
     </Card>
+  );
+}
+
+/** Cửa sổ sửa số lượng tồn (chỉ admin): nhập số thực tế từng vị trí, app đặt tồn đúng bằng số đó */
+function SuaTon({ dong, spId, onClose, onSaved }: { dong: Dong; spId?: number; onClose: () => void; onSaved: () => void }) {
+  const { dm } = useApp();
+  const [so, setSo] = useState<Record<string, string>>(() => Object.fromEntries(dm.kho.map((k) => [k.ma, String(dong.theoKho[k.ma] ?? 0)])));
+  const [loi, setLoi] = useState<string | null>(null);
+  const [dang, setDang] = useState(false);
+
+  const doi = dm.kho.filter((k) => Number(so[k.ma] || 0) !== Number(dong.theoKho[k.ma] ?? 0));
+
+  async function luu() {
+    setLoi(null);
+    if (!spId) return setLoi("Không tìm thấy vật tư");
+    if (!doi.length) return setLoi("Chưa thay đổi số lượng nào");
+    if (doi.some((k) => !(Number(so[k.ma]) >= 0) || so[k.ma] === "")) return setLoi("Số lượng phải từ 0 trở lên");
+    setDang(true);
+    for (const k of doi) {
+      const { error } = await supabase().rpc("dieu_chinh_ton", { p_san_pham_id: spId, p_vi_tri_kho_id: k.id, p_ton_moi: Number(so[k.ma]) });
+      if (error) {
+        setDang(false);
+        return setLoi(/dieu_chinh_ton/.test(error.message) && /function|find/i.test(error.message) ? "Chưa bật chức năng sửa tồn. Hãy chạy file nâng cấp 07-dieu-chinh-ton.sql trong Supabase." : loiDeHieu(error));
+      }
+    }
+    setDang(false);
+    thongBao(`Đã cập nhật tồn ${dong.ma_sp}`);
+    onSaved();
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Sửa số lượng tồn"
+      ma={dong.ma_sp}
+      icon={Pencil}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>Đóng</Button>
+          <Button variant="green" onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : "Lưu số tồn"}</Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm">
+          <b className="text-navy-800">{dong.ten_sp}</b>
+          <div className="text-xs text-slate-500">ĐVT: {dong.dvt} · Nhập số lượng thực tế đang có ở từng nơi.</div>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {dm.kho.map((k) => {
+            const cu = dong.theoKho[k.ma] ?? 0;
+            const ch = Number(so[k.ma] || 0) - cu;
+            return (
+              <Field key={k.ma} label={k.ten} hint={ch ? <b className={ch > 0 ? "text-green-600" : "text-orange-600"}>{ch > 0 ? "+" : ""}{fmtSo(ch)} so với {fmtSo(cu)}</b> : `Hiện có: ${fmtSo(cu)}`}>
+                <Input type="number" min={0} step="any" value={so[k.ma] ?? ""} onChange={(e) => setSo({ ...so, [k.ma]: e.target.value })} className="so text-right font-semibold" />
+              </Field>
+            );
+          })}
+        </div>
+        <ErrorBox msg={loi} />
+      </div>
+    </Modal>
   );
 }
 
