@@ -10,6 +10,7 @@ import { useApp } from "@/components/app-context";
 import { layDvtId, nhomTheoTen, SanPhamForm } from "@/components/forms";
 import { PhotoReader } from "@/components/photo-reader";
 import { AnhSanPhamModal } from "@/components/anh-san-pham";
+import { Combobox } from "@/components/combobox";
 import { Button, Card, cx, Empty, ErrorBox, Input, Modal, Pill, Select } from "@/components/ui";
 
 type DongAnh = KetQuaAi["san_pham"][number] & { chon: boolean; nhom_id: number | undefined };
@@ -22,6 +23,7 @@ export default function SanPhamPage() {
   const [nhom, setNhom] = useState("");
   const [nhomCon, setNhomCon] = useState("");
   const [con2, setCon2] = useState("");
+  const [ncc, setNcc] = useState(""); // lọc theo nhà cung cấp
   const [tt, setTt] = useState("Đang dùng");
   const [che, setChe] = useState<"the" | "bang">("bang");
   // điện thoại: mặc định xem dạng thẻ (bảng quá rộng)
@@ -52,6 +54,7 @@ export default function SanPhamPage() {
       (x) =>
         (!s || boDau(`${x.ma_sp} ${x.ten_sp} ${x.thong_so ?? ""} ${x.ma_hang_ncc ?? ""} ${tenHang(x.nhom_con2_id)}`).includes(s)) &&
         (!con2 || x.nhom_con2_id === Number(con2)) &&
+        (!ncc || x.ncc_mac_dinh_id === Number(ncc)) &&
         (!nhom || x.nhom_hang_id === Number(nhom)) &&
         (!nhomCon || x.nhom_con_id === Number(nhomCon)) &&
         (!tt || x.trang_thai === tt),
@@ -62,7 +65,7 @@ export default function SanPhamPage() {
     function tenHang(id: number | null) {
       return dm.nhomCon2.find((h) => h.id === id)?.ten ?? "";
     }
-  }, [dm.sanPham, dm.nhomCon2, tim, nhom, nhomCon, con2, tt]);
+  }, [dm.sanPham, dm.nhomCon2, tim, nhom, nhomCon, con2, ncc, tt]);
 
   const tenNhom = (id: number) => dm.nhomHang.find((n) => n.id === id)?.ten ?? "";
   const tenCon = (id: number | null) => dm.nhomCon.find((n) => n.id === id)?.ten ?? "";
@@ -210,6 +213,21 @@ export default function SanPhamPage() {
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <Input placeholder="Tìm theo tên vật tư, mã SKU, quy cách kỹ thuật..." value={tim} onChange={(e) => setTim(e.target.value)} className="pl-9" />
           </div>
+          {/* lọc nhà cung cấp: gõ tìm nhanh, gõ không dấu được */}
+          <Combobox
+            className="w-full md:w-64"
+            value={ncc}
+            onChange={(v) => setNcc(v ? String(v) : "")}
+            placeholder="Mọi nhà cung cấp"
+            options={[
+              { value: "", label: "Mọi nhà cung cấp" },
+              ...dm.doiTac
+                .map((d) => ({ d, n: dm.sanPham.filter((x) => x.ncc_mac_dinh_id === d.id && (!tt || x.trang_thai === tt)).length }))
+                .filter(({ d, n }) => n > 0 || d.loai === "Nhà cung cấp" || d.loai === "Cả hai")
+                .sort((a, b) => b.n - a.n || a.d.ten.localeCompare(b.d.ten, "vi"))
+                .map(({ d, n }) => ({ value: d.id, label: `${d.ten} (${n})`, sub: [d.ma, d.mst && `MST ${d.mst}`].filter(Boolean).join(" · ") })),
+            ]}
+          />
           <Select className="max-md:min-w-0 max-md:flex-1 md:w-56" value={nhom} onChange={(e) => { setNhom(e.target.value); setNhomCon(""); setCon2(""); }}>
             <option value="">Tất cả nhóm hàng ({dm.sanPham.filter((x) => !tt || x.trang_thai === tt).length})</option>
             {dm.nhomHang.map((n) => <option key={n.id} value={n.id}>{n.ten} ({demNhom(n.id)})</option>)}
