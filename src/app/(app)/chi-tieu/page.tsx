@@ -10,6 +10,7 @@ import { useQueryParams } from "@/lib/use-query";
 import type { ChiTieuView } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { PhotoReader } from "@/components/photo-reader";
+import { NutSnapCut } from "@/components/snap-cut";
 import { Button, Card, cx, Empty, ErrorBox, Field, FormSection, Input, Loading, Modal, SectionHeader, Select, Table, Td, Th, Textarea } from "@/components/ui";
 
 type Form = {
@@ -111,7 +112,7 @@ export default function ChiTieuPage() {
   const tongNam = (rows ?? []).reduce((s, r) => s + Number(r.so_tien), 0);
   const tongLoc = loc.reduce((s, r) => s + Number(r.so_tien), 0);
 
-  async function themAnh(files: FileList) {
+  async function themAnh(files: FileList | File[]) {
     if (!form) return;
     setDang(true);
     setLoi(null);
@@ -393,6 +394,9 @@ export default function ChiTieuPage() {
                   Chụp / chọn
                   <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => e.target.files && themAnh(e.target.files)} />
                 </label>
+                <div className="flex items-center">
+                  <NutSnapCut onAnh={(b) => themAnh([new File([b], "snap.jpg", { type: "image/jpeg" })])} />
+                </div>
               </div>
             </FormSection>
             <Field label="Ghi chú" icon={FileText}>
