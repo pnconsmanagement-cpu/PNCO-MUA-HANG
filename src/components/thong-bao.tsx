@@ -24,7 +24,7 @@ export function KhungThongBao() {
   }, []);
   if (!ds.length) return null;
   return (
-    <div className="pointer-events-none fixed bottom-5 left-1/2 z-[80] flex -translate-x-1/2 flex-col items-center gap-2">
+    <div className="pointer-events-none fixed bottom-24 left-1/2 z-[80] md:bottom-5 flex -translate-x-1/2 flex-col items-center gap-2">
       {ds.map((t) => (
         <div key={t.id} role="status" className="flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xl">
           <CheckCircle2 size={18} /> {t.msg}

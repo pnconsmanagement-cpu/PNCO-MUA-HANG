@@ -97,17 +97,17 @@ export default function TonKhoPage() {
           {dm.nhomHang.map((n) => <option key={n.id}>{n.ten}</option>)}
         </Select>
         <div className="flex flex-col justify-center gap-1 text-sm">
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={chiThap} onChange={(e) => setChiThap(e.target.checked)} /> Chỉ hàng dưới tồn tối thiểu
+          <label className="flex items-center gap-2 py-1 md:py-0">
+            <input type="checkbox" className="max-md:h-4 max-md:w-4" checked={chiThap} onChange={(e) => setChiThap(e.target.checked)} /> Chỉ hàng dưới tồn tối thiểu
           </label>
           {!chiThap && (
-            <label className="flex items-center gap-2 text-slate-500">
-              <input type="checkbox" checked={caKhongTon} onChange={(e) => setCaKhongTon(e.target.checked)} /> Hiện cả vật tư chưa có tồn
+            <label className="flex items-center gap-2 py-1 text-slate-500 md:py-0">
+              <input type="checkbox" className="max-md:h-4 max-md:w-4" checked={caKhongTon} onChange={(e) => setCaKhongTon(e.target.checked)} /> Hiện cả vật tư chưa có tồn
             </label>
           )}
         </div>
       </div>
-      <p className="px-4 pt-2 text-xs text-slate-500">
+      <p className="px-4 pb-2 pt-2 text-xs text-slate-500 max-md:hidden md:pb-0">
         Đang hiện {chiThap ? "vật tư dưới tồn tối thiểu" : caKhongTon ? "tất cả vật tư" : "vật tư đang có tồn"}. Tồn kho = các đơn mua đã giao (cộng) trừ các đơn bán đã giao. Đơn đang xử lý chưa tới ngày giao nằm ở cột “Sắp về / sắp giao”.
       </p>
       {!rows ? (
@@ -115,6 +115,50 @@ export default function TonKhoPage() {
       ) : dong.length === 0 ? (
         <Empty />
       ) : (
+        <>
+        {/* Điện thoại: mỗi vật tư một thẻ, số tồn to dễ đọc */}
+        <div className="divide-y divide-slate-100 md:hidden">
+          {dong.map((x) => (
+            <div key={x.ma_sp} className="flex gap-3 px-3 py-3">
+              <AnhNho src={anh[x.ma_sp]} alt={x.ten_sp} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="so text-xs font-semibold text-blue-700">{x.ma_sp}</div>
+                    <div className="line-clamp-2 font-semibold leading-snug text-slate-900">{x.ten_sp}</div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="so text-lg font-bold leading-tight">{fmtSo(x.tong)}</div>
+                    <div className="text-[11px] text-slate-500">{x.dvt}</div>
+                  </div>
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                  {dm.kho.map((k) => (
+                    <span key={k.ma}>{k.ten}: <b className="so">{fmtSo(x.theoKho[k.ma] ?? 0)}</b></span>
+                  ))}
+                  {x.cho !== 0 && (
+                    <span className={x.cho > 0 ? "text-green-600" : "text-orange-600"}>
+                      {x.cho > 0 ? "Sắp về" : "Sắp giao"}: <b className="so">{x.cho > 0 ? "+" : ""}{fmtSo(x.cho)}</b>
+                    </span>
+                  )}
+                  {x.min > 0 && <span className="text-slate-400">Tối thiểu {fmtSo(x.min)}</span>}
+                </div>
+                <div className="mt-1.5 flex items-center justify-between gap-2">
+                  <span className="truncate text-xs text-slate-400">{x.nhom_hang}{x.nhom_con && ` / ${x.nhom_con}`}</span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {trangThai(x)}
+                    {duocSua && (
+                      <button onClick={() => setSua(x)} className="rounded-md p-2 text-slate-400 hover:bg-blue-50 hover:text-blue-600" title="Sửa số lượng tồn" aria-label="Sửa số lượng tồn">
+                        <Pencil size={16} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="hidden md:block">
         <Table>
           <thead>
             <tr>
@@ -157,6 +201,8 @@ export default function TonKhoPage() {
             ))}
           </tbody>
         </Table>
+        </div>
+        </>
       )}
       {sua && (
         <SuaTon
