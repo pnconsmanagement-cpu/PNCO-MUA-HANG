@@ -15,6 +15,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#0f1b2d",
+  // cho phép dùng env(safe-area-inset-*) trên iPhone có tai thỏ / thanh home
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
