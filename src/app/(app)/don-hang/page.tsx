@@ -9,7 +9,7 @@ import { xuatExcel } from "@/lib/csv";
 import { useQueryParams } from "@/lib/use-query";
 import type { DonHangView } from "@/lib/types";
 import { useApp } from "@/components/app-context";
-import { Button, Card, cx, Empty, TabBar, ErrorBox, Field, Input, Loading, Modal, SectionHeader, Select, Table, Td, Th, TrangThaiPill, ViewToggle } from "@/components/ui";
+import { Button, Card, cx, Empty, TabBar, ErrorBox, Field, Input, Loading, Modal, SectionHeader, Select, Table, Td, Th, TrangThaiPill, tenTrangThai, ViewToggle } from "@/components/ui";
 
 type Tab = "Mua hàng" | "Bán hàng" | "";
 
@@ -130,15 +130,19 @@ export default function DonHangPage() {
             setNgayGiao(x.han_giao ?? homNay());
             setTiepNhan(x);
           }}
-          className="rounded p-1.5 text-green-600 hover:bg-green-50"
-          title="Tiếp nhận"
+          className="inline-flex items-center gap-1 rounded-md bg-green-600 px-2 py-1 text-xs font-semibold text-white hover:bg-green-700"
+          title="Duyệt đơn: chuyển sang Đã duyệt và đặt ngày giao"
         >
-          <CheckCircle2 size={16} />
+          <CheckCircle2 size={13} /> Duyệt
         </button>
       )}
       {x.trang_thai !== "Đã hủy" && ((x.trang_thai === "Mới" && cuaMinh(x)) || laPhuTrach) && (
-        <button onClick={() => huy(x)} className="rounded p-1.5 text-red-500 hover:bg-red-50" title="Hủy đơn">
-          <XCircle size={16} />
+        <button
+          onClick={() => huy(x)}
+          className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
+          title="Hủy đơn (giữ lại lịch sử, không tính tồn kho)"
+        >
+          <XCircle size={13} /> Hủy
         </button>
       )}
     </div>
@@ -178,7 +182,7 @@ export default function DonHangPage() {
           <Input type="date" value={denNgay} onChange={(e) => setDenNgay(e.target.value)} title="Đến ngày" />
           <Select value={tt} onChange={(e) => setTt(e.target.value)}>
             <option value="">Mọi trạng thái</option>
-            {["Mới", "Đang xử lý", "Đã giao", "Đã hủy"].map((t) => <option key={t}>{t}</option>)}
+            {["Mới", "Đang xử lý", "Đã giao", "Đã hủy"].map((t) => <option key={t} value={t}>{tenTrangThai(t)}</option>)}
           </Select>
           <Select value={duAn} onChange={(e) => setDuAn(e.target.value)}>
             <option value="">Mọi dự án</option>
@@ -279,18 +283,18 @@ export default function DonHangPage() {
         open={!!tiepNhan}
         onClose={() => setTiepNhan(null)}
         icon={Truck}
-        title="Tiếp nhận đơn hàng"
+        title="Duyệt đơn hàng"
         ma={tiepNhan?.so_don}
         footer={
           <>
             <Button variant="outline" onClick={() => setTiepNhan(null)}>Đóng</Button>
-            <Button variant="green" onClick={xacNhanTiepNhan}>Tiếp nhận</Button>
+            <Button variant="green" onClick={xacNhanTiepNhan}>Duyệt đơn</Button>
           </>
         }
       >
         <div className="space-y-4">
           <p className="rounded-xl border border-blue-100 bg-blue-50/50 px-3 py-2.5 text-sm text-slate-600">
-            Đơn chuyển sang <b>Đang xử lý</b>, bạn là người phụ trách. Qua ngày giao hàng, đơn tự thành <b>Đã giao</b> và được tính vào tồn kho.
+            Đơn chuyển sang <b>Đã duyệt</b>, bạn là người duyệt. Qua ngày giao hàng, đơn tự thành <b>Đã giao</b> và được tính vào tồn kho.
           </p>
           <Field label="Ngày giao hàng" icon={Truck} required hint="Ngày NCC giao hàng tới kho / công trường">
             <Input type="date" value={ngayGiao} min={tiepNhan?.ngay_dat} onChange={(e) => setNgayGiao(e.target.value)} />

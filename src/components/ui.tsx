@@ -201,9 +201,13 @@ export function Pill({ color = "gray", children }: { color?: PillColor; children
   );
 }
 
+/** Tên hiển thị của trạng thái đơn: "Mới" = Đang trình (chờ duyệt), "Đang xử lý" = Đã duyệt (chờ giao) */
+export const TEN_TRANG_THAI: Record<string, string> = { "Mới": "Đang trình", "Đang xử lý": "Đã duyệt" };
+export const tenTrangThai = (t: string) => TEN_TRANG_THAI[t] ?? t;
+
 export function TrangThaiPill({ t }: { t: string }) {
-  const color: PillColor = t === "Mới" ? "blue" : t === "Đang xử lý" ? "orange" : t === "Đã giao" ? "green" : "gray";
-  return <Pill color={color}>{t}</Pill>;
+  const color: PillColor = t === "Mới" ? "orange" : t === "Đang xử lý" ? "blue" : t === "Đã giao" ? "green" : "gray";
+  return <Pill color={color}>{tenTrangThai(t)}</Pill>;
 }
 
 /** Đỏ tròn: số việc cần xử lý / số dòng */

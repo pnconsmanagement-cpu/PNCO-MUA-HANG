@@ -65,7 +65,7 @@ export default function TongQuan() {
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          title="Đơn hàng chờ & đang xử lý"
+          title="Đơn đang trình Đơn hàng chờ & đang xử lý đã duyệt"
           icon={ClipboardList}
           mau="red"
           value={demMenu.don_moi ?? 0}
@@ -73,10 +73,10 @@ export default function TongQuan() {
           badge={demMenu.don_moi ? "Cần xử lý" : undefined}
           left={
             <Link href="/don-hang?tt=Mới" className="font-semibold text-red-600 hover:underline">
-              {demMenu.don_moi ?? 0} đơn chờ tiếp nhận
+              {demMenu.don_moi ?? 0} đơn đang trình
             </Link>
           }
-          right={<Link href="/don-hang?tt=Đang xử lý" className="hover:underline">{demMenu.don_dang ?? 0} đang xử lý</Link>}
+          right={<Link href="/don-hang?tt=Đang xử lý" className="hover:underline">{demMenu.don_dang ?? 0} đã duyệt chờ giao</Link>}
         />
         <KpiCard
           title={`Chi phí mua hàng & site T${thang}`}
