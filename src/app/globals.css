@@ -17,6 +17,11 @@
   color-scheme: light;
 }
 
+/* Cỡ chữ gốc 15px (thay vì 16px): toàn bộ chữ, nút, ô nhập nhỏ lại đều tay */
+html {
+  font-size: 15px;
+}
+
 body {
   background: var(--color-nen);
   color: #0f172a;
