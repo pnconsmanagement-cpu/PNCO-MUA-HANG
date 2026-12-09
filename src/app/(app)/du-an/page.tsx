@@ -14,7 +14,8 @@ const TT: DuAn["trang_thai"][] = ["Chuẩn bị", "Đang thi công", "Tạm dừ
 const mauTT: Record<string, PillColor> = { "Chuẩn bị": "gray", "Đang thi công": "blue", "Tạm dừng": "orange", "Hoàn thành": "green" };
 
 export default function DuAnPage() {
-  const { dm, laAdmin, taiLaiDanhMuc } = useApp();
+  const { dm, co, taiLaiDanhMuc } = useApp();
+  const xemHetTien = co("don_hang", "xem") && co("chi_tieu", "xem");
   const [tim, setTim] = useState("");
   const [tt, setTt] = useState("");
   const [form, setForm] = useState<Partial<DuAn> | null>(null);
@@ -77,7 +78,7 @@ export default function DuAnPage() {
   return (
     <Card>
       <SectionHeader title="Dự án / công trình" count={loc.length}>
-        {laAdmin && <Button size="sm" onClick={() => { setLoi(null); setForm({ trang_thai: "Đang thi công" }); }}><Plus size={14} /> Thêm dự án</Button>}
+        {co("du_an", "them") && <Button size="sm" onClick={() => { setLoi(null); setForm({ trang_thai: "Đang thi công" }); }}><Plus size={14} /> Thêm dự án</Button>}
       </SectionHeader>
       <div className="grid grid-cols-1 gap-2 border-b border-slate-200 p-3 sm:grid-cols-3">
         <Input placeholder="Tìm mã, tên dự án, khách hàng..." value={tim} onChange={(e) => setTim(e.target.value)} className="sm:col-span-2" />
@@ -87,7 +88,7 @@ export default function DuAnPage() {
         </Select>
       </div>
       {loc.length === 0 ? (
-        <Empty>{laAdmin ? "Chưa có dự án. Thêm khách hàng trước, rồi bấm “Thêm dự án”." : "Chưa có dự án. Admin sẽ thêm dự án."}</Empty>
+        <Empty>{co("du_an", "them") ? "Chưa có dự án. Thêm khách hàng trước, rồi bấm “Thêm dự án”." : "Chưa có dự án. Admin sẽ thêm dự án."}</Empty>
       ) : (
         <Table>
           <thead>
@@ -120,7 +121,7 @@ export default function DuAnPage() {
                   <Link href={`/chi-tieu?du_an=${x.id}`} className="hover:underline">{fmtTien(chiTieu[x.id] ?? 0)}</Link>
                 </Td>
                 <Td>
-                  {laAdmin && (
+                  {co("du_an", "sua") && (
                     <button onClick={() => { setLoi(null); setForm(x); }} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Sửa"><Pencil size={16} /></button>
                   )}
                 </Td>
@@ -129,7 +130,7 @@ export default function DuAnPage() {
           </tbody>
         </Table>
       )}
-      {!laAdmin && <p className="px-4 py-2 text-xs text-slate-400">Số tiền là phần do bạn lập. Admin xem được tổng của cả công ty.</p>}
+      {!xemHetTien && <p className="px-4 py-2 text-xs text-slate-400">Số tiền chỉ gồm phần bạn được xem (đơn / chi tiêu do bạn lập, hoặc theo quyền được cấp).</p>}
 
       <Modal
         open={!!form}
@@ -139,7 +140,7 @@ export default function DuAnPage() {
         ma={form?.id ? form.ma_du_an : "Mã tự sinh"}
         footer={
           <>
-            {form?.id && <Button variant="danger" className="mr-auto" onClick={xoa}>Xóa</Button>}
+            {form?.id && co("du_an", "xoa") && <Button variant="danger" className="mr-auto" onClick={xoa}>Xóa</Button>}
             <Button variant="outline" onClick={() => setForm(null)}>Đóng</Button>
             <Button onClick={luu}>Lưu dự án</Button>
           </>

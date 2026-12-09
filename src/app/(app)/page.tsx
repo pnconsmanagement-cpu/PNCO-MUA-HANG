@@ -18,7 +18,8 @@ type Data = {
 };
 
 export default function TongQuan() {
-  const { toi, laAdmin, demMenu, moDon, phienDon } = useApp();
+  const { toi, co, laPhuTrach, demMenu, moDon, phienDon } = useApp();
+  const xemHet = (co("don_hang", "xem") || laPhuTrach) && (co("chi_tieu", "xem") || co("chi_tieu", "sua"));
   const [d, setD] = useState<Data | null>(null);
 
   useEffect(() => {
@@ -58,7 +59,7 @@ export default function TongQuan() {
       <div>
         <h1 className="text-xl font-extrabold text-slate-900">Xin chào, {toi.ho_ten}</h1>
         <p className="text-sm text-slate-500">
-          {laAdmin ? "Bạn đang xem số liệu của toàn công ty." : "Bạn đang xem đơn hàng và chi tiêu do bạn lập."}
+          {xemHet ? "Bạn đang xem số liệu của toàn công ty." : "Bạn đang xem đơn hàng và chi tiêu do bạn lập."}
         </p>
       </div>
 

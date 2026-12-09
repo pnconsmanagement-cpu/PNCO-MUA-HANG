@@ -66,7 +66,8 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
     if (moTa.kho) p.set("kho", String(moTa.kho));
     return p;
   }, [moTa]);
-  const { dm, toi, laPhuTrach, laAdmin, taiLaiDem, baoDonDoi } = useApp();
+  const { dm, toi, laPhuTrach, co, taiLaiDem, baoDonDoi } = useApp();
+  const duocLap = co("don_hang", "them");
 
   const [don, setDon] = useState<DonHangView | null>(null);
   const [dau, setDau] = useState<DauDon | null>(null);
@@ -177,8 +178,8 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
 
   const laMua = dau?.hang_muc === "Mua hàng";
   const sua =
-    laMoi ||
-    (!!don && don.trang_thai !== "Đã hủy" && ((don.trang_thai === "Mới" && don.nguoi_lap_id === toi.id) || laPhuTrach));
+    (laMoi && duocLap) ||
+    (!!don && don.trang_thai !== "Đã hủy" && ((don.trang_thai === "Mới" && don.nguoi_lap_id === toi.id && duocLap) || laPhuTrach));
 
   const optDoiTac = useMemo(
     () =>
@@ -367,7 +368,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
               {don && <TrangThaiPill t={don.trang_thai_hien_thi} />}
             </div>
             <div className="mt-0.5 text-xs text-slate-300">
-              {sua ? "Chọn dự án, mã đơn tự tăng theo ngày, tick chọn sản phẩm từ bảng giá danh mục." : "Đơn đã được tiếp nhận – chỉ xem."}
+              {sua ? "Chọn dự án, mã đơn tự tăng theo ngày, tick chọn sản phẩm từ bảng giá danh mục." : (don?.trang_thai === "Mới" ? "Bạn chỉ có quyền xem đơn này." : "Đơn đã được tiếp nhận – chỉ xem.")}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -387,12 +388,12 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                 <CalendarClock size={16} /> Dời ngày giao
               </Button>
             )}
-            {don && don.trang_thai !== "Đã hủy" && ((don.trang_thai === "Mới" && don.nguoi_lap_id === toi.id) || laPhuTrach) && (
+            {don && don.trang_thai !== "Đã hủy" && ((don.trang_thai === "Mới" && don.nguoi_lap_id === toi.id && duocLap) || laPhuTrach) && (
               <Button variant="outline" onClick={() => confirm(`Hủy đơn ${don.so_don}?`) && goiRpc("huy_don", { p_don_hang_id: don.id })}>
                 <XCircle size={16} /> Hủy đơn
               </Button>
             )}
-            {don && (laAdmin || (don.trang_thai === "Mới" && don.nguoi_lap_id === toi.id)) && (
+            {don && (co("don_hang", "xoa") || (don.trang_thai === "Mới" && don.nguoi_lap_id === toi.id && duocLap)) && (
               <Button variant="ghost" className="text-slate-300 hover:bg-white/10" onClick={xoaDon} title="Xóa đơn"><Trash2 size={16} /></Button>
             )}
             <button onClick={onDong} className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white" aria-label="Đóng" title="Đóng">

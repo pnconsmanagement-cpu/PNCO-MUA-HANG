@@ -14,7 +14,10 @@ import { Button, Card, cx, Empty, TabBar, ErrorBox, Field, Input, Loading, Modal
 type Tab = "Mua hàng" | "Bán hàng" | "";
 
 export default function DonHangPage() {
-  const { dm, laPhuTrach, laAdmin, toi, taiLaiDem, moDon, phienDon } = useApp();
+  const { dm, laPhuTrach, co, toi, taiLaiDem, moDon, phienDon } = useApp();
+  const duocLap = co("don_hang", "them");
+  const xemHet = co("don_hang", "xem") || laPhuTrach;
+  const cuaMinh = (x: DonHangView) => x.nguoi_lap_id === toi.id && duocLap;
   const q = useQueryParams();
   const [tab, setTab] = useState<Tab>("Mua hàng");
   const [tuNgay, setTuNgay] = useState(dauThang(-2));
@@ -116,7 +119,7 @@ export default function DonHangPage() {
   const thaoTac = (x: DonHangView) => (
     <div className="flex items-center gap-1">
       <button onClick={() => moDon({ id: x.id })} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Xem / sửa">
-        {x.trang_thai === "Mới" && (x.nguoi_lap_id === toi.id || laPhuTrach) ? <Pencil size={16} /> : <Eye size={16} />}
+        {x.trang_thai === "Mới" && (cuaMinh(x) || laPhuTrach) ? <Pencil size={16} /> : <Eye size={16} />}
       </button>
       <Link href={`/don-hang/${x.id}/in`} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title={x.hang_muc === "Mua hàng" ? "In phiếu nhập" : "In phiếu xuất"}>
         <Printer size={16} />
@@ -133,7 +136,7 @@ export default function DonHangPage() {
           <CheckCircle2 size={16} />
         </button>
       )}
-      {x.trang_thai !== "Đã hủy" && ((x.trang_thai === "Mới" && x.nguoi_lap_id === toi.id) || laPhuTrach) && (
+      {x.trang_thai !== "Đã hủy" && ((x.trang_thai === "Mới" && cuaMinh(x)) || laPhuTrach) && (
         <button onClick={() => huy(x)} className="rounded p-1.5 text-red-500 hover:bg-red-50" title="Hủy đơn">
           <XCircle size={16} />
         </button>
@@ -162,9 +165,11 @@ export default function DonHangPage() {
         >
           <ViewToggle mode={che} onChange={setChe} />
           <Button variant="green" size="sm" onClick={xuat}><FileDown size={14} /> Xuất Excel</Button>
-          <Button variant="navy" size="sm" onClick={() => moDon({ id: "moi", loai: tab === "Bán hàng" ? "ban" : "mua" })}>
-            <Plus size={14} /> {tab === "Bán hàng" ? "Tạo đơn bán" : "Tạo đơn hàng mua (PO)"}
-          </Button>
+          {duocLap && (
+            <Button variant="navy" size="sm" onClick={() => moDon({ id: "moi", loai: tab === "Bán hàng" ? "ban" : "mua" })}>
+              <Plus size={14} /> {tab === "Bán hàng" ? "Tạo đơn bán" : "Tạo đơn hàng mua (PO)"}
+            </Button>
+          )}
         </SectionHeader>
 
         <div className="grid grid-cols-2 gap-2 border-b border-slate-200 p-3 md:grid-cols-4 xl:grid-cols-7">
@@ -179,7 +184,7 @@ export default function DonHangPage() {
             <option value="">Mọi dự án</option>
             {dm.duAn.map((d) => <option key={d.id} value={d.id}>{d.ma_du_an} – {d.ten_du_an}</option>)}
           </Select>
-          {(laAdmin || laPhuTrach) && (
+          {xemHet && (
             <Select value={nv} onChange={(e) => setNv(e.target.value)}>
               <option value="">Mọi nhân viên</option>
               {dm.nhanVien.map((n) => <option key={n.id} value={n.id}>{n.ho_ten}</option>)}

@@ -1,3 +1,5 @@
+import type { Quyen } from "./quyen";
+
 export type NhanVien = {
   id: string;
   tai_khoan: string;
@@ -6,6 +8,8 @@ export type NhanVien = {
   sdt: string | null;
   vai_tro: "admin" | "nhan_vien";
   phu_trach_don: boolean;
+  /** bảng tick quyền từng trang (null khi database chưa chạy nâng cấp 05) */
+  quyen?: Quyen | null;
   hoat_dong: boolean;
   created_at: string;
 };

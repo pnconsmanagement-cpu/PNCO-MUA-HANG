@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { homNay } from "@/lib/format";
+import { coQuyen, quyenCu, type HanhDong, type TrangQuyen } from "@/lib/quyen";
 import type { DanhMuc, DoiTac, DuAn, HangMucChiTieu, NhanVien, NhomCon, NhomCon2, SanPham, ViTriKho } from "@/lib/types";
 
 export type DanhMucChung = {
@@ -21,7 +22,10 @@ export type DanhMucChung = {
 type Ctx = {
   toi: NhanVien;
   laAdmin: boolean;
+  /** được tiếp nhận / sửa đơn của mọi người (= quyền Sửa ở trang Đơn hàng) */
   laPhuTrach: boolean;
+  /** quyền theo bảng tick; admin luôn có toàn quyền */
+  co: (trang: TrangQuyen, hd: HanhDong) => boolean;
   dm: DanhMucChung;
   taiLaiDanhMuc: () => Promise<void>;
   demMenu: Record<string, number>;
@@ -111,7 +115,11 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
   const [phienDon, setPhienDon] = useState(0);
   const baoDonDoi = useCallback(() => setPhienDon((n) => n + 1), []);
   const laAdmin = toi.vai_tro === "admin";
-  const laPhuTrach = laAdmin || toi.phu_trach_don;
+  const co = useCallback(
+    (trang: TrangQuyen, hd: HanhDong) => laAdmin || coQuyen(toi.quyen ?? quyenCu(toi.phu_trach_don), trang, hd),
+    [laAdmin, toi.quyen, toi.phu_trach_don],
+  );
+  const laPhuTrach = co("don_hang", "sua");
 
   const taiLaiDanhMuc = useCallback(async () => {
     const moi = await taiDanhMuc();
@@ -147,6 +155,6 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
   }, [taiLaiDanhMuc, taiLaiDem]);
 
   return (
-    <AppCtx.Provider value={{ toi, laAdmin, laPhuTrach, dm, taiLaiDanhMuc, demMenu, taiLaiDem, donDangMo, moDon, phienDon, baoDonDoi }}>{children}</AppCtx.Provider>
+    <AppCtx.Provider value={{ toi, laAdmin, laPhuTrach, co, dm, taiLaiDanhMuc, demMenu, taiLaiDem, donDangMo, moDon, phienDon, baoDonDoi }}>{children}</AppCtx.Provider>
   );
 }

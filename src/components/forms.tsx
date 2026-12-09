@@ -60,6 +60,8 @@ export function doiTacTuAnh(kq: KetQuaAi): Partial<DoiTac> {
   };
 }
 
+const f0 = (x: unknown) => !!(x && typeof x === "object" && "id" in x && (x as { id?: unknown }).id);
+
 export function DoiTacForm({
   open,
   onClose,
@@ -71,7 +73,8 @@ export function DoiTacForm({
   banDau: DoiTacNhap | null;
   onSaved: (d: DoiTac) => void;
 }) {
-  const { laAdmin, taiLaiDanhMuc } = useApp();
+  const { co, taiLaiDanhMuc } = useApp();
+  const duocLuu = co("doi_tac", f0(banDau) ? "sua" : "them");
   const [f, setF] = useState<DoiTacNhap>({});
   const [loi, setLoi] = useState<string | null>(null);
   const [dang, setDang] = useState(false);
@@ -125,9 +128,9 @@ export function DoiTacForm({
       ma={f.id ? f.ma : "Mã tự sinh"}
       footer={
         <>
-          {f.id && laAdmin && <Button variant="danger" className="mr-auto" onClick={xoa}>Xóa</Button>}
+          {f.id && co("doi_tac", "xoa") && <Button variant="danger" className="mr-auto" onClick={xoa}>Xóa</Button>}
           <Button variant="outline" onClick={onClose}>Đóng</Button>
-          <Button onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : "Lưu"}</Button>
+          {duocLuu && <Button onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : "Lưu"}</Button>}
         </>
       }
     >
@@ -239,7 +242,8 @@ export function SanPhamForm({
   banDau: SanPhamNhap | null;
   onSaved: (s: SanPham) => void;
 }) {
-  const { dm, laAdmin, taiLaiDanhMuc } = useApp();
+  const { dm, co, taiLaiDanhMuc } = useApp();
+  const duocLuu = co("san_pham", f0(banDau) ? "sua" : "them");
   const [f, setF] = useState<SanPhamNhap>({});
   const [loi, setLoi] = useState<string | null>(null);
   const [dang, setDang] = useState(false);
@@ -330,9 +334,9 @@ export function SanPhamForm({
       ma={f.id ? f.ma_sp : "Mã tự sinh"}
       footer={
         <>
-          {f.id && laAdmin && <Button variant="danger" className="mr-auto" onClick={xoa}>Xóa</Button>}
+          {f.id && co("san_pham", "xoa") && <Button variant="danger" className="mr-auto" onClick={xoa}>Xóa</Button>}
           <Button variant="outline" onClick={onClose}>Đóng</Button>
-          <Button onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : "Lưu vật tư"}</Button>
+          {duocLuu && <Button onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : "Lưu vật tư"}</Button>}
         </>
       }
     >

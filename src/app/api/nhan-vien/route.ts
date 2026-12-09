@@ -23,6 +23,7 @@ export async function POST(req: Request) {
     mat_khau?: string;
     vai_tro?: string;
     phu_trach_don?: boolean;
+    quyen?: Record<string, Record<string, boolean>>;
   };
   const taiKhoan = (b.tai_khoan ?? "").trim().toLowerCase();
   if (!b.ho_ten?.trim() || !/^[a-z0-9._-]{3,}$/.test(taiKhoan)) {
@@ -53,7 +54,8 @@ export async function POST(req: Request) {
     .update({
       tai_khoan: taiKhoan,
       vai_tro: b.vai_tro === "admin" ? "admin" : "nhan_vien",
-      phu_trach_don: !!b.phu_trach_don,
+      phu_trach_don: !!(b.quyen?.don_hang?.sua ?? b.phu_trach_don),
+      ...(b.quyen && typeof b.quyen === "object" ? { quyen: b.quyen } : {}),
     })
     .eq("id", data.user.id);
   if (e2) return Response.json({ loi: `Đã tạo đăng nhập nhưng chưa cập nhật hồ sơ: ${e2.message}` }, { status: 500 });

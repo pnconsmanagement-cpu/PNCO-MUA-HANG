@@ -75,7 +75,9 @@ function BangThanh({ title, rows, giuThuTu, donVi = "phiếu" }: { title: string
 }
 
 export default function BaoCaoPage() {
-  const { dm, laAdmin, laPhuTrach } = useApp();
+  const { dm, co, laPhuTrach } = useApp();
+  const xemHetDon = co("don_hang", "xem") || laPhuTrach;
+  const xemHetChi = co("chi_tieu", "xem") || co("chi_tieu", "sua");
   const q = useQueryParams();
   const namNay = new Date().getFullYear();
   const [tab, setTab] = useState<"chi_tieu" | "don_hang">("chi_tieu");
@@ -150,7 +152,7 @@ export default function BaoCaoPage() {
           <option value="">Cả năm</option>
           {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>Tháng {i + 1}</option>)}
         </Select>
-        {(laAdmin || laPhuTrach) && (
+        {(xemHetDon || xemHetChi) && (
           <Select value={nv} onChange={(e) => setNv(e.target.value)} className="w-48">
             <option value="">Mọi nhân viên</option>
             {dm.nhanVien.map((n) => <option key={n.id} value={n.id}>{n.ho_ten}</option>)}
@@ -161,7 +163,7 @@ export default function BaoCaoPage() {
           {dm.duAn.map((d) => <option key={d.id} value={d.id}>{d.ma_du_an} – {d.ten_du_an}</option>)}
         </Select>
       </div>
-      {!laAdmin && <p className="text-xs text-slate-500">Báo cáo gồm số liệu do bạn lập. Admin xem được toàn công ty.</p>}
+      {!(tab === "chi_tieu" ? xemHetChi : xemHetDon) && <p className="text-xs text-slate-500">Báo cáo gồm số liệu do bạn lập. Người được cấp quyền “Xem” đơn hàng / chi tiêu sẽ thấy toàn công ty.</p>}
 
       {!chiTieu || !don ? (
         <Loading />
@@ -175,7 +177,7 @@ export default function BaoCaoPage() {
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             {!thang && <BangThanh title={`Theo tháng – năm ${nam}`} rows={theoThang(ct, (r) => r.ngay, tienCt)} giuThuTu />}
             <BangThanh title="Theo hạng mục" rows={gom(ct, (r) => r.hang_muc, tienCt)} />
-            {laAdmin && <BangThanh title="Theo nhân viên" rows={gom(ct, (r) => r.nguoi_nhap, tienCt)} />}
+            {xemHetChi && <BangThanh title="Theo nhân viên" rows={gom(ct, (r) => r.nguoi_nhap, tienCt)} />}
             <BangThanh title="Theo dự án" rows={gom(ct, (r) => `${r.ma_du_an} – ${r.ten_du_an}`, tienCt)} />
             <BangThanh title="Theo khách hàng" rows={gom(ct, (r) => r.khach_hang, tienCt)} />
           </div>
@@ -192,7 +194,7 @@ export default function BaoCaoPage() {
             {!thang && <BangThanh title="Bán hàng theo tháng" rows={theoThang(ban, (r) => r.ngay_dat, tienDon)} giuThuTu donVi="đơn" />}
             <BangThanh title="Mua theo nhà cung cấp" rows={gom(mua, (r) => r.ten_doi_tac, tienDon)} donVi="đơn" />
             <BangThanh title="Bán theo khách hàng" rows={gom(ban, (r) => r.ten_doi_tac, tienDon)} donVi="đơn" />
-            {(laAdmin || laPhuTrach) && <BangThanh title="Mua theo nhân viên lập" rows={gom(mua, (r) => r.nguoi_lap ?? "", tienDon)} donVi="đơn" />}
+            {xemHetDon && <BangThanh title="Mua theo nhân viên lập" rows={gom(mua, (r) => r.nguoi_lap ?? "", tienDon)} donVi="đơn" />}
             <BangThanh title="Mua theo dự án" rows={gom(mua, (r) => tenDuAn(r.du_an_id), tienDon)} donVi="đơn" />
           </div>
         </>

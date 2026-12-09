@@ -26,7 +26,8 @@ function DanhSach({
   coMa?: boolean;
   mo_ta?: string;
 }) {
-  const { taiLaiDanhMuc } = useApp();
+  const { taiLaiDanhMuc, co } = useApp();
+  const duocSua = co("danh_muc", "sua");
   const [moi, setMoi] = useState("");
   const [ma, setMa] = useState("");
   const [sua, setSua] = useState<Record<number, string>>({});
@@ -50,6 +51,7 @@ function DanhSach({
             <input
               className="flex-1 rounded border border-transparent px-2 py-1 text-sm hover:border-slate-200 focus:border-blue-400 focus:outline-none"
               value={sua[x.id] ?? x.ten}
+              readOnly={!duocSua}
               onChange={(e) => setSua({ ...sua, [x.id]: e.target.value })}
             />
             {sua[x.id] != null && sua[x.id] !== x.ten && (
@@ -68,7 +70,7 @@ function DanhSach({
                 <Check size={16} />
               </button>
             )}
-            {coHoatDong && (
+            {coHoatDong && duocSua && (
               <button
                 className="rounded p-1 text-slate-500 hover:bg-slate-100"
                 title={x.hoat_dong ? "Ẩn khỏi danh sách chọn" : "Hiện lại"}
@@ -80,7 +82,7 @@ function DanhSach({
           </li>
         ))}
       </ul>
-      <div className="flex gap-2 border-t border-slate-200 p-3">
+      {co("danh_muc", "them") && <div className="flex gap-2 border-t border-slate-200 p-3">
         {coMa && <Input className="w-24" placeholder="Mã" value={ma} onChange={(e) => setMa(e.target.value.toUpperCase())} />}
         <Input placeholder="Thêm mới..." value={moi} onChange={(e) => setMoi(e.target.value)} />
         <Button
@@ -94,18 +96,17 @@ function DanhSach({
         >
           <Plus size={16} />
         </Button>
-      </div>
+      </div>}
       <div className="px-3 pb-3"><ErrorBox msg={loi} /></div>
     </Card>
   );
 }
 
 export default function DanhMucPage() {
-  const { dm, laAdmin } = useApp();
+  const { dm } = useApp();
   const [nhom, setNhom] = useState<number | null>(null);
   const nhomId = nhom ?? dm.nhomHang[0]?.id ?? null;
   const [nhomCon, setNhomCon] = useState<number | null>(null);
-  if (!laAdmin) return <ErrorBox msg="Chỉ admin xem được trang này." />;
   const con = dm.nhomCon.filter((c) => c.nhom_hang_id === nhomId);
   const conId = con.some((c) => c.id === nhomCon) ? nhomCon : (con[0]?.id ?? null);
   const con2 = dm.nhomCon2.filter((c) => c.nhom_con_id === conId);
