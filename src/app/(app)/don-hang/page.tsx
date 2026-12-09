@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ClipboardList, Eye, FileDown, Pencil, Plus, Printer, ShoppingCart, SlidersHorizontal, Truck, XCircle } from "lucide-react";
+import { CheckCircle2, ClipboardList, Eye, FileDown, FileSignature, Pencil, Plus, Printer, ShoppingCart, SlidersHorizontal, Truck, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { cuoiThang, dauThang, fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
 import { useQueryParams } from "@/lib/use-query";
 import type { DonHangView } from "@/lib/types";
 import { useApp } from "@/components/app-context";
+import { chuanLink } from "@/components/don-hang-form";
 import { Button, Card, cx, Empty, TabBar, ErrorBox, Field, Input, Loading, Modal, SectionHeader, Select, Table, Td, Th, TrangThaiPill, tenTrangThai, ViewToggle } from "@/components/ui";
 
 type Tab = "Mua hàng" | "Bán hàng" | "";
@@ -114,8 +115,27 @@ export default function DonHangPage() {
       { tieu_de: "Tiền hàng", gia_tri: (r: DonHangView) => r.tien_hang },
       { tieu_de: "VAT", gia_tri: (r: DonHangView) => r.tien_vat },
       { tieu_de: "Tổng thanh toán", gia_tri: (r: DonHangView) => r.tong_thanh_toan },
+      { tieu_de: "Có hợp đồng", gia_tri: (r: DonHangView) => (r.co_hop_dong ? "Có" : "") },
+      { tieu_de: "Link hợp đồng", gia_tri: (r: DonHangView) => r.link_hop_dong ?? "" },
     ], loc);
   }
+
+  const hopDong = (x: DonHangView) =>
+    x.link_hop_dong ? (
+      <a
+        href={chuanLink(x.link_hop_dong)}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+        title={x.link_hop_dong}
+      >
+        <FileSignature size={13} /> Mở HĐ
+      </a>
+    ) : x.co_hop_dong ? (
+      <span className="whitespace-nowrap text-xs text-amber-600" title="Đã tick Có hợp đồng nhưng chưa dán link">Chưa có link</span>
+    ) : (
+      <span className="text-slate-300">—</span>
+    );
 
   const thaoTac = (x: DonHangView) => (
     <div className="flex items-center gap-1.5 md:gap-1">
@@ -237,6 +257,7 @@ export default function DonHangPage() {
                 <Th className="text-right">Thuế VAT</Th>
                 <Th className="text-right">Tổng tiền</Th>
                 <Th>Trạng thái</Th>
+                <Th>Hợp đồng</Th>
                 <Th>Thao tác</Th>
               </tr>
             </thead>
@@ -257,6 +278,7 @@ export default function DonHangPage() {
                   <Td className="so text-right text-red-600">{fmtTien(x.tien_vat)}</Td>
                   <Td className="so text-right font-bold">{fmtTien(x.tong_thanh_toan)}</Td>
                   <Td><TrangThaiPill t={x.trang_thai_hien_thi} /></Td>
+                  <Td>{hopDong(x)}</Td>
                   <Td>{thaoTac(x)}</Td>
                 </tr>
               ))}
@@ -275,6 +297,7 @@ export default function DonHangPage() {
                   Đặt {fmtNgay(x.ngay_dat)}{x.han_giao && ` · Giao ${fmtNgay(x.han_giao)}`} · {x.vi_tri_kho}
                 </div>
                 <div className="text-xs text-slate-500">{x.nguoi_lap}{x.du_an_id && ` · ${tenDuAn(x.du_an_id)}`}</div>
+                {(x.co_hop_dong || x.link_hop_dong) && <div className="mt-1.5">{hopDong(x)}</div>}
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-slate-100 pt-2">
                   <span className="so font-bold">{fmtTien(x.tong_thanh_toan)} đ</span>
                   {thaoTac(x)}
