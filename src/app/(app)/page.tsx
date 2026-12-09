@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase/client";
 import { cuoiThang, dauThang, fmtNgay, fmtTien } from "@/lib/format";
 import type { DonHangView, TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
+import { Combobox } from "@/components/combobox";
 import { chuanLink, MUC_CAN_HOP_DONG } from "@/components/don-hang-form";
 import { Card, cx, Empty, Input, KpiCard, Loading, SectionHeader, Select, Table, Td, Th, TrangThaiPill } from "@/components/ui";
 
@@ -223,18 +224,25 @@ export default function TongQuan() {
           </Select>
           <Input type="date" value={tuNgay} onChange={(e) => e.target.value && setTuNgay(e.target.value)} title="Từ ngày" />
           <Input type="date" value={denNgay} min={tuNgay} onChange={(e) => e.target.value && setDenNgay(e.target.value)} title="Đến ngày" />
-          <Select value={duAn} onChange={(e) => setDuAn(e.target.value)} title="Dự án">
-            <option value="">Mọi dự án</option>
-            {dm.duAn.map((a) => <option key={a.id} value={a.id}>{a.ma_du_an} – {a.ten_du_an}</option>)}
-          </Select>
-          <Select value={khach} onChange={(e) => setKhach(e.target.value)} title="Khách hàng (chủ đầu tư)">
-            <option value="">Mọi khách hàng</option>
-            {dsKhach.map((x) => <option key={x.id} value={x.id}>{x.ten}</option>)}
-          </Select>
-          <Select value={ncc} onChange={(e) => setNcc(e.target.value)} title="Nhà cung cấp">
-            <option value="">Mọi nhà cung cấp</option>
-            {dsNcc.map((x) => <option key={x.id} value={x.id}>{x.ten}</option>)}
-          </Select>
+          {/* ô chọn có gõ tìm nhanh (gõ không dấu được) */}
+          <Combobox
+            value={duAn}
+            onChange={(v) => setDuAn(v ? String(v) : "")}
+            placeholder="Mọi dự án"
+            options={[{ value: "", label: "Mọi dự án" }, ...dm.duAn.map((a) => ({ value: a.id, label: `${a.ma_du_an} – ${a.ten_du_an}` }))]}
+          />
+          <Combobox
+            value={khach}
+            onChange={(v) => setKhach(v ? String(v) : "")}
+            placeholder="Mọi khách hàng"
+            options={[{ value: "", label: "Mọi khách hàng" }, ...dsKhach.map((x) => ({ value: x.id, label: x.ten, sub: [x.ma, x.mst && `MST ${x.mst}`].filter(Boolean).join(" · ") }))]}
+          />
+          <Combobox
+            value={ncc}
+            onChange={(v) => setNcc(v ? String(v) : "")}
+            placeholder="Mọi nhà cung cấp"
+            options={[{ value: "", label: "Mọi nhà cung cấp" }, ...dsNcc.map((x) => ({ value: x.id, label: x.ten, sub: [x.ma, x.mst && `MST ${x.mst}`].filter(Boolean).join(" · ") }))]}
+          />
           <Select value={hd} onChange={(e) => setHd(e.target.value as typeof hd)} title="Lọc bảng đơn theo hợp đồng">
             <option value="">Mọi đơn (hợp đồng)</option>
             <option value="can">Cần HĐ (trên 20 triệu)</option>
