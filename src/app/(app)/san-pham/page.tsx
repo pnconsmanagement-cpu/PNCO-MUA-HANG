@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Copy, FileDown, FileText, ImageIcon, LayoutGrid, List, Package, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtSo, fmtTien, loiDeHieu, boDau } from "@/lib/format";
@@ -16,7 +16,7 @@ import { Button, Card, cx, Empty, ErrorBox, Input, Modal, Pill, Select } from "@
 type DongAnh = KetQuaAi["san_pham"][number] & { chon: boolean; nhom_id: number | undefined };
 
 export default function SanPhamPage() {
-  const { dm, co, taiLaiDanhMuc } = useApp();
+  const { dm, co, taiLaiDanhMuc, suaDanhMuc } = useApp();
   const duocThem = co("san_pham", "them");
   const [moAnh, setMoAnh] = useState<SanPham | null>(null);
   const [tim, setTim] = useState("");
@@ -48,11 +48,30 @@ export default function SanPhamPage() {
       });
   }, [dm.sanPham]);
 
+  // Tra tên theo id bằng bảng tra (Map) thay vì .find() trên cả danh sách cho từng dòng
+  const bang = useMemo(() => {
+    const ten = <T extends { id: number }>(ds: T[], f: (x: T) => string) => new Map(ds.map((x) => [x.id, f(x)]));
+    return {
+      nhom: ten(dm.nhomHang, (x) => x.ten),
+      con: ten(dm.nhomCon, (x) => x.ten),
+      con2: ten(dm.nhomCon2, (x) => x.ten),
+      dvt: ten(dm.dvt, (x) => x.ten),
+      ncc: ten(dm.doiTac, (x) => x.ten),
+    };
+  }, [dm.nhomHang, dm.nhomCon, dm.nhomCon2, dm.dvt, dm.doiTac]);
+  // Chuỗi tìm kiếm (đã bỏ dấu) tính 1 lần cho mỗi sản phẩm, không tính lại mỗi lần gõ phím
+  const chuoiTim = useMemo(
+    () => new Map(dm.sanPham.map((x) => [x.id, boDau(`${x.ma_sp} ${x.ten_sp} ${x.thong_so ?? ""} ${x.ma_hang_ncc ?? ""} ${bang.con2.get(x.nhom_con2_id ?? -1) ?? ""}`)])),
+    [dm.sanPham, bang],
+  );
+  // Gõ tìm: ô nhập phản hồi ngay, bảng lọc lại ngay sau đó (không làm giật khi gõ)
+  const timHoan = useDeferredValue(tim);
+
   const loc = useMemo(() => {
-    const s = boDau(tim.trim());
+    const s = boDau(timHoan.trim());
     return dm.sanPham.filter(
       (x) =>
-        (!s || boDau(`${x.ma_sp} ${x.ten_sp} ${x.thong_so ?? ""} ${x.ma_hang_ncc ?? ""} ${tenHang(x.nhom_con2_id)}`).includes(s)) &&
+        (!s || chuoiTim.get(x.id)!.includes(s)) &&
         (!con2 || x.nhom_con2_id === Number(con2)) &&
         (!ncc || x.ncc_mac_dinh_id === Number(ncc)) &&
         (!nhom || x.nhom_hang_id === Number(nhom)) &&
@@ -62,15 +81,12 @@ export default function SanPhamPage() {
       // Nhập sau nằm trên: theo thời gian tạo, cùng lúc thì mã lớn hơn ở trên (VT0146 → VT0001)
       (a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "") || b.ma_sp.localeCompare(a.ma_sp, "vi", { numeric: true }),
     );
-    function tenHang(id: number | null) {
-      return dm.nhomCon2.find((h) => h.id === id)?.ten ?? "";
-    }
-  }, [dm.sanPham, dm.nhomCon2, tim, nhom, nhomCon, con2, ncc, tt]);
+  }, [dm.sanPham, chuoiTim, timHoan, nhom, nhomCon, con2, ncc, tt]);
 
-  const tenNhom = (id: number) => dm.nhomHang.find((n) => n.id === id)?.ten ?? "";
-  const tenCon = (id: number | null) => dm.nhomCon.find((n) => n.id === id)?.ten ?? "";
-  const tenCon2 = (id: number | null) => dm.nhomCon2.find((h) => h.id === id)?.ten ?? "";
-  const tenDvt = (id: number) => dm.dvt.find((n) => n.id === id)?.ten ?? "";
+  const tenNhom = (id: number) => bang.nhom.get(id) ?? "";
+  const tenCon = (id: number | null) => (id == null ? "" : bang.con.get(id) ?? "");
+  const tenCon2 = (id: number | null) => (id == null ? "" : bang.con2.get(id) ?? "");
+  const tenDvt = (id: number) => bang.dvt.get(id) ?? "";
 
   async function luuTuAnh() {
     if (!anh) return;
@@ -104,10 +120,35 @@ export default function SanPhamPage() {
     }
   }
 
-  const demNhom = (id: number) => dm.sanPham.filter((x) => x.nhom_hang_id === id && (!tt || x.trang_thai === tt)).length;
-  const demCon2 = (id: number) => dm.sanPham.filter((x) => x.nhom_con2_id === id && (!tt || x.trang_thai === tt)).length;
-  const demCon = (id: number) => dm.sanPham.filter((x) => x.nhom_con_id === id && (!tt || x.trang_thai === tt)).length;
-  const tenNcc = (id: number | null) => dm.doiTac.find((d) => d.id === id)?.ten ?? "";
+  // Đếm số sản phẩm theo nhóm / nhóm con / nhóm con 2 / NCC: 1 vòng duyệt, thay vì lọc lại cả danh sách cho từng nút
+  const dem = useMemo(() => {
+    const d = { tong: 0, nhom: new Map<number, number>(), con: new Map<number, number>(), con2: new Map<number, number>(), ncc: new Map<number, number>() };
+    const cong = (m: Map<number, number>, k: number | null) => k != null && m.set(k, (m.get(k) ?? 0) + 1);
+    for (const x of dm.sanPham) {
+      if (tt && x.trang_thai !== tt) continue;
+      d.tong++;
+      cong(d.nhom, x.nhom_hang_id);
+      cong(d.con, x.nhom_con_id);
+      cong(d.con2, x.nhom_con2_id);
+      cong(d.ncc, x.ncc_mac_dinh_id);
+    }
+    return d;
+  }, [dm.sanPham, tt]);
+  const demNhom = (id: number) => dem.nhom.get(id) ?? 0;
+  const demCon2 = (id: number) => dem.con2.get(id) ?? 0;
+  const demCon = (id: number) => dem.con.get(id) ?? 0;
+  const tenNcc = (id: number | null) => (id == null ? "" : bang.ncc.get(id) ?? "");
+  const nccOptions = useMemo(
+    () => [
+      { value: "", label: "Mọi nhà cung cấp" },
+      ...dm.doiTac
+        .map((d) => ({ d, n: dem.ncc.get(d.id) ?? 0 }))
+        .filter(({ d, n }) => n > 0 || d.loai === "Nhà cung cấp" || d.loai === "Cả hai")
+        .sort((a, b) => b.n - a.n || a.d.ten.localeCompare(b.d.ten, "vi"))
+        .map(({ d, n }) => ({ value: d.id, label: `${d.ten} (${n})`, sub: [d.ma, d.mst && `MST ${d.mst}`].filter(Boolean).join(" · ") })),
+    ],
+    [dm.doiTac, dem],
+  );
   /** Bấm vào dòng / thẻ để chọn làm mẫu copy (bỏ qua khi bấm nút, link, ảnh) */
   const chonMau = (e: React.MouseEvent, x: SanPham) => {
     if ((e.target as HTMLElement).closest("button,a,input")) return;
@@ -132,7 +173,9 @@ export default function SanPhamPage() {
       const m = loiDeHieu(error);
       return setLoi(m.startsWith("Không xóa được") ? `Không xóa được ${x.ma_sp} vì đã có trong đơn hàng. Hãy bấm Sửa và chuyển sang “Ngừng”.` : m);
     }
-    await taiLaiDanhMuc();
+    // bỏ dòng vừa xóa ngay trên máy, không tải lại cả 10 bảng danh mục
+    suaDanhMuc((d) => ({ ...d, sanPham: d.sanPham.filter((s) => s.id !== x.id) }));
+    if (mau?.id === x.id) setMau(null);
   }
 
   return (
@@ -219,17 +262,10 @@ export default function SanPhamPage() {
             value={ncc}
             onChange={(v) => setNcc(v ? String(v) : "")}
             placeholder="Mọi nhà cung cấp"
-            options={[
-              { value: "", label: "Mọi nhà cung cấp" },
-              ...dm.doiTac
-                .map((d) => ({ d, n: dm.sanPham.filter((x) => x.ncc_mac_dinh_id === d.id && (!tt || x.trang_thai === tt)).length }))
-                .filter(({ d, n }) => n > 0 || d.loai === "Nhà cung cấp" || d.loai === "Cả hai")
-                .sort((a, b) => b.n - a.n || a.d.ten.localeCompare(b.d.ten, "vi"))
-                .map(({ d, n }) => ({ value: d.id, label: `${d.ten} (${n})`, sub: [d.ma, d.mst && `MST ${d.mst}`].filter(Boolean).join(" · ") })),
-            ]}
+            options={nccOptions}
           />
           <Select className="max-md:min-w-0 max-md:flex-1 md:w-56" value={nhom} onChange={(e) => { setNhom(e.target.value); setNhomCon(""); setCon2(""); }}>
-            <option value="">Tất cả nhóm hàng ({dm.sanPham.filter((x) => !tt || x.trang_thai === tt).length})</option>
+            <option value="">Tất cả nhóm hàng ({dem.tong})</option>
             {dm.nhomHang.map((n) => <option key={n.id} value={n.id}>{n.ten} ({demNhom(n.id)})</option>)}
           </Select>
           <Select className="w-36" value={tt} onChange={(e) => setTt(e.target.value)}>
@@ -243,7 +279,7 @@ export default function SanPhamPage() {
         <div className="space-y-2 border-b border-slate-200 px-3 py-2.5">
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             <span className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-slate-600"><Tag size={14} /> Lọc nhanh:</span>
-            <Chip on={!nhom} onClick={() => { setNhom(""); setNhomCon(""); setCon2(""); }} label="Tất cả" n={dm.sanPham.filter((x) => !tt || x.trang_thai === tt).length} />
+            <Chip on={!nhom} onClick={() => { setNhom(""); setNhomCon(""); setCon2(""); }} label="Tất cả" n={dem.tong} />
             {dm.nhomHang.map((n) => (
               <Chip key={n.id} on={nhom === String(n.id)} onClick={() => { setNhom(String(n.id)); setNhomCon(""); setCon2(""); }} label={n.ten} n={demNhom(n.id)} />
             ))}
@@ -465,7 +501,7 @@ function AnhSp({ url, onClick }: { url: string | null; onClick?: () => void }) {
     >
       {url && /^https?:/.test(url) ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />
+        <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />
       ) : (
         <ImageIcon size={18} />
       )}

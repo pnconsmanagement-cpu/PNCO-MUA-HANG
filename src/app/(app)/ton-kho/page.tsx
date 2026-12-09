@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { FileDown, ImageIcon, Pencil } from "lucide-react";
 import { thongBao } from "@/components/thong-bao";
 import { supabase } from "@/lib/supabase/client";
@@ -24,8 +24,15 @@ export default function TonKhoPage() {
   const [nhom, setNhom] = useState("");
   const [chiThap, setChiThap] = useState(false);
   const [caKhongTon, setCaKhongTon] = useState(false);
-  const [anh, setAnh] = useState<Record<string, string | null>>({});
-  const [spId, setSpId] = useState<Record<string, number>>({});
+  // ảnh + id sản phẩm lấy từ danh mục đã có sẵn trên máy, không tải lại bảng san_pham
+  const { anh, spId } = useMemo(
+    () => ({
+      anh: Object.fromEntries(dm.sanPham.map((x) => [x.ma_sp, x.hinh_anh])) as Record<string, string | null>,
+      spId: Object.fromEntries(dm.sanPham.map((x) => [x.ma_sp, x.id])) as Record<string, number>,
+    }),
+    [dm.sanPham],
+  );
+  const timHoan = useDeferredValue(tim);
 
   useEffect(() => {
     if (q?.get("thap")) setChiThap(true);
@@ -33,14 +40,6 @@ export default function TonKhoPage() {
 
   useEffect(() => {
     supabase().from("v_ton_kho").select("*").order("ma_sp").then(({ data }) => setRows((data ?? []) as TonKho[]));
-    supabase()
-      .from("san_pham")
-      .select("id, ma_sp, hinh_anh")
-      .then(({ data }) => {
-        const ds = (data ?? []) as { id: number; ma_sp: string; hinh_anh: string | null }[];
-        setAnh(Object.fromEntries(ds.map((x) => [x.ma_sp, x.hinh_anh])));
-        setSpId(Object.fromEntries(ds.map((x) => [x.ma_sp, x.id])));
-      });
   }, [lanTai]);
 
   const khoMa = dm.kho.map((k) => k.ma);
@@ -54,7 +53,7 @@ export default function TonKhoPage() {
       x.cho += Number(r.sap_ve_tru_sap_giao);
       m.set(r.ma_sp, x);
     }
-    const s = boDau(tim.trim());
+    const s = boDau(timHoan.trim());
     return [...m.values()].filter(
       (x) =>
         (!s || boDau(`${x.ma_sp} ${x.ten_sp}`).includes(s)) &&
@@ -62,7 +61,7 @@ export default function TonKhoPage() {
         // mặc định chỉ hiện vật tư đang có tồn; lọc "dưới tồn tối thiểu" thì hiện cả hàng đã hết
         (chiThap ? x.min > 0 && x.tong < x.min : caKhongTon || x.tong > 0),
     );
-  }, [rows, tim, nhom, chiThap, caKhongTon]);
+  }, [rows, timHoan, nhom, chiThap, caKhongTon]);
 
   const trangThai = (x: Dong) =>
     x.tong <= 0 && x.min > 0 ? <Pill color="red">Hết hàng</Pill> : x.min > 0 && x.tong < x.min ? <Pill color="orange">Sắp hết</Pill> : <Pill color="green">Đạt</Pill>;

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { homNay } from "@/lib/format";
 import { coQuyen, quyenCu, type HanhDong, type TrangQuyen } from "@/lib/quyen";
@@ -28,6 +28,8 @@ type Ctx = {
   co: (trang: TrangQuyen, hd: HanhDong) => boolean;
   dm: DanhMucChung;
   taiLaiDanhMuc: () => Promise<void>;
+  /** sửa danh mục ngay trên máy (vd. bỏ 1 sản phẩm vừa xóa) mà không tải lại toàn bộ */
+  suaDanhMuc: (fn: (dm: DanhMucChung) => DanhMucChung) => void;
   demMenu: Record<string, number>;
   taiLaiDem: () => void;
   /** đơn hàng đang mở trong cửa sổ nổi (null = đóng) */
@@ -88,6 +90,35 @@ export function docCache(): Cache | null {
     return null;
   }
 }
+/**
+ * Giữ nguyên mảng cũ nếu dữ liệu không đổi: các trang đang theo dõi dm.sanPham, dm.duAn...
+ * sẽ không tải lại / vẽ lại vô ích sau mỗi lần taiLaiDanhMuc().
+ */
+function giuMangCu(cu: DanhMucChung, moi: DanhMucChung): DanhMucChung {
+  let doi = false;
+  const kq = { ...moi };
+  for (const k of Object.keys(moi) as (keyof DanhMucChung)[]) {
+    if (cu[k] !== moi[k] && cu[k].length === moi[k].length && JSON.stringify(cu[k]) === JSON.stringify(moi[k])) {
+      (kq as Record<string, unknown>)[k] = cu[k];
+    } else if (cu[k] !== moi[k]) doi = true;
+  }
+  return doi ? kq : cu;
+}
+
+/** Ghi bộ nhớ đệm lúc trình duyệt rảnh, không chặn thao tác của người dùng */
+let henGhi: Cache | null = null;
+function ghiCacheLucRanh(patch: Cache) {
+  const dangCho = henGhi !== null;
+  henGhi = henGhi?.uid === patch.uid ? { ...henGhi, ...patch } : patch;
+  if (dangCho) return;
+  const chay = () => {
+    if (henGhi) ghiCache(henGhi);
+    henGhi = null;
+  };
+  if (typeof window !== "undefined" && "requestIdleCallback" in window) window.requestIdleCallback(chay, { timeout: 2000 });
+  else setTimeout(chay, 300);
+}
+
 export function ghiCache(patch: Cache) {
   try {
     const c = docCache();
@@ -121,11 +152,23 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
   );
   const laPhuTrach = co("don_hang", "sua");
 
+  const dmRef = useRef(dm);
   const taiLaiDanhMuc = useCallback(async () => {
-    const moi = await taiDanhMuc();
+    const moi = giuMangCu(dmRef.current, await taiDanhMuc());
+    if (moi === dmRef.current) return; // không có gì thay đổi
+    dmRef.current = moi;
     setDm(moi);
-    ghiCache({ uid: toi.id, dm: moi });
+    ghiCacheLucRanh({ uid: toi.id, dm: moi });
   }, [toi.id]);
+  const suaDanhMuc = useCallback(
+    (fn: (d: DanhMucChung) => DanhMucChung) => {
+      const moi = fn(dmRef.current);
+      dmRef.current = moi;
+      setDm(moi);
+      ghiCacheLucRanh({ uid: toi.id, dm: moi });
+    },
+    [toi.id],
+  );
 
   const taiLaiDem = useCallback(async () => {
     const db = supabase();
@@ -145,8 +188,8 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
     }
     const duoiMin = [...tong.values()].filter((x) => x.min > 0 && x.ton < x.min).length;
     const dem = { don_tong: tongDon.count ?? 0, don_moi: moi.count ?? 0, don_dang: dang.count ?? 0, duoi_min: duoiMin };
-    setDem(dem);
-    ghiCache({ uid: toi.id, dem });
+    setDem((cu) => (Object.keys(dem).every((k) => cu[k] === dem[k as keyof typeof dem]) ? cu : dem));
+    ghiCacheLucRanh({ uid: toi.id, dem });
   }, [toi.id]);
 
   useEffect(() => {
@@ -154,7 +197,9 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
     taiLaiDem();
   }, [taiLaiDanhMuc, taiLaiDem]);
 
-  return (
-    <AppCtx.Provider value={{ toi, laAdmin, laPhuTrach, co, dm, taiLaiDanhMuc, demMenu, taiLaiDem, donDangMo, moDon, phienDon, baoDonDoi }}>{children}</AppCtx.Provider>
+  const value = useMemo(
+    () => ({ toi, laAdmin, laPhuTrach, co, dm, taiLaiDanhMuc, suaDanhMuc, demMenu, taiLaiDem, donDangMo, moDon, phienDon, baoDonDoi }),
+    [toi, laAdmin, laPhuTrach, co, dm, taiLaiDanhMuc, suaDanhMuc, demMenu, taiLaiDem, donDangMo, phienDon, baoDonDoi],
   );
+  return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

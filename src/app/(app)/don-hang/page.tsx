@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, ClipboardList, Eye, FileDown, FileSignature, Pencil, Plus, Printer, ShoppingCart, SlidersHorizontal, Trash2, Truck, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { cuoiThang, dauThang, fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
@@ -9,7 +9,7 @@ import { xuatExcel } from "@/lib/csv";
 import { useQueryParams } from "@/lib/use-query";
 import type { DonHangView } from "@/lib/types";
 import { useApp } from "@/components/app-context";
-import { chuanLink } from "@/components/don-hang-form";
+import { chuanLink } from "@/lib/hop-dong";
 import { Button, Card, cx, Empty, TabBar, ErrorBox, Field, Input, Loading, Modal, SectionHeader, Select, Table, Td, Th, TrangThaiPill, tenTrangThai, ViewToggle } from "@/components/ui";
 
 type Tab = "Mua hàng" | "Bán hàng" | "";
@@ -51,8 +51,10 @@ export default function DonHangPage() {
 
   const [choDuyet, setChoDuyet] = useState<{ mua: number; ban: number }>({ mua: 0, ban: 0 });
   useEffect(() => {
+    if (!rows) return; // chỉ đếm 1 lần sau mỗi lần tải xong danh sách
     const db = supabase();
-    const dem = (hm: string) => db.from("v_don_hang").select("id", { count: "exact", head: true }).eq("hang_muc", hm).eq("trang_thai_hien_thi", "Mới");
+    // đếm thẳng trên bảng don_hang (trạng thái "Mới" hiển thị = trạng thái gốc "Mới"), không qua view có cộng tiền
+    const dem = (hm: string) => db.from("don_hang").select("id", { count: "exact", head: true }).eq("hang_muc", hm).eq("trang_thai", "Mới");
     Promise.all([dem("Mua hàng"), dem("Bán hàng")]).then(([a, b]) => setChoDuyet({ mua: a.count ?? 0, ban: b.count ?? 0 }));
   }, [rows]);
 
@@ -74,12 +76,13 @@ export default function DonHangPage() {
     tai();
   }, [tai, q, phienDon]);
 
+  const timHoan = useDeferredValue(tim); // gõ tìm không làm giật ô nhập
   const loc = useMemo(() => {
-    const s = boDau(tim.trim());
+    const s = boDau(timHoan.trim());
     if (!rows) return [];
     if (!s) return rows;
     return rows.filter((x) => boDau(`${x.so_don} ${x.ten_doi_tac} ${x.so_chung_tu_ncc ?? ""} ${x.ghi_chu ?? ""}`).includes(s));
-  }, [rows, tim]);
+  }, [rows, timHoan]);
 
   const kyXem = (() => {
     const [y1, m1, d1] = tuNgay.split("-");
@@ -90,7 +93,8 @@ export default function DonHangPage() {
   })();
 
   const tong = loc.filter((x) => x.trang_thai !== "Đã hủy").reduce((s, x) => s + Number(x.tong_thanh_toan), 0);
-  const tenDuAn = (id: number | null) => dm.duAn.find((d) => d.id === id)?.ten_du_an ?? "";
+  const bangDuAn = useMemo(() => new Map(dm.duAn.map((d) => [d.id, d.ten_du_an])), [dm.duAn]);
+  const tenDuAn = (id: number | null) => (id == null ? "" : bangDuAn.get(id) ?? "");
 
   async function xacNhanTiepNhan() {
     if (!tiepNhan) return;
