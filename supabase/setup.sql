@@ -159,6 +159,7 @@ create table san_pham (
   gia_ban         numeric(14,0),
   ton_toi_thieu   numeric(12,2) not null default 0,
   hinh_anh        text,
+  link_catalogue  text,                            -- link catalogue / datasheet
   trang_thai      text not null default 'Đang dùng' check (trang_thai in ('Đang dùng','Ngừng')),
   nguon           text not null default 'tay' check (nguon in ('tay','anh')),
   anh_chung_tu_id bigint references anh_chung_tu(id),
