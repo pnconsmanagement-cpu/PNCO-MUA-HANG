@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  Link2,
   Barcode,
   Boxes,
   Building2,
@@ -284,6 +285,7 @@ export function SanPhamForm({
         dvt_id: dvtId,
         nhom_con2_id: con2Id,
         thong_so: f.thong_so || null,
+        link_catalogue: f.link_catalogue?.trim() || null,
         ma_hang_ncc: f.ma_hang_ncc || null,
         ncc_mac_dinh_id: f.ncc_mac_dinh_id || null,
         gia_nhap_gan_nhat: num(f.gia_nhap_gan_nhat),
@@ -449,7 +451,11 @@ export function SanPhamForm({
         </FormSection>
 
         <Field label="Quy cách & tiêu chuẩn kỹ thuật" icon={ClipboardList}>
-          <Textarea value={f.thong_so ?? ""} onChange={(e) => set("thong_so", e.target.value)} placeholder="Thông số, cấp điện áp, tiêu chuẩn kiểm định, link catalogue..." />
+          <Textarea value={f.thong_so ?? ""} onChange={(e) => set("thong_so", e.target.value)} placeholder="Thông số, cấp điện áp, tiêu chuẩn kiểm định..." />
+        </Field>
+
+        <Field label="Link catalogue" icon={Link2} aside="Dán link Google Drive / web hãng">
+          <Input type="url" value={f.link_catalogue ?? ""} onChange={(e) => set("link_catalogue", e.target.value)} placeholder="https://..." />
         </Field>
 
         <FormSection

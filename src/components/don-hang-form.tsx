@@ -399,7 +399,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                 <CalendarClock size={16} /> Dời ngày giao
               </Button>
             )}
-            {don && don.trang_thai !== "Đã hủy" && ((don.trang_thai === "Mới" && don.nguoi_lap_id === toi.id && duocLap) || laPhuTrach) && (
+            {don && don.trang_thai === "Mới" && ((don.nguoi_lap_id === toi.id && duocLap) || laPhuTrach) && (
               <Button variant="outline" onClick={() => confirm(`Hủy đơn ${don.so_don}?`) && goiRpc("huy_don", { p_don_hang_id: don.id })}>
                 <XCircle size={16} /> Hủy đơn
               </Button>

@@ -159,6 +159,7 @@ create table san_pham (
   gia_ban         numeric(14,0),
   ton_toi_thieu   numeric(12,2) not null default 0,
   hinh_anh        text,
+  link_catalogue  text,                            -- link catalogue / datasheet
   trang_thai      text not null default 'Đang dùng' check (trang_thai in ('Đang dùng','Ngừng')),
   nguon           text not null default 'tay' check (nguon in ('tay','anh')),
   anh_chung_tu_id bigint references anh_chung_tu(id),
@@ -591,8 +592,8 @@ end $$;
 create function huy_don(p_don_hang_id bigint) returns void
 language plpgsql security invoker set search_path = public as $$
 begin
-  update don_hang set trang_thai = 'Đã hủy' where id = p_don_hang_id and trang_thai <> 'Đã hủy';
-  if not found then raise exception 'Không hủy được đơn này'; end if;
+  update don_hang set trang_thai = 'Đã hủy' where id = p_don_hang_id and trang_thai = 'Mới';
+  if not found then raise exception 'Chỉ hủy được đơn đang trình. Đơn đã duyệt không hủy được nữa.'; end if;
 end $$;
 
 -- Dời ngày giao (giao trễ): đơn tự quay về "Đang xử lý" cho tới ngày mới

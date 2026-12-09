@@ -65,6 +65,7 @@ export type SanPham = {
   gia_ban: number | null;
   ton_toi_thieu: number;
   hinh_anh: string | null;
+  link_catalogue: string | null;
   trang_thai: "Đang dùng" | "Ngừng";
   nguon: "tay" | "anh";
   created_at: string;
