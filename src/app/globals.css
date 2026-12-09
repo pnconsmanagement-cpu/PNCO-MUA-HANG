@@ -86,3 +86,43 @@ td.so {
     margin: 12mm;
   }
 }
+
+/* Phiếu in (nhập/xuất kho): toàn bộ chữ Arial, kể cả ô bảng */
+.phieu-in,
+.phieu-in * {
+  font-family: Arial, Helvetica, sans-serif !important;
+}
+@media print {
+  .phieu-in {
+    page: phieu;
+  }
+  /* Dòng chân trang lặp lại mỗi trang: tên công ty + website (trái), số trang (phải) */
+  @page phieu {
+    size: A4;
+    margin: 12mm 12mm 16mm;
+    @bottom-left {
+      content: "Công ty TNHH Xây Dựng - Cơ Điện Phúc Nguyên     -  https://pncons.com.vn";
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 8pt;
+      color: #334155;
+      border-top: 0.5pt solid #94a3b8;
+      vertical-align: top;
+      padding-top: 2mm;
+      white-space: pre;
+    }
+    @bottom-center {
+      content: "";
+      border-top: 0.5pt solid #94a3b8;
+      vertical-align: top;
+    }
+    @bottom-right {
+      content: counter(page) "/" counter(pages);
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 8pt;
+      color: #334155;
+      border-top: 0.5pt solid #94a3b8;
+      vertical-align: top;
+      padding-top: 2mm;
+    }
+  }
+}
