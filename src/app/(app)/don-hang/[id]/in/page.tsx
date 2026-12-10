@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { ArrowLeft, Printer, X } from "lucide-react";
+import { ArrowLeft, EyeOff, Printer, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { docSoTien, fmtSo, fmtTien } from "@/lib/format";
 import type { DoiTac, DonHangView } from "@/lib/types";
 import { useApp } from "@/components/app-context";
+import { useQueryParams } from "@/lib/use-query";
 import { Button, ErrorBox, Loading } from "@/components/ui";
 
 /** Xanh đậm theo mẫu phiếu công ty (tên công ty, tiêu đề, đường kẻ) */
@@ -25,6 +26,10 @@ export default function InPhieu() {
   const [dong, setDong] = useState<Dong[]>([]);
   const [loi, setLoi] = useState<string | null>(null);
   const [qrAnh, setQrAnh] = useState<{ link: string; src: string } | null>(null);
+  // ?gia=0: in đơn không hiện giá (ẩn đơn giá, thành tiền, VAT, tổng cộng). Bật/tắt được trên thanh công cụ.
+  const q = useQueryParams();
+  const [anGiaTay, setAnGiaTay] = useState<boolean | null>(null);
+  const anGia = anGiaTay ?? q?.get("gia") === "0";
 
   useEffect(() => {
     (async () => {
@@ -61,6 +66,7 @@ export default function InPhieu() {
   // Chỉ thêm cột Hình khi có ít nhất một sản phẩm có ảnh
   const coAnh = dong.some((d) => d.san_pham.hinh_anh);
   const soCotTruocTien = coAnh ? 7 : 6;
+  const cotBang = ["STT", "Mã hàng", ...(coAnh ? ["Hình"] : []), "Tên hàng, quy cách", "ĐVT", "Số lượng", ...(anGia ? [] : ["Đơn giá", "Thành tiền"])];
   const ngay = new Date(don.han_giao ?? don.ngay_dat);
   const ngayChu = `${String(ngay.getDate()).padStart(2, "0")} tháng ${String(ngay.getMonth() + 1).padStart(2, "0")} năm ${ngay.getFullYear()}`;
 
@@ -77,6 +83,10 @@ export default function InPhieu() {
         >
           <X size={16} /> Đóng
         </Button>
+        <label className="flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
+          <input type="checkbox" checked={anGia} onChange={(e) => setAnGiaTay(e.target.checked)} />
+          <EyeOff size={14} /> Không hiện giá
+        </label>
         <Button onClick={() => window.print()}><Printer size={16} /> {laNhap ? "In đơn hàng" : "In phiếu"}</Button>
       </div>
 
@@ -138,7 +148,7 @@ export default function InPhieu() {
         <table className="mt-4 w-full border-collapse text-[12px]">
           <thead>
             <tr className="bg-slate-100">
-              {["STT", "Mã hàng", ...(coAnh ? ["Hình"] : []), "Tên hàng, quy cách", "ĐVT", "Số lượng", "Đơn giá", "Thành tiền"].map((h) => (
+              {cotBang.map((h) => (
                 <th key={h} className="border border-black px-2 py-1 text-center font-bold">{h}</th>
               ))}
             </tr>
@@ -163,10 +173,15 @@ export default function InPhieu() {
                 </td>
                 <td className="border border-black px-2 py-1 text-center">{dm.dvt.find((x) => x.id === d.san_pham.dvt_id)?.ten}</td>
                 <td className="border border-black px-2 py-1 text-right">{fmtSo(d.so_luong)}</td>
-                <td className="border border-black px-2 py-1 text-right">{fmtTien(d.don_gia)}</td>
-                <td className="border border-black px-2 py-1 text-right">{fmtTien(d.thanh_tien)}</td>
+                {!anGia && (
+                  <>
+                    <td className="border border-black px-2 py-1 text-right">{fmtTien(d.don_gia)}</td>
+                    <td className="border border-black px-2 py-1 text-right">{fmtTien(d.thanh_tien)}</td>
+                  </>
+                )}
               </tr>
             ))}
+            {!anGia && (<>
             <tr>
               <td colSpan={soCotTruocTien} className="border border-black px-2 py-1 text-right">Cộng tiền hàng</td>
               <td className="border border-black px-2 py-1 text-right">{fmtTien(don.tien_hang)}</td>
@@ -179,9 +194,10 @@ export default function InPhieu() {
               <td colSpan={soCotTruocTien} className="border border-black px-2 py-1 text-right">Tổng cộng</td>
               <td className="border border-black px-2 py-1 text-right">{fmtTien(don.tong_thanh_toan)}</td>
             </tr>
+            </>)}
           </tbody>
         </table>
-        <div className="mt-2 italic">Số tiền bằng chữ: {docSoTien(Number(don.tong_thanh_toan))}.</div>
+        {!anGia && <div className="mt-2 italic">Số tiền bằng chữ: {docSoTien(Number(don.tong_thanh_toan))}.</div>}
 
         <div className="mt-6 text-right text-[12px] font-bold italic">Tp. Hồ Chí Minh, ngày {ngayChu}</div>
         <div className="mt-2 grid grid-cols-4 text-center" style={{ breakInside: "avoid" }}>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ClipboardList, Eye, FileDown, FileSignature, Pencil, Plus, Printer, ShoppingCart, SlidersHorizontal, Trash2, Truck, XCircle } from "lucide-react";
+import { CheckCircle2, ClipboardList, Eye, EyeOff, FileDown, FileSignature, Pencil, Plus, Printer, ShoppingCart, SlidersHorizontal, Trash2, Truck, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { cuoiThang, dauThang, fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
@@ -160,6 +160,13 @@ export default function DonHangPage() {
 
   const thaoTac = (x: DonHangView) => (
     <div className="flex items-center gap-1.5 md:gap-1">
+      <Link
+        href={`/don-hang/${x.id}/in?gia=0`}
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-blue-600 md:px-2 md:py-1"
+        title="In đơn không hiện giá (ẩn đơn giá, thành tiền, VAT, tổng cộng)"
+      >
+        <EyeOff size={13} /> Ko giá
+      </Link>
       <button onClick={() => moDon({ id: x.id })} className="rounded p-2.5 text-slate-500 md:p-1.5 hover:bg-slate-100 hover:text-blue-600" title="Xem / sửa">
         {x.trang_thai === "Mới" && (cuaMinh(x) || laPhuTrach) ? <Pencil size={16} /> : <Eye size={16} />}
       </button>
