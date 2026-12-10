@@ -13,7 +13,7 @@ import { Button, ErrorBox, Loading } from "@/components/ui";
 /** Xanh đậm theo mẫu phiếu công ty (tên công ty, tiêu đề, đường kẻ) */
 const XANH = "#1f3b73";
 
-type Dong = { id: number; so_luong: number; don_gia: number; vat_pct: number; thanh_tien: number; tien_vat: number; ghi_chu: string | null; san_pham: { ma_sp: string; ten_sp: string; thong_so: string | null; dvt_id: number; hinh_anh: string | null } };
+type Dong = { id: number; so_luong: number; don_gia: number; vat_pct: number; thanh_tien: number; tien_vat: number; ghi_chu: string | null; san_pham: { ma_sp: string; ma_hang_ncc: string | null; ten_sp: string; thong_so: string | null; dvt_id: number; hinh_anh: string | null } };
 
 export default function InPhieu() {
   const { id } = useParams<{ id: string }>();
@@ -28,7 +28,7 @@ export default function InPhieu() {
       const db = supabase();
       const [d, ct] = await Promise.all([
         db.from("v_don_hang").select("*").eq("id", id).maybeSingle(),
-        db.from("chi_tiet_don_hang").select("*, san_pham(ma_sp, ten_sp, thong_so, dvt_id, hinh_anh)").eq("don_hang_id", id).order("id"),
+        db.from("chi_tiet_don_hang").select("*, san_pham(ma_sp, ma_hang_ncc, ten_sp, thong_so, dvt_id, hinh_anh)").eq("don_hang_id", id).order("id"),
       ]);
       if (!d.data) return setLoi("Không tìm thấy đơn");
       setDon(d.data as DonHangView);
@@ -53,7 +53,7 @@ export default function InPhieu() {
       <div className="mb-3 flex items-center gap-2 print:hidden">
         <Link href={`/don-hang/${don.id}`} className="rounded-lg p-1.5 text-slate-500 hover:bg-white"><ArrowLeft size={20} /></Link>
         <span className="text-sm text-slate-500">Xem trước bản in khổ A4</span>
-        <Button className="ml-auto" onClick={() => window.print()}><Printer size={16} /> In phiếu</Button>
+        <Button className="ml-auto" onClick={() => window.print()}><Printer size={16} /> {laNhap ? "In đơn hàng" : "In phiếu"}</Button>
       </div>
 
       <div className="phieu-in bg-white p-8 text-[13px] leading-relaxed text-black shadow print:p-0 print:shadow-none">
@@ -71,15 +71,19 @@ export default function InPhieu() {
         </div>
         <div className="mt-2 border-t-2" style={{ borderColor: XANH }} />
 
-        <h1 className="mt-4 text-center text-[22px] font-bold uppercase" style={{ color: XANH }}>{laNhap ? "Phiếu nhập kho" : "Phiếu xuất kho"}</h1>
+        <h1 className="mt-4 text-center text-[22px] font-bold uppercase" style={{ color: XANH }}>{laNhap ? "Đơn hàng" : "Phiếu xuất kho"}</h1>
         <div className="mb-5 text-center text-[12px] italic text-slate-700">
-          Số phiếu: <b>{don.so_phieu_in}</b> — Theo đơn: <b>{don.so_don}</b> — Ngày {ngayChu}
+          {laNhap ? (
+            <>Số đơn: <b>{don.so_don}</b> — Ngày {ngayChu}</>
+          ) : (
+            <>Số phiếu: <b>{don.so_phieu_in}</b> — Theo đơn: <b>{don.so_don}</b> — Ngày {ngayChu}</>
+          )}
         </div>
 
         <div className="space-y-1">
           <div>{laNhap ? "Nhà cung cấp" : "Khách hàng"}: <b>{don.ten_doi_tac}</b>{doiTac?.mst && ` – MST: ${doiTac.mst}`}</div>
           {doiTac?.dia_chi && <div>Địa chỉ: {doiTac.dia_chi}</div>}
-          <div>{laNhap ? "Nhập tại kho" : "Xuất tại kho"}: {don.vi_tri_kho}</div>
+          <div>{laNhap ? "Địa điểm giao hàng" : "Xuất tại kho"}: {don.vi_tri_kho}</div>
           {duAn && <div>Dự án / công trình: {duAn.ma_du_an} – {duAn.ten_du_an}</div>}
           {don.so_chung_tu_ncc && <div>Chứng từ kèm theo: {don.so_chung_tu_ncc}</div>}
           {don.ghi_chu && <div>Ghi chú: {don.ghi_chu}</div>}
@@ -97,7 +101,8 @@ export default function InPhieu() {
             {dong.map((d, i) => (
               <tr key={d.id}>
                 <td className="border border-black px-2 py-1 text-center">{i + 1}</td>
-                <td className="border border-black px-2 py-1">{d.san_pham.ma_sp}</td>
+                {/* Đơn mua: lấy mã hàng theo nhà cung cấp (part number), chưa có thì dùng mã nội bộ */}
+                <td className="border border-black px-2 py-1">{laNhap ? d.san_pham.ma_hang_ncc || d.san_pham.ma_sp : d.san_pham.ma_sp}</td>
                 {coAnh && (
                   <td className="w-14 border border-black p-0.5 text-center align-middle">
                     {d.san_pham.hinh_anh && (
@@ -135,10 +140,19 @@ export default function InPhieu() {
         <div className="mt-6 text-right text-[12px] font-bold italic">Tp. Hồ Chí Minh, ngày {ngayChu}</div>
         <div className="mt-2 grid grid-cols-4 text-center" style={{ breakInside: "avoid" }}>
           {[
-            { t: "Người lập phiếu", ten: don.nguoi_lap },
-            { t: laNhap ? "Người giao hàng" : "Người nhận hàng", ten: null },
-            { t: "Thủ kho", ten: null },
-            { t: "Kế toán", ten: null },
+            ...(laNhap
+              ? [
+                  { t: "Người lập đơn", ten: don.nguoi_lap },
+                  { t: "Kế toán", ten: null },
+                  { t: "Giám đốc duyệt", ten: null },
+                  { t: "Nhà cung cấp xác nhận", ten: null },
+                ]
+              : [
+                  { t: "Người lập phiếu", ten: don.nguoi_lap },
+                  { t: "Người nhận hàng", ten: null },
+                  { t: "Thủ kho", ten: null },
+                  { t: "Kế toán", ten: null },
+                ]),
           ].map(({ t, ten }) => (
             <div key={t}>
               <div className="text-[12px] font-bold uppercase">{t}</div>
