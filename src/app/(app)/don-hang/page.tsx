@@ -175,7 +175,7 @@ export default function DonHangPage() {
       <Link
         href={`/don-hang/${x.id}/in?gia=0`}
         className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-blue-600 md:px-2 md:py-1"
-        title="In đơn không hiện giá (ẩn đơn giá, thành tiền, VAT, tổng cộng)"
+        title="In đơn không hiện giá và nhà cung cấp (để gửi NCC khác hỏi giá)"
       >
         <EyeOff size={13} /> Ko giá
       </Link>
