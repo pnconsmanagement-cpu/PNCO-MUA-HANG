@@ -15,7 +15,7 @@ import { Button, ErrorBox, Modal } from "@/components/ui";
  * kéo thả file, chọn file, hoặc chụp bằng camera điện thoại; kéo chuột để cắt.
  */
 export function AnhSanPhamModal({ sp, onClose }: { sp: SanPham | null; onClose: () => void }) {
-  const { taiLaiDanhMuc } = useApp();
+  const { ghiDong } = useApp();
   const [moi, setMoi] = useState<Blob | null>(null);
   const [dang, setDang] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
@@ -30,8 +30,8 @@ export function AnhSanPhamModal({ sp, onClose }: { sp: SanPham | null; onClose: 
     setDang(true);
     setLoi(null);
     try {
-      await luuAnhSanPham(sp.id, moi, sp.hinh_anh);
-      await taiLaiDanhMuc();
+      const url = await luuAnhSanPham(sp.id, moi, sp.hinh_anh);
+      ghiDong("sanPham", { ...sp, hinh_anh: url });
       onClose();
     } catch (e) {
       setLoi(loiDeHieu(e));
@@ -49,7 +49,7 @@ export function AnhSanPhamModal({ sp, onClose }: { sp: SanPham | null; onClose: 
     if (!error && cu) await db.storage.from("san-pham").remove([cu]);
     setDang(false);
     if (error) return setLoi(loiDeHieu(error));
-    await taiLaiDanhMuc();
+    ghiDong("sanPham", { ...sp, hinh_anh: null });
     onClose();
   }
 

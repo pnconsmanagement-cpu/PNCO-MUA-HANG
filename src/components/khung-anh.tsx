@@ -30,7 +30,7 @@ export async function luuAnhSanPham(spId: number, blob: Blob, cu: string | null 
   const { error } = await db.from("san_pham").update({ hinh_anh: url }).eq("id", spId);
   if (error) throw error;
   const p = duongDanAnhSp(cu);
-  if (p) await db.storage.from(BUCKET).remove([p]);
+  if (p) void db.storage.from(BUCKET).remove([p]); // xóa ảnh cũ ở nền, không bắt chờ
   return url;
 }
 

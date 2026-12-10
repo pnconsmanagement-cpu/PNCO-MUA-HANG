@@ -308,12 +308,14 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
     });
     setDang(false);
     if (error) return setLoi(loiDeHieu(error));
+    // lưu xong: đóng cửa sổ NGAY, số đếm / danh sách đơn tự tải lại ở nền
+    onDong();
     taiLaiDem();
     baoDonDoi();
-    // lưu xong: đóng cửa sổ, báo đã lưu (danh sách đơn tự tải lại)
-    const so = laMoi ? (await supabase().from("don_hang").select("so_don").eq("id", Number(data)).maybeSingle()).data?.so_don : don?.so_don;
-    thongBao(laMoi ? `Đã lưu đơn ${so ?? "mới"}` : `Đã lưu thay đổi đơn ${so ?? ""}`);
-    onDong();
+    if (laMoi) {
+      const so = (await supabase().from("don_hang").select("so_don").eq("id", Number(data)).maybeSingle()).data?.so_don;
+      thongBao(`Đã lưu đơn ${so ?? "mới"}`);
+    } else thongBao(`Đã lưu thay đổi đơn ${don?.so_don ?? ""}`);
   }
 
   async function goiRpc(ten: string, args: Record<string, unknown>) {
