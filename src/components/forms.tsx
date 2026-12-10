@@ -28,7 +28,7 @@ import { supabase } from "@/lib/supabase/client";
 import { boDau, loiDeHieu } from "@/lib/format";
 import type { DoiTac, KetQuaAi, LoaiDoiTac, SanPham } from "@/lib/types";
 import { useApp } from "./app-context";
-import { Combobox } from "./combobox";
+import { Combobox, optDoiTac } from "./combobox";
 import { KhungAnh, luuAnhSanPham } from "./khung-anh";
 import { PhotoReader } from "./photo-reader";
 import { Button, ErrorBox, Field, FormSection, Input, Modal, Pill, Select, Textarea } from "./ui";
@@ -344,7 +344,7 @@ export function SanPhamForm({
     onClose();
   }
 
-  const nccOpts = ncc.map((n) => ({ value: n.id, label: n.ten, sub: n.ma }));
+  const nccOpts = ncc.map((n) => optDoiTac(n));
 
   return (
     <Modal
