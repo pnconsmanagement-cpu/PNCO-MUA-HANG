@@ -10,7 +10,7 @@ import {
   Boxes,
   Building2,
   CheckCircle2,
-  ChevronDown,
+  ChevronUp,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -72,10 +72,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [thuGon, setThuGon] = useState(false);
   const [moMobile, setMoMobile] = useState(false);
-  const [moUser, setMoUser] = useState(false);
+  // Menu tài khoản: mở từ nút trên đầu (điện thoại) hay từ góc trái dưới (menu trái)
+  const [moUser, setMoUser] = useState<false | "tren" | "duoi">(false);
   const [installEvt, setInstallEvt] = useState<BeforeInstallPromptEvent | null>(null);
   const [anBanner, setAnBanner] = useState(true);
-  const userRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   // tải sẵn form đơn hàng lúc trình duyệt rảnh để lần đầu bấm mở đơn không phải chờ
@@ -93,7 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.addEventListener("beforeinstallprompt", h);
     const dong = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (userRef.current?.contains(t) || menuRef.current?.contains(t) || (t as Element).closest?.("[data-nut-user]")) return;
+      if (menuRef.current?.contains(t) || (t as Element).closest?.("[data-nut-user]")) return;
       setMoUser(false);
     };
     document.addEventListener("mousedown", dong);
@@ -158,6 +158,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     router.refresh();
   }
 
+  const vaiTro = laAdmin ? "Admin" : co("don_hang", "sua") ? "Phụ trách" : "Nhân viên";
   const sidebar = (
     <nav className="flex h-full flex-col text-white">
       <div className={cx("flex items-center gap-2 border-b border-white/10 px-4 py-3.5", thuGon && "lg:justify-center lg:px-2")}>
@@ -227,6 +228,30 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
       </div>
+      {/* Người đang dùng: góc trái dưới */}
+      <div className={cx("border-t border-white/10 p-3", thuGon && "lg:px-2")}>
+        <button
+          onClick={() => setMoUser(moUser ? false : "duoi")}
+          data-nut-user
+          title={toi.ho_ten}
+          className={cx(
+            "flex w-full items-center gap-2.5 rounded-lg border border-white/15 bg-navy-800 p-1.5 pr-2.5 text-left hover:bg-navy-700",
+            thuGon && "lg:justify-center lg:pr-1.5",
+          )}
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-600 text-sm font-bold">
+            {toi.ho_ten.trim().split(/\s+/).pop()?.[0]?.toUpperCase()}
+          </span>
+          <span className={cx("min-w-0 flex-1", thuGon && "lg:hidden")}>
+            <span className="flex items-center gap-1.5 text-[13px] font-bold">
+              <span className="truncate">{toi.ho_ten}</span>
+              <span className="shrink-0 rounded bg-green-600 px-1 text-[10px] font-bold">{vaiTro}</span>
+            </span>
+            <span className="block text-[11px] text-slate-400">{laAdmin ? "Quản trị hệ thống" : "Thành viên"}</span>
+          </span>
+          <ChevronUp size={14} className={cx("shrink-0 text-slate-400", thuGon && "lg:hidden")} />
+        </button>
+      </div>
     </nav>
   );
 
@@ -239,13 +264,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     { ten: "Menu", icon: Menu },
   ];
 
-  const vaiTro = laAdmin ? "Admin" : co("don_hang", "sua") ? "Phụ trách" : "Nhân viên";
 
   return (
     <div className="flex min-h-screen flex-col bg-nen">
       {/* Header 2 tầng */}
-      <header className="bg-navy-900 pt-[env(safe-area-inset-top)] text-white shadow-md print:hidden">
-        <div className="flex items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 md:pb-2 md:pt-3">
+      <header className="relative bg-navy-900 pt-[env(safe-area-inset-top)] text-white shadow-md print:hidden">
+        <div className="flex items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 md:pb-2 md:pr-60 md:pt-3">
           <button className="-ml-1 rounded-lg p-2 hover:bg-white/10 lg:hidden" onClick={() => setMoMobile(true)} aria-label="Mở menu">
             <Menu size={22} />
           </button>
@@ -269,21 +293,18 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
             </div>
           </Link>
-          {/* Logo công ty góc phải (nền trắng vì logo gốc nền trắng) */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-pnco.png" alt="PNCO Construction" className="hidden h-12 w-auto shrink-0 rounded-md bg-white px-2 py-1 md:block" />
           {/* Điện thoại: nút tài khoản nằm ngay hàng trên cùng (hàng nút nhanh bị ẩn) */}
           <button
-            onClick={() => setMoUser(!moUser)}
+            onClick={() => setMoUser(moUser ? false : "tren")}
             data-nut-user
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-600 text-sm font-bold md:hidden"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-600 text-sm font-bold lg:hidden"
             aria-label="Tài khoản"
           >
             {toi.ho_ten.trim().split(/\s+/).pop()?.[0]?.toUpperCase()}
           </button>
         </div>
 
-        <div className="hidden items-center gap-2 overflow-x-auto px-3 pb-3 sm:px-4 md:flex">
+        <div className="hidden items-center gap-2 overflow-x-auto px-3 pb-3 sm:px-4 md:flex md:pr-60">
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-950 px-3 py-2 text-xs font-bold ring-1 ring-indigo-400/30">
             <Database size={14} className="text-indigo-300" /> Supabase: <span className="text-green-400">Kết nối</span>
           </span>
@@ -319,33 +340,28 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           )}
 
-          <div ref={userRef} className="relative ml-auto shrink-0">
-            <button
-              onClick={() => setMoUser(!moUser)}
-              className="flex items-center gap-2 rounded-lg border border-white/15 bg-navy-800 py-1.5 pl-1.5 pr-2.5 text-left hover:bg-navy-700"
-            >
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-green-600 text-sm font-bold">
-                {toi.ho_ten.trim().split(/\s+/).pop()?.[0]?.toUpperCase()}
-              </span>
-              <span className="hidden min-w-0 sm:block">
-                <span className="flex items-center gap-1.5 text-[13px] font-bold">
-                  {toi.ho_ten}
-                  <span className="rounded bg-green-600 px-1 text-[10px] font-bold">{vaiTro}</span>
-                </span>
-                <span className="block text-[11px] text-slate-400">{laAdmin ? "Quản trị hệ thống" : "Thành viên"}</span>
-              </span>
-              <ChevronDown size={14} className="text-slate-400" />
-            </button>
-          </div>
         </div>
+        {/* Logo công ty góc phải, nền trong suốt (chữ CONSTRUCTION đổi trắng cho nền tối) */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/logo-pnco-toi.png"
+          alt="PNCO Construction"
+          className="absolute right-4 top-1/2 hidden h-20 w-auto -translate-y-1/2 md:block"
+          style={{ marginTop: "calc(env(safe-area-inset-top) / 2)" }}
+        />
       </header>
       {moUser && (
         <div
           ref={menuRef}
-          className="fixed right-3 top-[calc(env(safe-area-inset-top)+3.5rem)] z-50 w-60 overflow-hidden rounded-lg bg-white py-1 text-sm text-slate-700 shadow-lg ring-1 ring-slate-200 md:right-4 md:top-28 md:w-52"
+          className={cx(
+            "fixed z-[60] w-60 overflow-hidden rounded-lg bg-white py-1 text-sm text-slate-700 shadow-lg ring-1 ring-slate-200",
+            moUser === "duoi"
+              ? "bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] left-3"
+              : "right-3 top-[calc(env(safe-area-inset-top)+3.5rem)] md:right-4 md:top-20",
+          )}
         >
           <div className="border-b border-slate-100 px-3 py-2 text-xs text-slate-500">
-            <b className="block text-sm text-slate-800 md:hidden">{toi.ho_ten} · {vaiTro}</b>
+            <b className="block text-sm text-slate-800">{toi.ho_ten} · {vaiTro}</b>
             {toi.email ?? toi.tai_khoan}
           </div>
           <button onClick={dangXuat} className="flex w-full items-center gap-2 px-3 py-3 hover:bg-slate-50 md:py-2">
