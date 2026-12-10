@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase/client";
 import { boDau, fmtSo, loiDeHieu } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
 import { useQueryParams } from "@/lib/use-query";
-import type { TonKho } from "@/lib/types";
+import { tinhTon, type TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { Button, Card, Empty, ErrorBox, Field, Input, Loading, Modal, Pill, SectionHeader, Select, Table, Td, Th } from "@/components/ui";
 
@@ -15,6 +15,7 @@ type Dong = { ma_sp: string; ten_sp: string; nhom_hang: string; nhom_con: string
 
 export default function TonKhoPage() {
   const { dm, laAdmin } = useApp();
+  const khoTon = dm.kho.filter(tinhTon);
   const duocSua = laAdmin; // chỉ admin sửa thẳng số tồn; nhân viên giảm tồn bằng phiếu xuất
   const [lanTai, setLanTai] = useState(0);
   const [sua, setSua] = useState<Dong | null>(null);
@@ -42,7 +43,7 @@ export default function TonKhoPage() {
     supabase().from("v_ton_kho").select("*").order("ma_sp").then(({ data }) => setRows((data ?? []) as TonKho[]));
   }, [lanTai]);
 
-  const khoMa = dm.kho.map((k) => k.ma);
+  const khoMa = khoTon.map((k) => k.ma);
 
   const dong = useMemo(() => {
     const m = new Map<string, Dong>();
@@ -107,7 +108,7 @@ export default function TonKhoPage() {
         </div>
       </div>
       <p className="px-4 pb-2 pt-2 text-xs text-slate-500 max-md:hidden md:pb-0">
-        Đang hiện {chiThap ? "vật tư dưới tồn tối thiểu" : caKhongTon ? "tất cả vật tư" : "vật tư đang có tồn"}. Tồn kho = các đơn mua đã giao (cộng) trừ các đơn bán đã giao. Đơn đang xử lý chưa tới ngày giao nằm ở cột “Sắp về / sắp giao”.
+        Đang hiện {chiThap ? "vật tư dưới tồn tối thiểu" : caKhongTon ? "tất cả vật tư" : "vật tư đang có tồn"}. Tồn = đơn mua nhận tại Kho / Văn phòng đã giao (cộng) trừ phiếu xuất đã giao. Hàng nhận tại dự án không tính tồn. Đơn đang xử lý chưa tới ngày giao nằm ở cột “Sắp về / sắp giao”.
       </p>
       {!rows ? (
         <Loading />
@@ -132,7 +133,7 @@ export default function TonKhoPage() {
                   </div>
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                  {dm.kho.map((k) => (
+                  {khoTon.map((k) => (
                     <span key={k.ma}>{k.ten}: <b className="so">{fmtSo(x.theoKho[k.ma] ?? 0)}</b></span>
                   ))}
                   {x.cho !== 0 && (
@@ -166,7 +167,7 @@ export default function TonKhoPage() {
               <Th>Tên sản phẩm</Th>
               <Th>Nhóm</Th>
               <Th>ĐVT</Th>
-              {dm.kho.map((k) => <Th key={k.ma} className="text-right">{k.ten}</Th>)}
+              {khoTon.map((k) => <Th key={k.ma} className="text-right">{k.ten}</Th>)}
               <Th className="text-right">Tổng tồn</Th>
               <Th className="text-right">Sắp về / giao</Th>
               <Th className="text-right">Tối thiểu</Th>
@@ -182,7 +183,7 @@ export default function TonKhoPage() {
                 <Td>{x.ten_sp}</Td>
                 <Td className="text-xs text-slate-500">{x.nhom_hang}{x.nhom_con && ` / ${x.nhom_con}`}</Td>
                 <Td>{x.dvt}</Td>
-                {dm.kho.map((k) => <Td key={k.ma} className="text-right">{fmtSo(x.theoKho[k.ma] ?? 0)}</Td>)}
+                {khoTon.map((k) => <Td key={k.ma} className="text-right">{fmtSo(x.theoKho[k.ma] ?? 0)}</Td>)}
                 <Td className="so text-right font-bold">{fmtSo(x.tong)}</Td>
                 <Td className={x.cho > 0 ? "so text-right text-green-600" : x.cho < 0 ? "so text-right text-orange-600" : "so text-right text-slate-400"}>
                   {x.cho > 0 ? "+" : ""}{fmtSo(x.cho)}
@@ -221,11 +222,12 @@ export default function TonKhoPage() {
 /** Cửa sổ sửa số lượng tồn (chỉ admin): nhập số thực tế từng vị trí, app đặt tồn đúng bằng số đó */
 function SuaTon({ dong, spId, onClose, onSaved }: { dong: Dong; spId?: number; onClose: () => void; onSaved: () => void }) {
   const { dm } = useApp();
-  const [so, setSo] = useState<Record<string, string>>(() => Object.fromEntries(dm.kho.map((k) => [k.ma, String(dong.theoKho[k.ma] ?? 0)])));
+  const khoTon = dm.kho.filter(tinhTon);
+  const [so, setSo] = useState<Record<string, string>>(() => Object.fromEntries(khoTon.map((k) => [k.ma, String(dong.theoKho[k.ma] ?? 0)])));
   const [loi, setLoi] = useState<string | null>(null);
   const [dang, setDang] = useState(false);
 
-  const doi = dm.kho.filter((k) => Number(so[k.ma] || 0) !== Number(dong.theoKho[k.ma] ?? 0));
+  const doi = khoTon.filter((k) => Number(so[k.ma] || 0) !== Number(dong.theoKho[k.ma] ?? 0));
 
   async function luu() {
     setLoi(null);
@@ -265,7 +267,7 @@ function SuaTon({ dong, spId, onClose, onSaved }: { dong: Dong; spId?: number; o
           <div className="text-xs text-slate-500">ĐVT: {dong.dvt} · Nhập số lượng thực tế đang có ở từng nơi.</div>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {dm.kho.map((k) => {
+          {khoTon.map((k) => {
             const cu = dong.theoKho[k.ma] ?? 0;
             const ch = Number(so[k.ma] || 0) - cu;
             return (

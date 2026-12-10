@@ -6,7 +6,7 @@ import { AlertTriangle, Image as ImageIcon, CalendarClock, CalendarDays, CheckCi
 import { chuanLink, MUC_CAN_HOP_DONG } from "@/lib/hop-dong";
 import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
-import type { DoiTac, DonHangView, HangMucDon, KetQuaAi, SanPham } from "@/lib/types";
+import { tinhTon, type DoiTac, type DonHangView, type HangMucDon, type KetQuaAi, type SanPham } from "@/lib/types";
 import { useApp, type MoDon } from "@/components/app-context";
 import { Combobox } from "@/components/combobox";
 import { DoiTacForm, doiTacTuAnh, nhomTheoTen, SanPhamForm } from "@/components/forms";
@@ -531,6 +531,9 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                 <Select value={dau.vi_tri_kho_id} disabled={!sua} onChange={(e) => setDau({ ...dau, vi_tri_kho_id: Number(e.target.value) })}>
                   {dm.kho.filter((k) => k.hoat_dong || k.id === dau.vi_tri_kho_id).map((k) => <option key={k.id} value={k.id}>{k.ten}</option>)}
                 </Select>
+                {laMua && dm.kho.some((k) => k.id === dau.vi_tri_kho_id && !tinhTon(k)) && (
+                  <p className="mt-1 text-xs text-amber-700">Nhận tại dự án: không cộng vào tồn kho, đội dự án tự quản lý.</p>
+                )}
               </Field>
               <Field label="Ngày giao mong muốn" icon={Truck}>
                 <Input type="date" value={dau.han_giao} min={dau.ngay_dat} disabled={!sua} onChange={(e) => setDau({ ...dau, han_giao: e.target.value })} />

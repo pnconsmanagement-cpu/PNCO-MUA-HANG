@@ -5,7 +5,7 @@ import { Copy, FileDown, FileText, ImageIcon, LayoutGrid, List, Package, Pencil,
 import { supabase } from "@/lib/supabase/client";
 import { fmtSo, fmtTien, loiDeHieu, boDau } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
-import type { KetQuaAi, SanPham, TonKho } from "@/lib/types";
+import { tinhTon, type KetQuaAi, type SanPham, type TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { layDvtId, nhomTheoTen, SanPhamForm, timNcc } from "@/components/forms";
 import { PhotoReader } from "@/components/photo-reader";
@@ -17,6 +17,7 @@ type DongAnh = KetQuaAi["san_pham"][number] & { chon: boolean; nhom_id: number |
 
 export default function SanPhamPage() {
   const { dm, co, taiLaiDanhMuc, suaDanhMuc } = useApp();
+  const khoTon = dm.kho.filter(tinhTon);
   const duocThem = co("san_pham", "them");
   const [moAnh, setMoAnh] = useState<SanPham | null>(null);
   const [tim, setTim] = useState("");
@@ -225,7 +226,7 @@ export default function SanPhamPage() {
                   { tieu_de: "Nhà cung cấp", gia_tri: (r: SanPham) => tenNcc(r.ncc_mac_dinh_id) },
                   { tieu_de: "Giá nhập", gia_tri: (r: SanPham) => r.gia_nhap_gan_nhat },
                   { tieu_de: "Giá bán", gia_tri: (r: SanPham) => r.gia_ban },
-                  ...dm.kho.map((k) => ({ tieu_de: `Tồn ${k.ma}`, gia_tri: (r: SanPham) => ton[r.ma_sp]?.[k.ma] ?? 0 })),
+                  ...khoTon.map((k) => ({ tieu_de: `Tồn ${k.ma}`, gia_tri: (r: SanPham) => ton[r.ma_sp]?.[k.ma] ?? 0 })),
                 ], loc)
               }
               className="flex items-center gap-1.5 rounded-lg bg-white/5 px-3 py-1.5 text-xs font-semibold ring-1 ring-white/20 hover:bg-white/10"
@@ -320,7 +321,7 @@ export default function SanPhamPage() {
                   <th className="px-1.5 py-2.5">Nhóm hạng mục</th>
                   <th className="px-1.5 py-2.5 text-center">ĐVT</th>
                   <th className="whitespace-nowrap px-1.5 py-2.5 text-right">Giá nhập</th>
-                  {dm.kho.map((k) => <th key={k.ma} className="whitespace-nowrap px-1.5 py-2.5 text-center">Tồn {k.ma}</th>)}
+                  {khoTon.map((k) => <th key={k.ma} className="whitespace-nowrap px-1.5 py-2.5 text-center">Tồn {k.ma}</th>)}
                   <th className="px-1.5 py-2.5 text-center">Thao tác</th>
                 </tr>
               </thead>
@@ -369,7 +370,7 @@ export default function SanPhamPage() {
                         <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs font-semibold">{tenDvt(x.dvt_id)}</span>
                       </td>
                       <td className="so whitespace-nowrap px-1.5 py-2 text-right font-semibold">{x.gia_nhap_gan_nhat != null ? fmtTien(x.gia_nhap_gan_nhat) : "—"}</td>
-                      {dm.kho.map((k, j) => {
+                      {khoTon.map((k, j) => {
                         const t = ton[x.ma_sp]?.[k.ma] ?? 0;
                         const thap = x.ton_toi_thieu > 0 && t < x.ton_toi_thieu && j === 0;
                         return (
@@ -418,7 +419,7 @@ export default function SanPhamPage() {
                   {x.link_catalogue && <a href={x.link_catalogue} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-blue-700 hover:underline"><FileText size={12} />Catalogue</a>}
                   <div className="min-h-2 flex-1" />
                   <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs">
-                    <span className="text-slate-600">{dm.kho.map((k) => `${k.ma}: ${fmtSo(ton[x.ma_sp]?.[k.ma] ?? 0)}`).join(" · ")} {tenDvt(x.dvt_id)}</span>
+                    <span className="text-slate-600">{khoTon.map((k) => `${k.ma}: ${fmtSo(ton[x.ma_sp]?.[k.ma] ?? 0)}`).join(" · ")} {tenDvt(x.dvt_id)}</span>
                     <span className="so font-semibold">{x.gia_nhap_gan_nhat != null ? `${fmtTien(x.gia_nhap_gan_nhat)} đ` : ""}</span>
                   </div>
                   <div className="mt-2 flex items-center gap-1">
