@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Image as ImageIcon, CalendarClock, CalendarDays, CheckCircle2, ExternalLink, FileSignature, FileText, HardHat, ListChecks, Package, Percent, Plus, Printer, Search, ShoppingCart, Store, Trash2, Truck, Warehouse, X, XCircle } from "lucide-react";
+import { AlertTriangle, Image as ImageIcon, CalendarClock, CalendarDays, CheckCircle2, Copy, ExternalLink, FileSignature, FileText, HardHat, ListChecks, Package, Percent, Plus, Printer, Search, ShoppingCart, Store, Trash2, Truck, Warehouse, X, XCircle } from "lucide-react";
 import { chuanLink, MUC_CAN_HOP_DONG } from "@/lib/hop-dong";
 import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
@@ -367,7 +367,24 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
   const dongHienThi = dong.filter((d) => d.san_pham_id || d.goi_y);
   const cacVat = Array.from(new Set(dongHienThi.map((d) => d.vat_pct)));
   const vatHienTai = cacVat.length === 1 ? cacVat[0] : cacVat.length === 0 ? vatChung : "khac";
-  const kh = dm.doiTac.find((d) => d.id === dm.duAn.find((a) => a.id === dau.du_an_id)?.khach_hang_id);
+  const duAnChon = dm.duAn.find((a) => a.id === dau.du_an_id);
+  const kh = dm.doiTac.find((d) => d.id === duAnChon?.khach_hang_id);
+
+  // Copy địa chỉ + link Google Maps dự án để gửi NCC / shipper qua Zalo
+  async function copyBanDo() {
+    if (!duAnChon) return;
+    const text = [
+      `Giao hàng: ${duAnChon.ten_du_an}`,
+      duAnChon.dia_chi_site && `Địa chỉ: ${duAnChon.dia_chi_site}`,
+      duAnChon.link_ban_do && `Bản đồ: ${duAnChon.link_ban_do}`,
+    ].filter(Boolean).join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      thongBao("Đã copy địa chỉ + link bản đồ, dán vào Zalo gửi NCC / shipper");
+    } catch {
+      window.prompt("Copy nội dung sau:", text);
+    }
+  }
   const [y, m, d] = dau.ngay_dat.split("-");
   const soDonDuKien = `${laMua ? "DH" : "DB"}-${d}${m}${y?.slice(2)}-…`;
   const tieuDe = laMoi ? (laMua ? "Lập Đơn Hàng Mua Vật Tư (PO)" : "Lập Đơn Bán Hàng") : laMua ? "Đơn Hàng Mua Vật Tư (PO)" : "Đơn Bán Hàng";
@@ -494,6 +511,19 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                   <option value="">— Chọn dự án / công trình —</option>
                   {dm.duAn.map((a) => <option key={a.id} value={a.id}>{a.ten_du_an} ({a.ma_du_an})</option>)}
                 </Select>
+                {duAnChon && (duAnChon.dia_chi_site || duAnChon.link_ban_do) && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                    {duAnChon.dia_chi_site && <span className="text-slate-500">{duAnChon.dia_chi_site}</span>}
+                    <button type="button" onClick={copyBanDo} className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-medium text-blue-700 hover:bg-blue-100" title="Copy địa chỉ + link Google Maps để gửi NCC / shipper">
+                      <Copy size={12} /> Copy link bản đồ
+                    </button>
+                    {duAnChon.link_ban_do && (
+                      <a href={duAnChon.link_ban_do} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline">
+                        <ExternalLink size={12} /> Mở bản đồ
+                      </a>
+                    )}
+                  </div>
+                )}
               </Field>
               <Field label="2. Mã đơn hàng" required hint={don ? "Đã cấp khi lưu" : "Ngày đặt + số thứ tự tăng dần"}>
                 <Input value={don?.so_don ?? soDonDuKien} readOnly className="border-amber-300 bg-amber-50 font-mono font-bold text-orange-600" />
