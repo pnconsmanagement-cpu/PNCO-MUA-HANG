@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, fmtTien, loiDeHieu, boDau } from "@/lib/format";
 import type { DuAn } from "@/lib/types";
 import { useApp } from "@/components/app-context";
-import { Combobox } from "@/components/combobox";
+import { Combobox, optDoiTac } from "@/components/combobox";
 import { Button, Card, Empty, ErrorBox, Field, FormSection, Input, Modal, Pill, SectionHeader, Select, Table, Td, Th, Textarea, type PillColor } from "@/components/ui";
 
 const TT: DuAn["trang_thai"][] = ["Chuẩn bị", "Đang thi công", "Tạm dừng", "Hoàn thành"];
@@ -45,7 +45,7 @@ export default function DuAnPage() {
     }
   }, [dm.duAn, dm.doiTac, tim, tt]);
 
-  const khachHang = dm.doiTac.filter((d) => d.loai !== "Nhà cung cấp").map((d) => ({ value: d.id, label: d.ten, sub: d.ma }));
+  const khachHang = dm.doiTac.filter((d) => d.loai !== "Nhà cung cấp").map((d) => optDoiTac(d));
 
   async function luu() {
     if (!form) return;

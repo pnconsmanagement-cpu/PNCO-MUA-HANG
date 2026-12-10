@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase/client";
 import { boDau, fmtSo, loiDeHieu } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
 import { useQueryParams } from "@/lib/use-query";
-import type { TonKho } from "@/lib/types";
+import { tinhTon, type TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { Button, Card, Empty, ErrorBox, Input, Loading, Pill, SectionHeader, Select, Table, Td, Th } from "@/components/ui";
 
@@ -18,6 +18,7 @@ type Dong = { ma_sp: string; ten_sp: string; nhom_hang: string; nhom_con: string
 
 export default function TonKhoPage() {
   const { dm, laAdmin } = useApp();
+  const khoTon = dm.kho.filter(tinhTon);
   const duocSua = laAdmin; // chỉ admin sửa thẳng số tồn (database cũng chặn: hàm dieu_chinh_ton chỉ cho admin)
   const [loi, setLoi] = useState<string | null>(null);
   const q = useQueryParams();
@@ -70,7 +71,7 @@ export default function TonKhoPage() {
     return true;
   }
 
-  const khoMa = dm.kho.map((k) => k.ma);
+  const khoMa = khoTon.map((k) => k.ma);
 
   const tatCa = useMemo(() => {
     const m = new Map<string, Dong>();
@@ -163,7 +164,7 @@ export default function TonKhoPage() {
             Chỉ xem. Chỉ admin mới sửa được số tồn; muốn giảm tồn hãy lập phiếu xuất.{" "}
           </>
         )}
-        <span className="max-md:hidden">Tồn kho = các đơn mua đã giao (cộng) trừ các đơn bán đã giao. Đơn đang xử lý chưa tới ngày giao nằm ở cột “Sắp về / sắp giao”.</span>
+        <span className="max-md:hidden">Tồn = đơn mua nhận tại Kho / Văn phòng đã giao (cộng) trừ phiếu xuất đã giao. Hàng nhận tại dự án không tính tồn. Đơn đang xử lý chưa tới ngày giao nằm ở cột “Sắp về / sắp giao”.</span>
       </p>
       {loi && <div className="px-3 pb-2"><ErrorBox msg={loi} /></div>}
       {!rows ? (
@@ -189,7 +190,7 @@ export default function TonKhoPage() {
                   </div>
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                  {dm.kho.map((k) =>
+                  {khoTon.map((k) =>
                     duocSua ? (
                       <label key={k.ma} className="flex items-center gap-1">
                         {k.ten}:
@@ -223,7 +224,7 @@ export default function TonKhoPage() {
               <Th>Tên sản phẩm</Th>
               <Th>Nhóm</Th>
               <Th>ĐVT</Th>
-              {dm.kho.map((k) => <Th key={k.ma} className="text-right">{k.ten}</Th>)}
+              {khoTon.map((k) => <Th key={k.ma} className="text-right">{k.ten}</Th>)}
               <Th className="text-right">Tổng tồn</Th>
               <Th className="text-right">Sắp về / giao</Th>
               <Th className="text-right">Tối thiểu</Th>
@@ -238,7 +239,7 @@ export default function TonKhoPage() {
                 <Td>{x.ten_sp}</Td>
                 <Td className="text-xs text-slate-500">{x.nhom_hang}{x.nhom_con && ` / ${x.nhom_con}`}</Td>
                 <Td>{x.dvt}</Td>
-                {dm.kho.map((k) => (
+                {khoTon.map((k) => (
                   <Td key={k.ma} className="text-right">
                     {duocSua ? <OTon gt={x.theoKho[k.ma] ?? 0} cot={k.ma} onLuu={(v) => luuTon(x, k.ma, v)} /> : fmtSo(x.theoKho[k.ma] ?? 0)}
                   </Td>
