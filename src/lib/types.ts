@@ -48,6 +48,7 @@ export type DuAn = {
   ten_du_an: string;
   khach_hang_id: number;
   dia_chi_site: string | null;
+  link_ban_do?: string | null;
   chi_huy_truong: string | null;
   ngay_bat_dau: string | null;
   ngay_ket_thuc: string | null;

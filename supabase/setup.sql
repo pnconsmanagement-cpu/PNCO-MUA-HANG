@@ -124,6 +124,7 @@ create table du_an (
   ten_du_an      text not null,
   khach_hang_id  bigint not null references doi_tac(id),
   dia_chi_site   text,
+  link_ban_do    text,                             -- link Google Maps công trình
   chi_huy_truong text,                             -- chỉ huy trưởng công trình
   ngay_bat_dau   date,
   ngay_ket_thuc  date,
