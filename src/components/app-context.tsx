@@ -6,7 +6,7 @@ import { homNay } from "@/lib/format";
 import { coQuyen, quyenCu, type HanhDong, type TrangQuyen } from "@/lib/quyen";
 import type { DanhMuc, DoiTac, DuAn, HangMucChiTieu, NhanVien, NhomCon, NhomCon2, SanPham, ViTriKho } from "@/lib/types";
 
-type DanhMucChung = {
+export type DanhMucChung = {
   nhomHang: DanhMuc[];
   nhomCon: NhomCon[];
   nhomCon2: NhomCon2[];
@@ -153,8 +153,14 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
   const laPhuTrach = co("don_hang", "sua");
 
   const dmRef = useRef(dm);
+  const lanTai = useRef(0);
   const taiLaiDanhMuc = useCallback(async () => {
-    const moi = giuMangCu(dmRef.current, await taiDanhMuc());
+    // Nhiều lần tải chồng nhau (vd. lần tải lúc mở app còn chưa xong thì người dùng thêm danh mục):
+    // chỉ nhận kết quả của lần gọi mới nhất, để dữ liệu cũ về sau không đè mất mục vừa thêm.
+    const lan = ++lanTai.current;
+    const data = await taiDanhMuc();
+    if (lan !== lanTai.current) return;
+    const moi = giuMangCu(dmRef.current, data);
     if (moi === dmRef.current) return; // không có gì thay đổi
     dmRef.current = moi;
     setDm(moi);
@@ -162,6 +168,7 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
   }, [toi.id]);
   const suaDanhMuc = useCallback(
     (fn: (d: DanhMucChung) => DanhMucChung) => {
+      lanTai.current++; // lần tải đang chạy dở (bắt đầu trước thay đổi này) sẽ bị bỏ qua
       const moi = fn(dmRef.current);
       dmRef.current = moi;
       setDm(moi);
@@ -196,6 +203,22 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
     taiLaiDanhMuc();
     taiLaiDem();
   }, [taiLaiDanhMuc, taiLaiDem]);
+
+  // Quay lại tab / mở lại app: tải lại danh mục để thấy mục người khác (hoặc tab khác) vừa thêm.
+  useEffect(() => {
+    let lanCuoi = Date.now();
+    const khiHienLai = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lanCuoi < 30_000) return;
+      lanCuoi = Date.now();
+      taiLaiDanhMuc();
+    };
+    document.addEventListener("visibilitychange", khiHienLai);
+    window.addEventListener("focus", khiHienLai);
+    return () => {
+      document.removeEventListener("visibilitychange", khiHienLai);
+      window.removeEventListener("focus", khiHienLai);
+    };
+  }, [taiLaiDanhMuc]);
 
   const value = useMemo(
     () => ({ toi, laAdmin, laPhuTrach, co, dm, taiLaiDanhMuc, suaDanhMuc, demMenu, taiLaiDem, donDangMo, moDon, phienDon, baoDonDoi }),
