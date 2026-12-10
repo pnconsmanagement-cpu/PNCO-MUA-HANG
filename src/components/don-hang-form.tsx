@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
 import type { DoiTac, DonHangView, HangMucDon, KetQuaAi, SanPham } from "@/lib/types";
 import { useApp, type MoDon } from "@/components/app-context";
-import { Combobox } from "@/components/combobox";
+import { Combobox, optDoiTac as luaChonDoiTac } from "@/components/combobox";
 import { DoiTacForm, doiTacTuAnh, nhomTheoTen, SanPhamForm } from "@/components/forms";
 import { PhotoReader } from "@/components/photo-reader";
 import { thongBao } from "@/components/thong-bao";
@@ -195,7 +195,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
       dm.doiTac
         .filter((d) => d.hoat_dong || d.id === dau?.doi_tac_id)
         .filter((d) => d.loai === "Cả hai" || d.loai === (laMua ? "Nhà cung cấp" : "Khách hàng") || d.id === dau?.doi_tac_id)
-        .map((d) => ({ value: d.id, label: d.ten, sub: [d.ma, d.mst && `MST ${d.mst}`, d.sdt].filter(Boolean).join(" · ") })),
+        .map((d) => luaChonDoiTac(d)),
     [dm.doiTac, laMua, dau?.doi_tac_id],
   );
   const optSp = useMemo(

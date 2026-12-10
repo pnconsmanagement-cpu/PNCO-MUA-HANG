@@ -10,7 +10,7 @@ import { useApp } from "@/components/app-context";
 import { layDvtId, nhomTheoTen, SanPhamForm, timNcc } from "@/components/forms";
 import { PhotoReader } from "@/components/photo-reader";
 import { AnhSanPhamModal } from "@/components/anh-san-pham";
-import { Combobox } from "@/components/combobox";
+import { Combobox, optDoiTac } from "@/components/combobox";
 import { Button, Card, cx, Empty, ErrorBox, Input, Modal, Pill, Select } from "@/components/ui";
 
 type DongAnh = KetQuaAi["san_pham"][number] & { chon: boolean; nhom_id: number | undefined };
@@ -145,7 +145,7 @@ export default function SanPhamPage() {
         .map((d) => ({ d, n: dem.ncc.get(d.id) ?? 0 }))
         .filter(({ d, n }) => n > 0 || d.loai === "Nhà cung cấp" || d.loai === "Cả hai")
         .sort((a, b) => b.n - a.n || a.d.ten.localeCompare(b.d.ten, "vi"))
-        .map(({ d, n }) => ({ value: d.id, label: `${d.ten} (${n})`, sub: [d.ma, d.mst && `MST ${d.mst}`].filter(Boolean).join(" · ") })),
+        .map(({ d, n }) => optDoiTac(d, `${d.ten} (${n})`)),
     ],
     [dm.doiTac, dem],
   );
@@ -455,7 +455,7 @@ export default function SanPhamPage() {
             value={anh?.ncc ?? ""}
             onChange={(v) => setAnh((a) => a && { ...a, ncc: v ? Number(v) : null })}
             placeholder="Gõ hoặc chọn nhà cung cấp..."
-            options={dm.doiTac.filter((d) => d.loai !== "Khách hàng").map((d) => ({ value: d.id, label: d.ten, sub: [d.ma, d.mst && `MST ${d.mst}`].filter(Boolean).join(" · ") }))}
+            options={dm.doiTac.filter((d) => d.loai !== "Khách hàng").map((d) => optDoiTac(d))}
           />
           {!anh?.ncc && <span className="text-xs font-semibold text-orange-600">Chưa chọn — sản phẩm sẽ không có NCC</span>}
         </div>

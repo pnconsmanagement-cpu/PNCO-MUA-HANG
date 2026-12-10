@@ -4,8 +4,23 @@ import { boDau } from "@/lib/format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cx } from "./ui";
+import type { DoiTac } from "@/lib/types";
 
-type Opt = { value: string | number; label: string; sub?: string };
+/** tim: chữ thêm để gõ tìm (không hiện ra), vd. tên viết tắt, địa chỉ */
+type Opt = { value: string | number; label: string; sub?: string; tim?: string };
+
+/** Lựa chọn đối tác: gõ tìm được theo tên, tên viết tắt, mã, MST, SĐT, người liên hệ, địa chỉ */
+export function optDoiTac(d: DoiTac, label: string = d.ten): Opt {
+  return {
+    value: d.id,
+    label,
+    sub: [d.ten_viet_tat, d.ma, d.mst && `MST ${d.mst}`, d.sdt].filter(Boolean).join(" · "),
+    tim: [d.nguoi_lien_he, d.dia_chi, d.email].filter(Boolean).join(" "),
+  };
+}
+
+/** chuẩn hóa để so khớp: bỏ dấu, chữ thường, gộp khoảng trắng (kể cả khoảng trắng đặc biệt) */
+const chuan = (s: string) => boDau(s.normalize("NFC")).replace(/[\s\u00a0\u200b]+/g, " ").trim();
 
 /** Ô chọn có tìm kiếm (dùng cho danh sách dài: sản phẩm, đối tác) */
 export function Combobox({
@@ -35,8 +50,9 @@ export function Combobox({
   }, []);
 
   const loc = useMemo(() => {
-    const s = boDau(tim.trim());
-    const r = s ? options.filter((o) => boDau(`${o.label} ${o.sub ?? ""}`).includes(s)) : options;
+    // gõ nhiều chữ: mỗi chữ chỉ cần có mặt ở đâu đó (không cần đúng thứ tự, liền nhau)
+    const tu = chuan(tim).split(" ").filter(Boolean);
+    const r = tu.length ? options.filter((o) => { const t = chuan(`${o.label} ${o.sub ?? ""} ${o.tim ?? ""}`); return tu.every((w) => t.includes(w)); }) : options;
     return r.slice(0, 100);
   }, [options, tim]);
 

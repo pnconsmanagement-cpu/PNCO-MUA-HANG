@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase/client";
 import { cuoiThang, dauThang, fmtNgay, fmtTien } from "@/lib/format";
 import type { DonHangView, TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
-import { Combobox } from "@/components/combobox";
+import { Combobox, optDoiTac } from "@/components/combobox";
 import { chuanLink, MUC_CAN_HOP_DONG } from "@/lib/hop-dong";
 import { Card, cx, Empty, Input, KpiCard, Loading, SectionHeader, Select, Table, Td, Th, TrangThaiPill } from "@/components/ui";
 
@@ -238,13 +238,13 @@ export default function TongQuan() {
             value={khach}
             onChange={(v) => setKhach(v ? String(v) : "")}
             placeholder="Mọi khách hàng"
-            options={[{ value: "", label: "Mọi khách hàng" }, ...dsKhach.map((x) => ({ value: x.id, label: x.ten, sub: [x.ma, x.mst && `MST ${x.mst}`].filter(Boolean).join(" · ") }))]}
+            options={[{ value: "", label: "Mọi khách hàng" }, ...dsKhach.map((x) => optDoiTac(x))]}
           />
           <Combobox
             value={ncc}
             onChange={(v) => setNcc(v ? String(v) : "")}
             placeholder="Mọi nhà cung cấp"
-            options={[{ value: "", label: "Mọi nhà cung cấp" }, ...dsNcc.map((x) => ({ value: x.id, label: x.ten, sub: [x.ma, x.mst && `MST ${x.mst}`].filter(Boolean).join(" · ") }))]}
+            options={[{ value: "", label: "Mọi nhà cung cấp" }, ...dsNcc.map((x) => optDoiTac(x))]}
           />
           <Select value={hd} onChange={(e) => setHd(e.target.value as typeof hd)} title="Lọc bảng đơn theo hợp đồng">
             <option value="">Mọi đơn (hợp đồng)</option>
