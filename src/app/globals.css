@@ -100,6 +100,18 @@ td.so {
   @page phieu {
     size: A4;
     margin: 12mm 12mm 16mm;
+    /* Ô lề đầu trang có nội dung riêng (khoảng trắng) để Chrome không in dòng
+       mặc định giờ in + tiêu đề trang vào đó, giống cách chân trang bên dưới
+       đã thay dòng URL mặc định */
+    @top-left {
+      content: "\00a0";
+    }
+    @top-center {
+      content: "\00a0";
+    }
+    @top-right {
+      content: "\00a0";
+    }
     @bottom-left {
       content: "Công ty TNHH Xây Dựng - Cơ Điện Phúc Nguyên     -  https://pncons.com.vn";
       font-family: Arial, Helvetica, sans-serif;
