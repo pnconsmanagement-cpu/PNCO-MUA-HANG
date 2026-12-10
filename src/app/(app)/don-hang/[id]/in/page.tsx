@@ -12,8 +12,8 @@ import { useApp } from "@/components/app-context";
 import { useQueryParams } from "@/lib/use-query";
 import { Button, ErrorBox, Loading } from "@/components/ui";
 
-/** Xanh đậm theo mẫu phiếu công ty (tên công ty, tiêu đề, đường kẻ) */
-const XANH = "#1f3b73";
+/** Màu tên công ty, tiêu đề, đường kẻ: đen hết theo yêu cầu */
+const MAU_CHU = "#000";
 
 type Dong = { id: number; so_luong: number; don_gia: number; vat_pct: number; thanh_tien: number; tien_vat: number; ghi_chu: string | null; san_pham: { ma_sp: string; ma_hang_ncc: string | null; ten_sp: string; thong_so: string | null; dvt_id: number; hinh_anh: string | null } };
 
@@ -93,7 +93,7 @@ export default function InPhieu() {
       <div className="phieu-in bg-white p-8 text-[13px] leading-relaxed text-black shadow print:p-0 print:shadow-none">
         <div className="flex items-start justify-between gap-4">
           <div className="leading-snug">
-            <div className="text-[17px] font-bold uppercase" style={{ color: XANH }}>Công ty TNHH Xây Dựng - Cơ Điện Phúc Nguyên</div>
+            <div className="text-[17px] font-bold uppercase" style={{ color: MAU_CHU }}>Công ty TNHH Xây Dựng - Cơ Điện Phúc Nguyên</div>
             <div className="text-[12px]"><span className="text-slate-500">Địa chỉ:</span> <b>226/22/18 Đường Số 8, KP3, Linh Xuân, Tp. Hồ Chí Minh</b></div>
             <div className="text-[12px]">
               <span className="text-slate-500">Mã số thuế:</span> <b>0317469961</b>
@@ -103,9 +103,9 @@ export default function InPhieu() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo-pnco.png" alt="PNCO Construction" className="h-12 w-auto shrink-0" />
         </div>
-        <div className="mt-2 border-t-2" style={{ borderColor: XANH }} />
+        <div className="mt-2 border-t-2" style={{ borderColor: MAU_CHU }} />
 
-        <h1 className="mt-4 text-center text-[22px] font-bold uppercase" style={{ color: XANH }}>{laNhap ? "Đơn hàng" : "Phiếu xuất kho"}</h1>
+        <h1 className="mt-4 text-center text-[22px] font-bold uppercase" style={{ color: MAU_CHU }}>{laNhap ? "Đơn hàng" : "Phiếu xuất kho"}</h1>
         <div className="mb-5 text-center text-[12px] italic text-slate-700">
           {laNhap ? (
             <>Số đơn: <b>{don.so_don}</b> — Ngày {ngayChu}</>
