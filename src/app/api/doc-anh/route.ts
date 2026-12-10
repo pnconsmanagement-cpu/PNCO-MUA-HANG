@@ -18,6 +18,9 @@ const KetQua = z.object({
       sdt: z.string().nullable(),
       email: z.string().nullable(),
       nguoi_lien_he: z.string().nullable(),
+      so_tai_khoan: z.string().nullable().describe("Số tài khoản ngân hàng của bên bán, chỉ chữ số"),
+      ngan_hang: z.string().nullable().describe("Tên ngân hàng (kèm chi nhánh nếu có), ghi đầy đủ như trên ảnh"),
+      chu_tai_khoan: z.string().nullable().describe("Tên chủ tài khoản nếu ghi trên ảnh"),
     })
     .nullable(),
   so_chung_tu: z.string().nullable().describe("Số báo giá / số đơn / số hóa đơn"),
@@ -44,6 +47,7 @@ Trích thông tin vào đúng các trường. Quy tắc:
 - Chỉ ghi điều nhìn thấy trên ảnh. Trường không có hoặc không đọc rõ thì để null; không đoán.
 - Số tiền là số nguyên VNĐ, bỏ dấu chấm/phẩy ngăn cách hàng nghìn (ví dụ "1.250.000" là 1250000).
 - "ncc" là bên bán / bên phát hành chứng từ, không phải bên mua. Nếu bên mua là PNCONs thì bỏ qua thông tin bên mua.
+- Tài khoản ngân hàng: dòng kiểu "TK ngân hàng / STK / Số tài khoản: 10004144176 - Ngân hàng TMCP Tiên Phong" thì so_tai_khoan = "10004144176", ngan_hang = "Ngân hàng TMCP Tiên Phong". Chỉ lấy tài khoản của bên bán.
 - Với danh thiếp: điền ncc, san_pham để mảng rỗng.
 - nhom_goi_y: ống, van, phụ kiện ống, thép → Cơ Khí; dây cáp, tủ điện, CB, đèn → Điện; PLC, cảm biến, biến tần → Tự Động Hóa; bình chữa cháy, đầu phun, báo cháy → PCCC.`;
 
