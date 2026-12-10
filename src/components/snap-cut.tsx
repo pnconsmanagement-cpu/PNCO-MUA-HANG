@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { Crop, Maximize, Scissors, X } from "lucide-react";
+import { Crop, Maximize, MonitorUp, Scissors, X } from "lucide-react";
 import { Button } from "./ui";
 
 /** Trình duyệt có cho chụp màn hình không (máy tính: Chrome/Edge/Firefox/Safari mới; điện thoại: không) */
@@ -60,6 +60,48 @@ async function chupManHinh(): Promise<{ url: string; w: number; h: number }> {
   }
 }
 
+/** Máy Windows (máy tính): mở thẳng khung cắt của Windows như Win + Shift + S */
+function laWindows() {
+  if (typeof navigator === "undefined") return false;
+  const p = (navigator as unknown as { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.userAgent;
+  return /windows|win32|win64/i.test(p);
+}
+
+/** Dấu nhận biết 1 ảnh trong clipboard (để không lấy nhầm ảnh cũ đã có từ trước) */
+async function dauAnh(b: Blob) {
+  try {
+    const h = await crypto.subtle.digest("SHA-1", await b.arrayBuffer());
+    return b.size + ":" + Array.from(new Uint8Array(h).slice(0, 8)).join(".");
+  } catch {
+    return String(b.size);
+  }
+}
+
+/** Đọc ảnh đang có trong clipboard. undefined = không đọc được (chưa cho quyền / trang không ở phía trước) */
+async function docAnhClipboard(): Promise<Blob | null | undefined> {
+  if (!navigator.clipboard?.read) return undefined;
+  try {
+    const items = await navigator.clipboard.read();
+    for (const it of items) {
+      const t = it.types.find((x) => x.startsWith("image/"));
+      if (t) return await it.getType(t);
+    }
+    return null;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Mở khung cắt màn hình của Windows (Snipping Tool) */
+function moKhungCatWindows() {
+  const a = document.createElement("a");
+  a.href = "ms-screenclip:";
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
 type Vung = { x: number; y: number; w: number; h: number }; // tỉ lệ 0..1
 
 async function catVung(url: string, v: Vung | null): Promise<Blob> {
@@ -97,17 +139,90 @@ export function NutSnapCut({
   className?: string;
 }) {
   const [hoTro, setHoTro] = useState(false);
+  const [win, setWin] = useState(false);
   const [anh, setAnh] = useState<{ url: string; w: number; h: number } | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   const [dangChup, setDangChup] = useState(false);
+  const [choWin, setChoWin] = useState(false);
+  const onAnhRef = useRef(onAnh);
+  useEffect(() => {
+    onAnhRef.current = onAnh;
+  }, [onAnh]);
 
   useEffect(() => {
-    setHoTro(coTheChupManHinh());
+    const w = laWindows();
+    setWin(w);
+    setHoTro(w || coTheChupManHinh());
   }, []);
+
+  // Đang chờ cắt bằng Windows: khi quay lại app thì tự lấy ảnh vừa cắt trong clipboard, hoặc nhận Ctrl+V
+  const dauCu = useRef<string | null>(null);
+  useEffect(() => {
+    if (!choWin) return;
+    let xong = false;
+    let dangDoc = false;
+    const nhan = (b: Blob) => {
+      if (xong) return;
+      xong = true;
+      setChoWin(false);
+      onAnhRef.current(b);
+    };
+    const thu = async () => {
+      if (xong || dangDoc || !document.hasFocus()) return;
+      dangDoc = true;
+      try {
+        const b = await docAnhClipboard();
+        if (b && (await dauAnh(b)) !== dauCu.current) nhan(b);
+      } finally {
+        dangDoc = false;
+      }
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      const f = Array.from(e.clipboardData?.items ?? [])
+        .find((i) => i.type.startsWith("image/"))
+        ?.getAsFile();
+      if (!f) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      nhan(f);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setChoWin(false);
+    };
+    window.addEventListener("paste", onPaste, true);
+    window.addEventListener("focus", thu);
+    window.addEventListener("keydown", onKey);
+    const t = setInterval(thu, 600);
+    const het = setTimeout(() => setChoWin(false), 3 * 60 * 1000);
+    return () => {
+      xong = true;
+      window.removeEventListener("paste", onPaste, true);
+      window.removeEventListener("focus", thu);
+      window.removeEventListener("keydown", onKey);
+      clearInterval(t);
+      clearTimeout(het);
+    };
+  }, [choWin]);
 
   if (!hoTro) return null;
 
+  async function catBangWindows() {
+    setLoi(null);
+    // ghi nhớ ảnh đang có sẵn trong clipboard (lần đầu Chrome hỏi quyền xem clipboard: bấm Cho phép)
+    const cu = await docAnhClipboard();
+    dauCu.current = cu ? await dauAnh(cu) : null;
+    moKhungCatWindows();
+    setChoWin(true);
+  }
+
   async function batDau() {
+    if (win) return catBangWindows();
+    return chupTrongTrinhDuyet();
+  }
+
+  async function chupTrongTrinhDuyet() {
+    setChoWin(false);
+    if (!coTheChupManHinh()) return;
     setLoi(null);
     setDangChup(true);
     const t0 = Date.now();
@@ -136,10 +251,29 @@ export function NutSnapCut({
         className={className}
         onClick={batDau}
         disabled={dangChup}
-        title="Chụp màn hình rồi kéo chuột khoanh vùng cần cắt (giống Snipping Tool)"
+        title={win ? "Mở khung cắt màn hình của Windows (như Win + Shift + S), cắt xong ảnh tự vào form" : "Chụp màn hình rồi kéo chuột khoanh vùng cần cắt (giống Snipping Tool)"}
       >
         <Scissors size={14} /> {dangChup ? "Đang chụp..." : label}
       </Button>
+      {choWin &&
+        createPortal(
+          <div className="fixed bottom-4 left-1/2 z-[70] flex max-w-[95vw] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl bg-navy-950 px-4 py-2.5 text-white shadow-xl">
+            <Scissors size={16} className="text-orange-400" />
+            <span className="text-xs">
+              Khoanh vùng cần lấy trên màn hình. Cắt xong ảnh tự vào form (nếu không thấy, bấm{" "}
+              <kbd className="rounded border border-white/30 px-1 font-mono">Ctrl</kbd> + <kbd className="rounded border border-white/30 px-1 font-mono">V</kbd>).
+            </span>
+            {coTheChupManHinh() && (
+              <Button size="sm" variant="ghost" className="text-slate-300 hover:bg-white/10" onClick={chupTrongTrinhDuyet} title="Không mở được khung cắt Windows? Dùng cách chụp trong trình duyệt">
+                <MonitorUp size={14} /> Cách khác
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" className="text-slate-300 hover:bg-white/10" onClick={() => setChoWin(false)}>
+              <X size={14} /> Hủy
+            </Button>
+          </div>,
+          document.body,
+        )}
       {loi && (
         <div className="basis-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-left text-xs text-red-700">
           <b>{loi}</b> Cách khác nhanh tương tự: bấm <kbd className="rounded border bg-white px-1 font-mono">Win</kbd> +{" "}
