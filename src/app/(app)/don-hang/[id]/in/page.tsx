@@ -224,12 +224,6 @@ export default function InPhieu() {
             </div>
           ))}
         </div>
-
-        {/* Chân trang: trên màn hình hiện ở cuối phiếu; khi in, trình duyệt lặp lại ở đáy mỗi trang (globals.css) */}
-        <div className="mt-6 flex justify-between border-t border-slate-400 pt-1 text-[11px] text-slate-700 print:hidden">
-          <span>Công ty TNHH Xây Dựng - Cơ Điện Phúc Nguyên &nbsp;&nbsp;&nbsp; - https://pncons.com.vn</span>
-          <span>1/1</span>
-        </div>
       </div>
     </div>
   );
