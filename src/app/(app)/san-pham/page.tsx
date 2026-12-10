@@ -47,7 +47,9 @@ export default function SanPhamPage() {
         for (const r of (data ?? []) as TonKho[]) (m[r.ma_sp] ??= {})[r.vi_tri] = Number(r.ton);
         setTon(m);
       });
-  }, [dm.sanPham]);
+    // Tồn kho chỉ đổi khi có đơn / điều chỉnh tồn, không đổi khi sửa thông tin sản phẩm:
+    // tải 1 lần khi mở trang (trước đây tải lại cả bảng tồn sau MỖI lần lưu sản phẩm)
+  }, []);
 
   // Tra tên theo id bằng bảng tra (Map) thay vì .find() trên cả danh sách cho từng dòng
   const bang = useMemo(() => {
@@ -95,11 +97,12 @@ export default function SanPhamPage() {
     setLoi(null);
     try {
       let ds = dm.dvt;
+      const moi: SanPham[] = [];
       for (const s of anh.ds.filter((x) => x.chon)) {
         if (!s.nhom_id) throw new Error(`Chọn nhóm hàng cho “${s.ten}”`);
         const dvtId = await layDvtId(s.dvt || "Cái", ds);
         ds = [...ds, { id: dvtId, ten: s.dvt || "Cái" }];
-        const { error } = await supabase().from("san_pham").insert({
+        const { data, error } = await supabase().from("san_pham").insert({
           ten_sp: s.ten,
           nhom_hang_id: s.nhom_id,
           dvt_id: dvtId,
@@ -109,10 +112,13 @@ export default function SanPhamPage() {
           gia_nhap_gan_nhat: s.don_gia,
           nguon: "anh",
           anh_chung_tu_id: anh.anhId,
-        });
+        }).select().single();
         if (error) throw error;
+        moi.push(data as SanPham);
       }
-      await taiLaiDanhMuc();
+      // thêm ngay vào bảng; tải lại riêng sản phẩm + ĐVT ở nền
+      suaDanhMuc((d) => ({ ...d, sanPham: [...d.sanPham, ...moi] }));
+      void taiLaiDanhMuc(["sanPham", "dvt"]).catch(() => {});
       setAnh(null);
     } catch (e) {
       setLoi(loiDeHieu(e));

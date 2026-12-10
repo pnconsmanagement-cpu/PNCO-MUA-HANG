@@ -14,7 +14,7 @@ const TT: DuAn["trang_thai"][] = ["Chuẩn bị", "Đang thi công", "Tạm dừ
 const mauTT: Record<string, PillColor> = { "Chuẩn bị": "gray", "Đang thi công": "blue", "Tạm dừng": "orange", "Hoàn thành": "green" };
 
 export default function DuAnPage() {
-  const { dm, co, taiLaiDanhMuc } = useApp();
+  const { dm, co, ghiDong } = useApp();
   const xemHetTien = co("don_hang", "xem") && co("chi_tieu", "xem");
   const [tim, setTim] = useState("");
   const [tt, setTt] = useState("");
@@ -63,9 +63,11 @@ export default function DuAnPage() {
       ghi_chu: form.ghi_chu || null,
     };
     const db = supabase();
-    const { error } = form.id ? await db.from("du_an").update(row).eq("id", form.id) : await db.from("du_an").insert(row);
+    const { data, error } = form.id
+      ? await db.from("du_an").update(row).eq("id", form.id).select().single()
+      : await db.from("du_an").insert(row).select().single();
     if (error) return setLoi(loiDeHieu(error));
-    await taiLaiDanhMuc();
+    ghiDong("duAn", data as DuAn); // hiện ngay, tải lại riêng bảng dự án ở nền
     setForm(null);
   }
 
@@ -73,7 +75,7 @@ export default function DuAnPage() {
     if (!form?.id || !confirm(`Xóa dự án ${form.ten_du_an}?`)) return;
     const { error } = await supabase().from("du_an").delete().eq("id", form.id);
     if (error) return setLoi(loiDeHieu(error));
-    await taiLaiDanhMuc();
+    ghiDong("duAn", { xoa: form.id });
     setForm(null);
   }
 

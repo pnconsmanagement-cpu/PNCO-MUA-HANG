@@ -40,6 +40,8 @@ export function loiDeHieu(e: unknown): string {
   }
   if (msg.includes("violates foreign key")) return "Không xóa được vì dữ liệu này đang được dùng ở nơi khác.";
   if (msg.includes("Invalid login credentials")) return "Sai tài khoản hoặc mật khẩu.";
+  if (/TimeoutError|timed out|due to timeout/i.test(msg)) return "Máy chủ phản hồi quá lâu (mạng chập chờn). Dữ liệu có thể chưa lưu: hãy kiểm tra lại rồi bấm lưu lần nữa.";
+  if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return "Mất kết nối mạng. Kiểm tra wifi / 4G rồi bấm lưu lần nữa.";
   return msg;
 }
 

@@ -53,7 +53,7 @@ function DanhSach({
       setLoi(loiDeHieu(error));
       return false;
     }
-    await taiLaiDanhMuc();
+    await taiLaiDanhMuc(["nhomHang", "nhomCon", "nhomCon2", "dvt", "kho", "hangMucChiTieu"]);
     return true;
   }
 
@@ -81,7 +81,7 @@ function DanhSach({
       setMa("");
       setBaoOk(`Đã thêm “${ten}”.`);
       daThem?.(data as Muc);
-      taiLaiDanhMuc();
+      void taiLaiDanhMuc([khoa]).catch(() => {});
     } finally {
       setDangThem(false);
     }

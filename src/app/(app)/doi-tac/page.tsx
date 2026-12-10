@@ -18,7 +18,7 @@ const tenLoai = (l: DoiTac["loai"]) => (l === "Khách hàng" ? "Khách hàng" : 
 const mauLoai = (l: DoiTac["loai"]) => (l === "Khách hàng" ? "purple" : l === "Cả hai" ? "blue" : "green") as "purple" | "blue" | "green";
 
 export default function DoiTacPage() {
-  const { dm, co, taiLaiDanhMuc } = useApp();
+  const { dm, co, ghiDong } = useApp();
   const [tab, setTab] = useState<Tab>("");
   const [tim, setTim] = useState("");
   const [che, setChe] = useState<"the" | "bang">("the");
@@ -80,7 +80,7 @@ export default function DoiTacPage() {
           : msg,
       );
     }
-    await taiLaiDanhMuc();
+    ghiDong("doiTac", { xoa: x.id });
   }
 
   const NutSuaXoa = ({ x }: { x: DoiTac }) => (

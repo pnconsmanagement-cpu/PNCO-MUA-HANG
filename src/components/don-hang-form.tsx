@@ -33,6 +33,7 @@ type DauDon = {
   han_giao: string;
   du_an_id: number | null;
   so_chung_tu_ncc: string;
+  noi_dung: string;
   ghi_chu: string;
   anh_chung_tu_id: number | null;
   co_hop_dong: boolean;
@@ -131,6 +132,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
         han_giao: "",
         du_an_id: q.get("du_an") ? Number(q.get("du_an")) : null,
         so_chung_tu_ncc: "",
+        noi_dung: "",
         ghi_chu: "",
         anh_chung_tu_id: null,
         co_hop_dong: false,
@@ -156,6 +158,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
         han_giao: x.han_giao ?? "",
         du_an_id: x.du_an_id,
         so_chung_tu_ncc: x.so_chung_tu_ncc ?? "",
+        noi_dung: x.noi_dung ?? "",
         ghi_chu: x.ghi_chu ?? "",
         anh_chung_tu_id: null,
         co_hop_dong: !!x.co_hop_dong,
@@ -308,12 +311,14 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
     });
     setDang(false);
     if (error) return setLoi(loiDeHieu(error));
+    // lưu xong: đóng cửa sổ NGAY, số đếm / danh sách đơn tự tải lại ở nền
+    onDong();
     taiLaiDem();
     baoDonDoi();
-    // lưu xong: đóng cửa sổ, báo đã lưu (danh sách đơn tự tải lại)
-    const so = laMoi ? (await supabase().from("don_hang").select("so_don").eq("id", Number(data)).maybeSingle()).data?.so_don : don?.so_don;
-    thongBao(laMoi ? `Đã lưu đơn ${so ?? "mới"}` : `Đã lưu thay đổi đơn ${so ?? ""}`);
-    onDong();
+    if (laMoi) {
+      const so = (await supabase().from("don_hang").select("so_don").eq("id", Number(data)).maybeSingle()).data?.so_don;
+      thongBao(`Đã lưu đơn ${so ?? "mới"}`);
+    } else thongBao(`Đã lưu thay đổi đơn ${don?.so_don ?? ""}`);
   }
 
   async function goiRpc(ten: string, args: Record<string, unknown>) {
@@ -525,12 +530,24 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                   </div>
                 )}
               </Field>
-              <Field label="2. Mã đơn hàng" required hint={don ? "Đã cấp khi lưu" : "Ngày đặt + số thứ tự tăng dần"}>
-                <Input value={don?.so_don ?? soDonDuKien} readOnly className="border-amber-300 bg-amber-50 font-mono font-bold text-orange-600" />
-              </Field>
-              <Field label="Ngày đặt hàng" icon={CalendarDays} required>
-                <Input type="date" value={dau.ngay_dat} disabled={!sua} onChange={(e) => setDau({ ...dau, ngay_dat: e.target.value })} />
-              </Field>
+              {/* Mã đơn + ngày đặt, bên dưới là Nội dung đơn hàng (lấp khoảng trống cạnh ô dự án) */}
+              <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2 sm:content-start">
+                <Field label="2. Mã đơn hàng" required hint={don ? "Đã cấp khi lưu" : "Ngày đặt + số thứ tự tăng dần"}>
+                  <Input value={don?.so_don ?? soDonDuKien} readOnly className="border-amber-300 bg-amber-50 font-mono font-bold text-orange-600" />
+                </Field>
+                <Field label="Ngày đặt hàng" icon={CalendarDays} required>
+                  <Input type="date" value={dau.ngay_dat} disabled={!sua} onChange={(e) => setDau({ ...dau, ngay_dat: e.target.value })} />
+                </Field>
+                <Field label="Nội dung đơn hàng" icon={FileText} className="sm:col-span-2" hint="Ghi ngắn đơn này mua gì, hiện ở danh sách đơn hàng">
+                  <Input
+                    value={dau.noi_dung}
+                    disabled={!sua}
+                    maxLength={200}
+                    onChange={(e) => setDau({ ...dau, noi_dung: e.target.value })}
+                    placeholder={laMua ? "VD: Đèn chiếu sáng sự cố chống nổ cho xưởng D2" : "VD: Giao vật tư PCCC cho công trình..."}
+                  />
+                </Field>
+              </div>
               <Field
                 label={laMua ? "Nhà cung cấp" : "Khách hàng"}
                 icon={Store}
