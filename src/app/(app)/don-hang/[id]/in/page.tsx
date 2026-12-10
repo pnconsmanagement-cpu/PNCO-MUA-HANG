@@ -85,7 +85,7 @@ export default function InPhieu() {
         </Button>
         <label className="flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
           <input type="checkbox" checked={anGia} onChange={(e) => setAnGiaTay(e.target.checked)} />
-          <EyeOff size={14} /> Không hiện giá
+          <EyeOff size={14} /> Không hiện giá, NCC
         </label>
         <Button onClick={() => window.print()}><Printer size={16} /> {laNhap ? "In đơn hàng" : "In phiếu"}</Button>
       </div>
@@ -116,9 +116,10 @@ export default function InPhieu() {
 
         <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
-          <div>{laNhap ? "Nhà cung cấp" : "Khách hàng"}: <b>{don.ten_doi_tac}</b>{doiTac?.mst && ` – MST: ${doiTac.mst}`}</div>
-          {doiTac?.dia_chi && <div>Địa chỉ: {doiTac.dia_chi}</div>}
-          {laNhap && doiTac?.so_tai_khoan && (
+          {/* In không giá: che luôn nhà cung cấp (tên, MST, địa chỉ, tài khoản) để gửi NCC khác hỏi giá */}
+          {!anGia && <div>{laNhap ? "Nhà cung cấp" : "Khách hàng"}: <b>{don.ten_doi_tac}</b>{doiTac?.mst && ` – MST: ${doiTac.mst}`}</div>}
+          {!anGia && doiTac?.dia_chi && <div>Địa chỉ: {doiTac.dia_chi}</div>}
+          {!anGia && laNhap && doiTac?.so_tai_khoan && (
             <div>
               Tài khoản thanh toán: <b>{doiTac.so_tai_khoan}</b>
               {doiTac.ngan_hang && ` – Ngân hàng: ${doiTac.ngan_hang}`}
