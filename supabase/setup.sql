@@ -195,6 +195,7 @@ create table don_hang (
   ngay_tiep_nhan timestamptz,
   du_an_id      bigint references du_an(id),       -- đơn cho công trình nào (không bắt buộc)
   so_chung_tu_ncc text,                            -- số báo giá / số đơn bên NCC
+  noi_dung      text,                              -- đơn này mua gì (ghi ngắn)
   anh_chung_tu_id bigint references anh_chung_tu(id),
   ghi_chu       text,
   ngay_gui_mail timestamptz,

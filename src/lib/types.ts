@@ -96,6 +96,10 @@ export type DonHangView = {
   du_an_id: number | null;
   so_chung_tu_ncc: string | null;
   ghi_chu: string | null;
+  noi_dung?: string | null;
+  ten_sp_dau?: string | null;
+  ds_san_pham?: string | null;
+  so_mat_hang?: number | null;
   co_hop_dong?: boolean | null;
   link_hop_dong?: string | null;
   so_phieu_in: string;
@@ -109,6 +113,14 @@ export type DonHangView = {
   tien_vat: number;
   tong_thanh_toan: number;
 };
+
+/** Đơn này mua gì: nội dung đã ghi, không có thì tên hàng đầu + "và N mục khác" */
+export function noiDungDon(x: Pick<DonHangView, "noi_dung" | "ten_sp_dau" | "so_mat_hang">): { text: string; tuDong: boolean } {
+  if (x.noi_dung?.trim()) return { text: x.noi_dung.trim(), tuDong: false };
+  if (!x.ten_sp_dau) return { text: "", tuDong: true };
+  const n = (x.so_mat_hang ?? 1) - 1;
+  return { text: n > 0 ? `${x.ten_sp_dau} và ${n} mục khác` : x.ten_sp_dau, tuDong: true };
+}
 
 export type TonKho = {
   vi_tri: string;
