@@ -341,12 +341,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
 
         </div>
-        {/* Logo công ty góc phải, nền trong suốt (chữ CONSTRUCTION đổi trắng cho nền tối) */}
+        {/* Logo công ty góc phải, giữ nền trắng như logo gốc */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/logo-pnco-toi.png"
+          src="/logo-pnco.png"
           alt="PNCO Construction"
-          className="absolute right-4 top-1/2 hidden h-14 w-auto -translate-y-1/2 md:block"
+          className="absolute right-4 top-1/2 hidden h-14 w-auto -translate-y-1/2 rounded-md bg-white px-2 py-1 md:block"
           style={{ marginTop: "calc(env(safe-area-inset-top) / 2)" }}
         />
       </header>
