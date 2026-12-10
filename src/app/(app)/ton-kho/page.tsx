@@ -1,7 +1,7 @@
 "use client";
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { FileDown, ImageIcon, Pencil } from "lucide-react";
+import { FileDown, ImageIcon, Lock, Pencil } from "lucide-react";
 import { thongBao } from "@/components/thong-bao";
 import { supabase } from "@/lib/supabase/client";
 import { boDau, fmtSo, loiDeHieu } from "@/lib/format";
@@ -9,21 +9,26 @@ import { xuatExcel } from "@/lib/csv";
 import { useQueryParams } from "@/lib/use-query";
 import type { TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
-import { Button, Card, Empty, ErrorBox, Field, Input, Loading, Modal, Pill, SectionHeader, Select, Table, Td, Th } from "@/components/ui";
+import { Button, Card, Empty, ErrorBox, Input, Loading, Pill, SectionHeader, Select, Table, Td, Th } from "@/components/ui";
+
+type CheDo = "tat_ca" | "co_ton" | "thap";
+const KHOA_CHE_DO = "pnco-ton-kho-che-do";
 
 type Dong = { ma_sp: string; ten_sp: string; nhom_hang: string; nhom_con: string | null; dvt: string; theoKho: Record<string, number>; tong: number; cho: number; min: number };
 
 export default function TonKhoPage() {
   const { dm, laAdmin } = useApp();
-  const duocSua = laAdmin; // chỉ admin sửa thẳng số tồn; nhân viên giảm tồn bằng phiếu xuất
-  const [lanTai, setLanTai] = useState(0);
-  const [sua, setSua] = useState<Dong | null>(null);
+  const duocSua = laAdmin; // chỉ admin sửa thẳng số tồn (database cũng chặn: hàm dieu_chinh_ton chỉ cho admin)
+  const [loi, setLoi] = useState<string | null>(null);
   const q = useQueryParams();
   const [rows, setRows] = useState<TonKho[] | null>(null);
   const [tim, setTim] = useState("");
   const [nhom, setNhom] = useState("");
-  const [chiThap, setChiThap] = useState(false);
-  const [caKhongTon, setCaKhongTon] = useState(false);
+  const [cheDo, setCheDoState] = useState<CheDo>("tat_ca");
+  const setCheDo = (c: CheDo) => {
+    setCheDoState(c);
+    try { localStorage.setItem(KHOA_CHE_DO, c); } catch {}
+  };
   // ảnh + id sản phẩm lấy từ danh mục đã có sẵn trên máy, không tải lại bảng san_pham
   const { anh, spId } = useMemo(
     () => ({
@@ -35,16 +40,39 @@ export default function TonKhoPage() {
   const timHoan = useDeferredValue(tim);
 
   useEffect(() => {
-    if (q?.get("thap")) setChiThap(true);
+    if (q?.get("thap")) return setCheDoState("thap");
+    try {
+      const c = localStorage.getItem(KHOA_CHE_DO);
+      if (c === "tat_ca" || c === "co_ton" || c === "thap") setCheDoState(c);
+    } catch {}
   }, [q]);
 
   useEffect(() => {
     supabase().from("v_ton_kho").select("*").order("ma_sp").then(({ data }) => setRows((data ?? []) as TonKho[]));
-  }, [lanTai]);
+  }, []);
+
+  /** Admin gõ số tồn mới cho 1 vật tư tại 1 kho → lưu ngay, cập nhật bảng tại chỗ (không tải lại cả trang) */
+  async function luuTon(x: Dong, khoMaSo: string, tonMoi: number) {
+    setLoi(null);
+    const kho = dm.kho.find((k) => k.ma === khoMaSo);
+    const id = spId[x.ma_sp];
+    if (!kho || !id) {
+      setLoi(`Không tìm thấy vật tư ${x.ma_sp} hoặc kho ${khoMaSo}`);
+      return false;
+    }
+    const { error } = await supabase().rpc("dieu_chinh_ton", { p_san_pham_id: id, p_vi_tri_kho_id: kho.id, p_ton_moi: tonMoi });
+    if (error) {
+      setLoi(/dieu_chinh_ton/.test(error.message) && /function|find/i.test(error.message) ? "Chưa bật chức năng sửa tồn. Hãy chạy file nâng cấp 07-dieu-chinh-ton.sql trong Supabase." : loiDeHieu(error));
+      return false;
+    }
+    setRows((rs) => (rs ?? []).map((r) => (r.ma_sp === x.ma_sp && r.vi_tri === khoMaSo ? { ...r, ton: tonMoi } : r)));
+    thongBao(`Đã cập nhật tồn ${x.ma_sp} · ${kho.ten}: ${fmtSo(tonMoi)}`);
+    return true;
+  }
 
   const khoMa = dm.kho.map((k) => k.ma);
 
-  const dong = useMemo(() => {
+  const tatCa = useMemo(() => {
     const m = new Map<string, Dong>();
     for (const r of rows ?? []) {
       const x = m.get(r.ma_sp) ?? { ma_sp: r.ma_sp, ten_sp: r.ten_sp, nhom_hang: r.nhom_hang, nhom_con: r.nhom_con, dvt: r.dvt, theoKho: {}, tong: 0, cho: 0, min: Number(r.ton_toi_thieu) };
@@ -53,15 +81,23 @@ export default function TonKhoPage() {
       x.cho += Number(r.sap_ve_tru_sap_giao);
       m.set(r.ma_sp, x);
     }
+    return [...m.values()];
+  }, [rows]);
+
+  const dem = useMemo(
+    () => ({ tat_ca: tatCa.length, co_ton: tatCa.filter((x) => x.tong > 0).length, thap: tatCa.filter((x) => x.min > 0 && x.tong < x.min).length }),
+    [tatCa],
+  );
+
+  const dong = useMemo(() => {
     const s = boDau(timHoan.trim());
-    return [...m.values()].filter(
+    return tatCa.filter(
       (x) =>
         (!s || boDau(`${x.ma_sp} ${x.ten_sp}`).includes(s)) &&
         (!nhom || x.nhom_hang === nhom) &&
-        // mặc định chỉ hiện vật tư đang có tồn; lọc "dưới tồn tối thiểu" thì hiện cả hàng đã hết
-        (chiThap ? x.min > 0 && x.tong < x.min : caKhongTon || x.tong > 0),
+        (cheDo === "thap" ? x.min > 0 && x.tong < x.min : cheDo === "co_ton" ? x.tong > 0 : true),
     );
-  }, [rows, timHoan, nhom, chiThap, caKhongTon]);
+  }, [tatCa, timHoan, nhom, cheDo]);
 
   const trangThai = (x: Dong) =>
     x.tong <= 0 && x.min > 0 ? <Pill color="red">Hết hàng</Pill> : x.min > 0 && x.tong < x.min ? <Pill color="orange">Sắp hết</Pill> : <Pill color="green">Đạt</Pill>;
@@ -89,26 +125,47 @@ export default function TonKhoPage() {
           <FileDown size={14} /> Xuất Excel
         </Button>
       </SectionHeader>
-      <div className="grid grid-cols-1 gap-2 border-b border-slate-200 p-3 sm:grid-cols-4">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 pt-3">
+        {([
+          ["tat_ca", "Tất cả vật tư"],
+          ["co_ton", "Đang có tồn"],
+          ["thap", "Dưới tồn tối thiểu"],
+        ] as [CheDo, string][]).map(([c, ten]) => (
+          <button
+            key={c}
+            onClick={() => setCheDo(c)}
+            className={
+              cheDo === c
+                ? "rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm"
+                : "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+            }
+          >
+            {ten} <span className={cheDo === c ? "so ml-1 rounded bg-white/20 px-1.5 text-xs" : "so ml-1 rounded bg-slate-100 px-1.5 text-xs text-slate-500"}>{dem[c]}</span>
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-2 border-b border-slate-200 p-3 sm:grid-cols-3">
         <Input placeholder="Tìm mã, tên sản phẩm..." value={tim} onChange={(e) => setTim(e.target.value)} className="sm:col-span-2" />
         <Select value={nhom} onChange={(e) => setNhom(e.target.value)}>
           <option value="">Mọi nhóm hàng</option>
           {dm.nhomHang.map((n) => <option key={n.id}>{n.ten}</option>)}
         </Select>
-        <div className="flex flex-col justify-center gap-1 text-sm">
-          <label className="flex items-center gap-2 py-1 md:py-0">
-            <input type="checkbox" className="max-md:h-4 max-md:w-4" checked={chiThap} onChange={(e) => setChiThap(e.target.checked)} /> Chỉ hàng dưới tồn tối thiểu
-          </label>
-          {!chiThap && (
-            <label className="flex items-center gap-2 py-1 text-slate-500 md:py-0">
-              <input type="checkbox" className="max-md:h-4 max-md:w-4" checked={caKhongTon} onChange={(e) => setCaKhongTon(e.target.checked)} /> Hiện cả vật tư chưa có tồn
-            </label>
-          )}
-        </div>
       </div>
-      <p className="px-4 pb-2 pt-2 text-xs text-slate-500 max-md:hidden md:pb-0">
-        Đang hiện {chiThap ? "vật tư dưới tồn tối thiểu" : caKhongTon ? "tất cả vật tư" : "vật tư đang có tồn"}. Tồn kho = các đơn mua đã giao (cộng) trừ các đơn bán đã giao. Đơn đang xử lý chưa tới ngày giao nằm ở cột “Sắp về / sắp giao”.
+      <p className="px-4 pb-2 pt-2 text-xs text-slate-500">
+        {duocSua ? (
+          <>
+            <Pencil size={12} className="mr-1 inline text-blue-600" />
+            <b className="text-blue-700">Admin:</b> bấm vào ô số tồn của từng kho, gõ số thực tế rồi nhấn Enter (hoặc bấm ra ngoài) là lưu ngay. Esc để bỏ.{" "}
+          </>
+        ) : (
+          <>
+            <Lock size={12} className="mr-1 inline" />
+            Chỉ xem. Chỉ admin mới sửa được số tồn; muốn giảm tồn hãy lập phiếu xuất.{" "}
+          </>
+        )}
+        <span className="max-md:hidden">Tồn kho = các đơn mua đã giao (cộng) trừ các đơn bán đã giao. Đơn đang xử lý chưa tới ngày giao nằm ở cột “Sắp về / sắp giao”.</span>
       </p>
+      {loi && <div className="px-3 pb-2"><ErrorBox msg={loi} /></div>}
       {!rows ? (
         <Loading />
       ) : dong.length === 0 ? (
@@ -132,9 +189,16 @@ export default function TonKhoPage() {
                   </div>
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                  {dm.kho.map((k) => (
-                    <span key={k.ma}>{k.ten}: <b className="so">{fmtSo(x.theoKho[k.ma] ?? 0)}</b></span>
-                  ))}
+                  {dm.kho.map((k) =>
+                    duocSua ? (
+                      <label key={k.ma} className="flex items-center gap-1">
+                        {k.ten}:
+                        <OTon gt={x.theoKho[k.ma] ?? 0} cot={`m-${k.ma}`} onLuu={(v) => luuTon(x, k.ma, v)} />
+                      </label>
+                    ) : (
+                      <span key={k.ma}>{k.ten}: <b className="so">{fmtSo(x.theoKho[k.ma] ?? 0)}</b></span>
+                    ),
+                  )}
                   {x.cho !== 0 && (
                     <span className={x.cho > 0 ? "text-green-600" : "text-orange-600"}>
                       {x.cho > 0 ? "Sắp về" : "Sắp giao"}: <b className="so">{x.cho > 0 ? "+" : ""}{fmtSo(x.cho)}</b>
@@ -144,14 +208,7 @@ export default function TonKhoPage() {
                 </div>
                 <div className="mt-1.5 flex items-center justify-between gap-2">
                   <span className="truncate text-xs text-slate-400">{x.nhom_hang}{x.nhom_con && ` / ${x.nhom_con}`}</span>
-                  <div className="flex shrink-0 items-center gap-1">
-                    {trangThai(x)}
-                    {duocSua && (
-                      <button onClick={() => setSua(x)} className="rounded-md p-2 text-slate-400 hover:bg-blue-50 hover:text-blue-600" title="Sửa số lượng tồn" aria-label="Sửa số lượng tồn">
-                        <Pencil size={16} />
-                      </button>
-                    )}
-                  </div>
+                  <div className="flex shrink-0 items-center gap-1">{trangThai(x)}</div>
                 </div>
               </div>
             </div>
@@ -171,7 +228,6 @@ export default function TonKhoPage() {
               <Th className="text-right">Sắp về / giao</Th>
               <Th className="text-right">Tối thiểu</Th>
               <Th>Tình trạng</Th>
-              {duocSua && <Th className="w-12" />}
             </tr>
           </thead>
           <tbody>
@@ -182,20 +238,17 @@ export default function TonKhoPage() {
                 <Td>{x.ten_sp}</Td>
                 <Td className="text-xs text-slate-500">{x.nhom_hang}{x.nhom_con && ` / ${x.nhom_con}`}</Td>
                 <Td>{x.dvt}</Td>
-                {dm.kho.map((k) => <Td key={k.ma} className="text-right">{fmtSo(x.theoKho[k.ma] ?? 0)}</Td>)}
+                {dm.kho.map((k) => (
+                  <Td key={k.ma} className="text-right">
+                    {duocSua ? <OTon gt={x.theoKho[k.ma] ?? 0} cot={k.ma} onLuu={(v) => luuTon(x, k.ma, v)} /> : fmtSo(x.theoKho[k.ma] ?? 0)}
+                  </Td>
+                ))}
                 <Td className="so text-right font-bold">{fmtSo(x.tong)}</Td>
                 <Td className={x.cho > 0 ? "so text-right text-green-600" : x.cho < 0 ? "so text-right text-orange-600" : "so text-right text-slate-400"}>
                   {x.cho > 0 ? "+" : ""}{fmtSo(x.cho)}
                 </Td>
                 <Td className="so text-right">{fmtSo(x.min)}</Td>
                 <Td>{trangThai(x)}</Td>
-                {duocSua && (
-                  <Td>
-                    <button onClick={() => setSua(x)} className="rounded-md p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-600" title="Sửa số lượng tồn">
-                      <Pencil size={15} />
-                    </button>
-                  </Td>
-                )}
               </tr>
             ))}
           </tbody>
@@ -203,81 +256,58 @@ export default function TonKhoPage() {
         </div>
         </>
       )}
-      {sua && (
-        <SuaTon
-          dong={sua}
-          spId={spId[sua.ma_sp]}
-          onClose={() => setSua(null)}
-          onSaved={() => {
-            setSua(null);
-            setLanTai((n) => n + 1);
-          }}
-        />
-      )}
     </Card>
   );
 }
 
-/** Cửa sổ sửa số lượng tồn (chỉ admin): nhập số thực tế từng vị trí, app đặt tồn đúng bằng số đó */
-function SuaTon({ dong, spId, onClose, onSaved }: { dong: Dong; spId?: number; onClose: () => void; onSaved: () => void }) {
-  const { dm } = useApp();
-  const [so, setSo] = useState<Record<string, string>>(() => Object.fromEntries(dm.kho.map((k) => [k.ma, String(dong.theoKho[k.ma] ?? 0)])));
-  const [loi, setLoi] = useState<string | null>(null);
+/** Ô số tồn sửa trực tiếp (chỉ admin). Enter / bấm ra ngoài = lưu, Esc = bỏ; Enter nhảy xuống dòng dưới cùng cột. */
+function OTon({ gt, cot, onLuu }: { gt: number; cot: string; onLuu: (v: number) => Promise<boolean> }) {
+  const [v, setV] = useState(String(gt));
   const [dang, setDang] = useState(false);
+  const [vuaLuu, setVuaLuu] = useState(false);
+  useEffect(() => setV(String(gt)), [gt]);
 
-  const doi = dm.kho.filter((k) => Number(so[k.ma] || 0) !== Number(dong.theoKho[k.ma] ?? 0));
-
-  async function luu() {
-    setLoi(null);
-    if (!spId) return setLoi("Không tìm thấy vật tư");
-    if (!doi.length) return setLoi("Chưa thay đổi số lượng nào");
-    if (doi.some((k) => !(Number(so[k.ma]) >= 0) || so[k.ma] === "")) return setLoi("Số lượng phải từ 0 trở lên");
+  async function xong() {
+    const t = v.trim().replace(",", ".");
+    const n = Number(t);
+    if (t === "" || n === gt) return setV(String(gt));
+    if (!(n >= 0)) return setV(String(gt));
     setDang(true);
-    for (const k of doi) {
-      const { error } = await supabase().rpc("dieu_chinh_ton", { p_san_pham_id: spId, p_vi_tri_kho_id: k.id, p_ton_moi: Number(so[k.ma]) });
-      if (error) {
-        setDang(false);
-        return setLoi(/dieu_chinh_ton/.test(error.message) && /function|find/i.test(error.message) ? "Chưa bật chức năng sửa tồn. Hãy chạy file nâng cấp 07-dieu-chinh-ton.sql trong Supabase." : loiDeHieu(error));
-      }
-    }
+    const ok = await onLuu(n);
     setDang(false);
-    thongBao(`Đã cập nhật tồn ${dong.ma_sp}`);
-    onSaved();
+    if (!ok) return setV(String(gt));
+    setVuaLuu(true);
+    setTimeout(() => setVuaLuu(false), 1500);
   }
 
+  const doi = v.trim() !== "" && Number(v.replace(",", ".")) !== gt;
   return (
-    <Modal
-      open
-      onClose={onClose}
-      title="Sửa số lượng tồn"
-      ma={dong.ma_sp}
-      icon={Pencil}
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>Đóng</Button>
-          <Button variant="green" onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : "Lưu số tồn"}</Button>
-        </>
+    <input
+      inputMode="decimal"
+      data-cot={cot}
+      value={v}
+      disabled={dang}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => setV(e.target.value)}
+      onBlur={xong}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          setV(String(gt));
+          e.currentTarget.blur();
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          const ds = [...document.querySelectorAll<HTMLInputElement>(`input[data-cot="${cot}"]`)];
+          const sau = ds[ds.indexOf(e.currentTarget) + 1];
+          if (sau) sau.focus();
+          else e.currentTarget.blur();
+        }
+      }}
+      title="Gõ số tồn thực tế rồi nhấn Enter"
+      className={
+        "so w-20 rounded-md border px-2 py-1 text-right font-semibold outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200 " +
+        (dang ? "border-slate-200 bg-slate-100 text-slate-400" : vuaLuu ? "border-green-500 bg-green-50 text-green-700" : doi ? "border-orange-400 bg-orange-50" : "border-slate-200 bg-white hover:border-blue-300")
       }
-    >
-      <div className="space-y-4">
-        <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm">
-          <b className="text-navy-800">{dong.ten_sp}</b>
-          <div className="text-xs text-slate-500">ĐVT: {dong.dvt} · Nhập số lượng thực tế đang có ở từng nơi.</div>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {dm.kho.map((k) => {
-            const cu = dong.theoKho[k.ma] ?? 0;
-            const ch = Number(so[k.ma] || 0) - cu;
-            return (
-              <Field key={k.ma} label={k.ten} hint={ch ? <b className={ch > 0 ? "text-green-600" : "text-orange-600"}>{ch > 0 ? "+" : ""}{fmtSo(ch)} so với {fmtSo(cu)}</b> : `Hiện có: ${fmtSo(cu)}`}>
-                <Input type="number" min={0} step="any" value={so[k.ma] ?? ""} onChange={(e) => setSo({ ...so, [k.ma]: e.target.value })} className="so text-right font-semibold" />
-              </Field>
-            );
-          })}
-        </div>
-        <ErrorBox msg={loi} />
-      </div>
-    </Modal>
+    />
   );
 }
 
