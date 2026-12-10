@@ -67,7 +67,7 @@ export default function InPhieu() {
             </div>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-pnco.svg" alt="PNCO Construction" className="h-12 w-auto shrink-0" />
+          <img src="/logo-pnco.png" alt="PNCO Construction" className="h-12 w-auto shrink-0" />
         </div>
         <div className="mt-2 border-t-2" style={{ borderColor: XANH }} />
 
