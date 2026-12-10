@@ -105,8 +105,8 @@ export default function InPhieu() {
         </div>
         <div className="mt-2 border-t-2" style={{ borderColor: MAU_CHU }} />
 
-        <h1 className="mt-4 text-center text-[22px] font-bold uppercase" style={{ color: MAU_CHU }}>{laNhap ? "Đơn hàng" : "Phiếu xuất kho"}</h1>
-        <div className="mb-5 text-center text-[12px] italic text-slate-700">
+        <h1 className="mt-2 text-center text-[22px] font-bold uppercase" style={{ color: MAU_CHU }}>{laNhap ? "Đơn hàng" : "Phiếu xuất kho"}</h1>
+        <div className="mb-3 text-center text-[12px] italic text-slate-700">
           {laNhap ? (
             <>Số đơn: <b>{don.so_don}</b> — Ngày {ngayChu}</>
           ) : (
@@ -145,7 +145,7 @@ export default function InPhieu() {
         )}
         </div>
 
-        <table className="mt-4 w-full border-collapse text-[12px]">
+        <table className="mt-3 w-full border-collapse text-[12px]">
           <thead>
             <tr className="bg-slate-100">
               {cotBang.map((h) => (
@@ -199,8 +199,7 @@ export default function InPhieu() {
         </table>
         {!anGia && <div className="mt-2 italic">Số tiền bằng chữ: {docSoTien(Number(don.tong_thanh_toan))}.</div>}
 
-        <div className="mt-6 text-right text-[12px] font-bold italic">Tp. Hồ Chí Minh, ngày {ngayChu}</div>
-        <div className="mt-2 grid grid-cols-4 text-center" style={{ breakInside: "avoid" }}>
+        <div className="mt-4 grid grid-cols-4 text-center" style={{ breakInside: "avoid" }}>
           {[
             ...(laNhap
               ? [
@@ -219,7 +218,7 @@ export default function InPhieu() {
             <div key={t}>
               <div className="text-[12px] font-bold uppercase">{t}</div>
               <div className="text-[11px] italic text-slate-500">(Ký, ghi rõ họ tên)</div>
-              <div className="h-16" />
+              <div className="h-14" />
               <div className="min-h-5 text-[12px] font-bold">{ten}</div>
             </div>
           ))}

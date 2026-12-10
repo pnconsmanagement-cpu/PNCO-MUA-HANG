@@ -100,7 +100,7 @@ td.so {
      để Chrome không tự in giờ in, tiêu đề trang, URL, số trang vào đó */
   @page phieu {
     size: A4;
-    margin: 12mm;
+    margin: 7mm 12mm;
     @top-left {
       content: "\00a0";
     }
