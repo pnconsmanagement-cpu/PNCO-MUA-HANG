@@ -148,7 +148,7 @@ export default function NhanVienPage() {
       } else {
         await goiApi("POST", form);
       }
-      await taiLaiDanhMuc();
+      await taiLaiDanhMuc(["nhanVien"]);
       setForm(null);
     } catch (e) {
       setLoi(loiDeHieu(e));
@@ -161,7 +161,7 @@ export default function NhanVienPage() {
     if (!confirm(n.hoat_dong ? `Khóa tài khoản ${n.ho_ten}? Người này sẽ không đăng nhập được nữa (dữ liệu cũ vẫn giữ).` : `Mở lại tài khoản ${n.ho_ten}?`)) return;
     try {
       await goiApi("PATCH", { id: n.id, hoat_dong: !n.hoat_dong });
-      await taiLaiDanhMuc();
+      await taiLaiDanhMuc(["nhanVien"]);
     } catch (e) {
       alert((e as Error).message);
     }

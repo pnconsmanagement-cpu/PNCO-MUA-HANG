@@ -78,7 +78,7 @@ export function DoiTacForm({
   banDau: DoiTacNhap | null;
   onSaved: (d: DoiTac) => void;
 }) {
-  const { co, taiLaiDanhMuc } = useApp();
+  const { co, ghiDong } = useApp();
   const duocLuu = co("doi_tac", f0(banDau) ? "sua" : "them");
   const [f, setF] = useState<DoiTacNhap>({});
   const [loi, setLoi] = useState<string | null>(null);
@@ -115,7 +115,7 @@ export function DoiTacForm({
     const res = f.id ? await db.from("doi_tac").update(row).eq("id", f.id).select().single() : await db.from("doi_tac").insert(row).select().single();
     setDang(false);
     if (res.error) return setLoi(loiDeHieu(res.error));
-    await taiLaiDanhMuc();
+    ghiDong("doiTac", res.data as DoiTac); // hiện ngay, không chờ tải lại danh mục
     onSaved(res.data as DoiTac);
   }
 
@@ -123,7 +123,7 @@ export function DoiTacForm({
     if (!f.id || !confirm(`Xóa ${f.ten}?`)) return;
     const { error } = await supabase().from("doi_tac").delete().eq("id", f.id);
     if (error) return setLoi(loiDeHieu(error));
-    await taiLaiDanhMuc();
+    ghiDong("doiTac", { xoa: f.id });
     onClose();
   }
 
@@ -284,7 +284,7 @@ export function SanPhamForm({
   banDau: SanPhamNhap | null;
   onSaved: (s: SanPham) => void;
 }) {
-  const { dm, co, taiLaiDanhMuc } = useApp();
+  const { dm, co, taiLaiDanhMuc, ghiDong } = useApp();
   const duocLuu = co("san_pham", f0(banDau) ? "sua" : "them");
   const [f, setF] = useState<SanPhamNhap>({});
   const [loi, setLoi] = useState<string | null>(null);
@@ -316,8 +316,11 @@ export function SanPhamForm({
     setDang(true);
     setLoi(null);
     try {
-      const dvtId = await layDvtId(f.dvt_ten, dm.dvt);
-      const con2Id = await layNhomCon2Id(f.con2_ten, f.nhom_con_id, dm.nhomCon2);
+      // 2 việc độc lập → chạy song song
+      const [dvtId, con2Id] = await Promise.all([layDvtId(f.dvt_ten, dm.dvt), layNhomCon2Id(f.con2_ten, f.nhom_con_id, dm.nhomCon2)]);
+      // vừa tạo ĐVT / nhà sản xuất mới thì tải lại riêng 2 bảng nhỏ đó ở nền
+      const themDm = [...(dm.dvt.some((d) => d.id === dvtId) ? [] : (["dvt"] as const)), ...(con2Id == null || dm.nhomCon2.some((d) => d.id === con2Id) ? [] : (["nhomCon2"] as const))];
+      if (themDm.length) void taiLaiDanhMuc([...themDm]).catch(() => {});
       const num = (v: unknown) => (v === "" || v == null ? null : Number(v));
       const row = {
         ten_sp: f.ten_sp.trim(),
@@ -343,12 +346,12 @@ export function SanPhamForm({
         try {
           sp.hinh_anh = await luuAnhSanPham(sp.id, anhMoi, f.id ? f.hinh_anh : null);
         } catch (e) {
-          await taiLaiDanhMuc();
+          ghiDong("sanPham", sp);
           setF((x) => ({ ...x, ...sp }));
           throw new Error(`Đã lưu vật tư nhưng chưa lưu được ảnh: ${loiDeHieu(e)}`);
         }
       }
-      await taiLaiDanhMuc();
+      ghiDong("sanPham", sp); // hiện ngay trong bảng, đóng form liền
       onSaved(sp);
     } catch (e) {
       setLoi(loiDeHieu(e));
@@ -361,7 +364,7 @@ export function SanPhamForm({
     if (!f.id || !confirm(`Xóa ${f.ten_sp}?`)) return;
     const { error } = await supabase().from("san_pham").delete().eq("id", f.id);
     if (error) return setLoi(loiDeHieu(error));
-    await taiLaiDanhMuc();
+    ghiDong("sanPham", { xoa: f.id });
     onClose();
   }
 

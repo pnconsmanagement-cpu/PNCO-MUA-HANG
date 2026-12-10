@@ -47,7 +47,7 @@ function DanhSach({
       setLoi(loiDeHieu(error));
       return false;
     }
-    await taiLaiDanhMuc();
+    await taiLaiDanhMuc(["nhomHang", "nhomCon", "nhomCon2", "dvt", "kho", "hangMucChiTieu"]);
     return true;
   }
 
