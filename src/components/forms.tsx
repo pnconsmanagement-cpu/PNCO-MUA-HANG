@@ -12,6 +12,7 @@ import {
   FileText,
   Hash,
   Image as ImageIcon,
+  Landmark,
   Layers,
   Mail,
   MapPin,
@@ -57,6 +58,9 @@ export function doiTacTuAnh(kq: KetQuaAi): Partial<DoiTac> {
     sdt: n?.sdt ?? null,
     email: n?.email ?? null,
     nguoi_lien_he: n?.nguoi_lien_he ?? null,
+    so_tai_khoan: n?.so_tai_khoan ?? null,
+    ngan_hang: n?.ngan_hang ?? null,
+    chu_tai_khoan: n?.chu_tai_khoan ?? null,
     nguon: "anh",
   };
 }
@@ -100,6 +104,9 @@ export function DoiTacForm({
       email: f.email || null,
       dia_chi: f.dia_chi || null,
       nguoi_lien_he: f.nguoi_lien_he || null,
+      so_tai_khoan: f.so_tai_khoan?.trim() || null,
+      ngan_hang: f.ngan_hang?.trim() || null,
+      chu_tai_khoan: f.chu_tai_khoan?.trim() || null,
       ghi_chu: f.ghi_chu || null,
       hoat_dong: f.hoat_dong ?? true,
       ...(f.id ? {} : { nguon: f.nguon ?? "tay", anh_chung_tu_id: f.anh_chung_tu_id ?? null }),
@@ -189,6 +196,20 @@ export function DoiTacForm({
 
         <FormSection tone="yellow" title="Địa chỉ" icon={MapPin}>
           <Input value={f.dia_chi ?? ""} onChange={(e) => set("dia_chi", e.target.value)} placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" />
+        </FormSection>
+
+        <FormSection tone="green" title="Tài khoản ngân hàng" icon={Landmark}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Field label="Số tài khoản" icon={Hash}>
+              <Input value={f.so_tai_khoan ?? ""} onChange={(e) => set("so_tai_khoan", e.target.value)} placeholder="VD: 10004144176" />
+            </Field>
+            <Field label="Tên chủ tài khoản" icon={User} className="sm:col-span-2">
+              <Input value={f.chu_tai_khoan ?? ""} onChange={(e) => set("chu_tai_khoan", e.target.value)} placeholder="Để trống nếu trùng tên công ty" />
+            </Field>
+            <Field label="Ngân hàng" icon={Landmark} className="sm:col-span-3">
+              <Input value={f.ngan_hang ?? ""} onChange={(e) => set("ngan_hang", e.target.value)} placeholder="VD: Ngân hàng TMCP Tiên Phong (TPBank) – CN Đồng Nai" />
+            </Field>
+          </div>
         </FormSection>
 
         <Field label="Ghi chú" icon={FileText}>

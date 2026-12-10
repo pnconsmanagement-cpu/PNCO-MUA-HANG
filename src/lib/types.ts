@@ -34,6 +34,9 @@ export type DoiTac = {
   email: string | null;
   dia_chi: string | null;
   nguoi_lien_he: string | null;
+  so_tai_khoan: string | null;
+  ngan_hang: string | null;
+  chu_tai_khoan: string | null;
   ghi_chu: string | null;
   hoat_dong: boolean;
   nguon: "tay" | "anh";
@@ -148,6 +151,9 @@ export type KetQuaAi = {
     sdt: string | null;
     email: string | null;
     nguoi_lien_he: string | null;
+    so_tai_khoan?: string | null;
+    ngan_hang?: string | null;
+    chu_tai_khoan?: string | null;
   } | null;
   so_chung_tu: string | null;
   ngay: string | null;

@@ -60,7 +60,7 @@ export default function DoiTacPage() {
     return dm.doiTac.filter(
       (x) =>
         (!tab || x.loai === tab || x.loai === "Cả hai") &&
-        (!s || boDau(`${x.ma} ${x.ten} ${x.ten_viet_tat ?? ""} ${x.mst ?? ""} ${x.sdt ?? ""} ${x.nguoi_lien_he ?? ""}`).includes(s)),
+        (!s || boDau(`${x.ma} ${x.ten} ${x.ten_viet_tat ?? ""} ${x.mst ?? ""} ${x.sdt ?? ""} ${x.nguoi_lien_he ?? ""} ${x.so_tai_khoan ?? ""}`).includes(s)),
     );
   }, [dm.doiTac, tab, tim]);
 
@@ -124,6 +124,9 @@ export default function DoiTacPage() {
                 { tieu_de: "Email", gia_tri: (r: DoiTac) => r.email },
                 { tieu_de: "Địa chỉ", gia_tri: (r: DoiTac) => r.dia_chi },
                 { tieu_de: "Người liên hệ", gia_tri: (r: DoiTac) => r.nguoi_lien_he },
+                { tieu_de: "Số tài khoản", gia_tri: (r: DoiTac) => r.so_tai_khoan },
+                { tieu_de: "Ngân hàng", gia_tri: (r: DoiTac) => r.ngan_hang },
+                { tieu_de: "Chủ tài khoản", gia_tri: (r: DoiTac) => r.chu_tai_khoan },
                 { tieu_de: "Tổng giá trị đơn bán", gia_tri: (r: DoiTac) => tongDon[r.id]?.ban ?? 0 },
                 { tieu_de: "Tổng giá trị đơn mua", gia_tri: (r: DoiTac) => tongDon[r.id]?.mua ?? 0 },
                 { tieu_de: "Chi phí site", gia_tri: (r: DoiTac) => chiCua(r.id).tien },
@@ -217,6 +220,7 @@ export default function DoiTacPage() {
                     <Dong nhan="Người liên hệ" giaTri={x.nguoi_lien_he} />
                     <Dong nhan="Điện thoại" giaTri={x.sdt} so xanh />
                     {x.email && <Dong nhan="Email" giaTri={x.email} />}
+                    {x.so_tai_khoan && <Dong nhan="Tài khoản" giaTri={[x.so_tai_khoan, x.ngan_hang].filter(Boolean).join(" – ")} />}
                     <div className="flex gap-1.5 border-t border-slate-200 pt-1.5 text-xs text-slate-500">
                       <MapPin size={13} className="mt-0.5 shrink-0" />
                       <span>{x.dia_chi || "Chưa có địa chỉ"}</span>
