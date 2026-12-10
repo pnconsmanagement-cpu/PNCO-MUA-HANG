@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Printer } from "lucide-react";
+import { ArrowLeft, Printer, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { docSoTien, fmtSo, fmtTien } from "@/lib/format";
 import type { DoiTac, DonHangView } from "@/lib/types";
@@ -18,6 +18,7 @@ type Dong = { id: number; so_luong: number; don_gia: number; vat_pct: number; th
 export default function InPhieu() {
   const { id } = useParams<{ id: string }>();
   const { dm } = useApp();
+  const router = useRouter();
   const [don, setDon] = useState<DonHangView | null>(null);
   const [doiTac, setDoiTac] = useState<DoiTac | null>(null);
   const [dong, setDong] = useState<Dong[]>([]);
@@ -53,7 +54,15 @@ export default function InPhieu() {
       <div className="mb-3 flex items-center gap-2 print:hidden">
         <Link href={`/don-hang/${don.id}`} className="rounded-lg p-1.5 text-slate-500 hover:bg-white"><ArrowLeft size={20} /></Link>
         <span className="text-sm text-slate-500">Xem trước bản in khổ A4</span>
-        <Button className="ml-auto" onClick={() => window.print()}><Printer size={16} /> {laNhap ? "In đơn hàng" : "In phiếu"}</Button>
+        {/* Đóng phiếu không in: quay lại trang trước, không có lịch sử thì về đơn hàng */}
+        <Button
+          variant="outline"
+          className="ml-auto"
+          onClick={() => (window.history.length > 1 ? router.back() : router.push(`/don-hang/${don.id}`))}
+        >
+          <X size={16} /> Đóng
+        </Button>
+        <Button onClick={() => window.print()}><Printer size={16} /> {laNhap ? "In đơn hàng" : "In phiếu"}</Button>
       </div>
 
       <div className="phieu-in bg-white p-8 text-[13px] leading-relaxed text-black shadow print:p-0 print:shadow-none">
