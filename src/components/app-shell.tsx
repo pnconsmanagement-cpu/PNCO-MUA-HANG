@@ -269,7 +269,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen flex-col bg-nen">
       {/* Header 2 tầng */}
       <header className="relative bg-navy-900 pt-[env(safe-area-inset-top)] text-white shadow-md print:hidden">
-        <div className="flex items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 md:pb-2 md:pr-60 md:pt-3">
+        <div className="flex items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 md:pb-2 md:pr-48 md:pt-3">
           <button className="-ml-1 rounded-lg p-2 hover:bg-white/10 lg:hidden" onClick={() => setMoMobile(true)} aria-label="Mở menu">
             <Menu size={22} />
           </button>
@@ -304,7 +304,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <div className="hidden items-center gap-2 overflow-x-auto px-3 pb-3 sm:px-4 md:flex md:pr-60">
+        <div className="hidden items-center gap-2 overflow-x-auto px-3 pb-3 sm:px-4 md:flex md:pr-48">
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-950 px-3 py-2 text-xs font-bold ring-1 ring-indigo-400/30">
             <Database size={14} className="text-indigo-300" /> Supabase: <span className="text-green-400">Kết nối</span>
           </span>
@@ -346,7 +346,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <img
           src="/logo-pnco-toi.png"
           alt="PNCO Construction"
-          className="absolute right-4 top-1/2 hidden h-20 w-auto -translate-y-1/2 md:block"
+          className="absolute right-4 top-1/2 hidden h-14 w-auto -translate-y-1/2 md:block"
           style={{ marginTop: "calc(env(safe-area-inset-top) / 2)" }}
         />
       </header>
