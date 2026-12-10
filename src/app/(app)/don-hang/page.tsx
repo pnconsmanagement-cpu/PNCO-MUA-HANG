@@ -142,12 +142,12 @@ export default function DonHangPage() {
     ], loc);
   }
 
-  // Đơn mua gì: nội dung đã ghi (chữ đậm) hoặc tự tóm tắt từ tên hàng (chữ xám nghiêng)
+  // Đơn mua gì: nội dung đã ghi, hoặc tự tóm tắt từ tên hàng (chữ giống cột Đối tác)
   const noiDung = (x: DonHangView) => {
     const nd = noiDungDon(x);
     if (!nd.text) return <span className="text-slate-300">—</span>;
     return (
-      <span className={nd.tuDong ? "italic text-slate-500" : "font-medium text-slate-800"} title={x.ds_san_pham ? `${nd.text}\n\nHàng trong đơn: ${x.ds_san_pham}` : nd.text}>
+      <span title={x.ds_san_pham ? `${nd.text}\n\nHàng trong đơn: ${x.ds_san_pham}` : nd.text}>
         {nd.text}
       </span>
     );
@@ -352,8 +352,8 @@ export default function DonHangPage() {
                   <button onClick={() => moDon({ id: x.id })} className="so font-bold text-blue-700">{x.so_don}</button>
                   <TrangThaiPill t={x.trang_thai_hien_thi} />
                 </div>
-                <div className="mt-1 truncate text-sm font-semibold text-slate-800">{noiDung(x)}</div>
-                <div className="truncate text-sm text-slate-600">{x.ten_doi_tac}</div>
+                <div className="mt-1 truncate text-sm font-medium">{noiDung(x)}</div>
+                <div className="truncate text-sm font-medium">{x.ten_doi_tac}</div>
                 <div className="mt-1 text-xs text-slate-500">
                   Đặt {fmtNgay(x.ngay_dat)}{x.han_giao && ` · Giao ${fmtNgay(x.han_giao)}`} · {x.vi_tri_kho}
                 </div>
