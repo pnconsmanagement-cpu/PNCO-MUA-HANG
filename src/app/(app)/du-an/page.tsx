@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Activity, Building2, CalendarDays, FileText, HardHat, MapPin, Pencil, Plus, UserRound } from "lucide-react";
+import { Activity, Building2, CalendarDays, ExternalLink, FileText, HardHat, Map as MapIcon, MapPin, Pencil, Plus, UserRound } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, fmtTien, loiDeHieu, boDau } from "@/lib/format";
 import type { DuAn } from "@/lib/types";
@@ -50,10 +50,12 @@ export default function DuAnPage() {
   async function luu() {
     if (!form) return;
     if (!form.ten_du_an?.trim() || !form.khach_hang_id) return setLoi("Nhập tên dự án và chọn khách hàng");
+    if (form.link_ban_do?.trim() && !/^https?:\/\//i.test(form.link_ban_do.trim())) return setLoi("Link Google Maps phải bắt đầu bằng http:// hoặc https://");
     const row = {
       ten_du_an: form.ten_du_an.trim(),
       khach_hang_id: form.khach_hang_id,
-      dia_chi_site: form.dia_chi_site || null,
+      dia_chi_site: form.dia_chi_site?.trim() || null,
+      link_ban_do: form.link_ban_do?.trim() || null,
       chi_huy_truong: form.chi_huy_truong?.trim() || null,
       ngay_bat_dau: form.ngay_bat_dau || null,
       ngay_ket_thuc: form.ngay_ket_thuc || null,
@@ -81,7 +83,7 @@ export default function DuAnPage() {
         {co("du_an", "them") && <Button size="sm" onClick={() => { setLoi(null); setForm({ trang_thai: "Đang thi công" }); }}><Plus size={14} /> Thêm dự án</Button>}
       </SectionHeader>
       <div className="grid grid-cols-1 gap-2 border-b border-slate-200 p-3 sm:grid-cols-3">
-        <Input placeholder="Tìm mã, tên dự án, khách hàng..." value={tim} onChange={(e) => setTim(e.target.value)} className="sm:col-span-2" />
+        <Input placeholder="Tìm mã, tên dự án, địa chỉ, khách hàng..." value={tim} onChange={(e) => setTim(e.target.value)} className="sm:col-span-2" />
         <Select value={tt} onChange={(e) => setTt(e.target.value)}>
           <option value="">Mọi trạng thái</option>
           {TT.map((t) => <option key={t}>{t}</option>)}
@@ -96,6 +98,8 @@ export default function DuAnPage() {
               <Th>Mã</Th>
               <Th>Tên dự án</Th>
               <Th>Khách hàng</Th>
+              <Th>Địa chỉ dự án</Th>
+              <Th>Bản đồ</Th>
               <Th>Thời gian</Th>
               <Th>Trạng thái</Th>
               <Th className="text-right">Mua hàng</Th>
@@ -107,11 +111,16 @@ export default function DuAnPage() {
             {loc.map((x) => (
               <tr key={x.id} className="hover:bg-slate-50">
                 <Td className="so font-medium text-blue-700">{x.ma_du_an}</Td>
-                <Td>
-                  <div>{x.ten_du_an}</div>
-                  {x.dia_chi_site && <div className="text-xs text-slate-500">{x.dia_chi_site}</div>}
-                </Td>
+                <Td>{x.ten_du_an}</Td>
                 <Td>{dm.doiTac.find((d) => d.id === x.khach_hang_id)?.ten}</Td>
+                <Td className="max-w-64 text-xs text-slate-600">{x.dia_chi_site}</Td>
+                <Td>
+                  {x.link_ban_do && (
+                    <a href={x.link_ban_do} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-blue-600 hover:underline" title={x.link_ban_do}>
+                      <MapIcon size={14} /> Google Maps
+                    </a>
+                  )}
+                </Td>
                 <Td className="text-xs">{fmtNgay(x.ngay_bat_dau)}{x.ngay_ket_thuc && ` → ${fmtNgay(x.ngay_ket_thuc)}`}</Td>
                 <Td><Pill color={mauTT[x.trang_thai]}>{x.trang_thai}</Pill></Td>
                 <Td className="so text-right">
@@ -163,8 +172,18 @@ export default function DuAnPage() {
             </div>
             <FormSection tone="yellow" title="Công trường" icon={MapPin}>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field label="Địa chỉ công trình" className="sm:col-span-2">
+                <Field label="Địa chỉ dự án / công trình" icon={MapPin} className="sm:col-span-2" hint="In lên đơn hàng khi giao tới dự án">
                   <Input value={form.dia_chi_site ?? ""} onChange={(e) => setForm({ ...form, dia_chi_site: e.target.value })} placeholder="VD: KCN VSIP 3, Tân Uyên, Bình Dương" />
+                </Field>
+                <Field label="Link Google Maps" icon={MapIcon} className="sm:col-span-2" hint="Mở Google Maps → Chia sẻ → Sao chép đường liên kết, rồi dán vào đây. Đơn hàng in sẽ có mã QR để tài xế quét.">
+                  <div className="flex gap-2">
+                    <Input value={form.link_ban_do ?? ""} onChange={(e) => setForm({ ...form, link_ban_do: e.target.value })} placeholder="https://maps.app.goo.gl/..." />
+                    {form.link_ban_do?.trim() && /^https?:\/\//i.test(form.link_ban_do.trim()) && (
+                      <a href={form.link_ban_do.trim()} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 px-3 text-sm text-slate-600 hover:bg-slate-50" title="Mở thử link">
+                        <ExternalLink size={14} /> Mở
+                      </a>
+                    )}
+                  </div>
                 </Field>
                 <Field label="Chỉ huy trưởng (CHT)" icon={UserRound} className="sm:col-span-2">
                   <Input value={form.chi_huy_truong ?? ""} onChange={(e) => setForm({ ...form, chi_huy_truong: e.target.value })} placeholder="Họ tên CHT phụ trách công trường" />

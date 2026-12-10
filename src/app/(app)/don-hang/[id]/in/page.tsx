@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import QRCode from "qrcode";
 import { ArrowLeft, Printer, X } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { docSoTien, fmtSo, fmtTien } from "@/lib/format";
@@ -23,6 +24,7 @@ export default function InPhieu() {
   const [doiTac, setDoiTac] = useState<DoiTac | null>(null);
   const [dong, setDong] = useState<Dong[]>([]);
   const [loi, setLoi] = useState<string | null>(null);
+  const [qrAnh, setQrAnh] = useState<{ link: string; src: string } | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -39,10 +41,23 @@ export default function InPhieu() {
     })();
   }, [id]);
 
+  const duAn = don ? dm.duAn.find((x) => x.id === don.du_an_id) : undefined;
+  const linkBanDo = duAn?.link_ban_do?.trim() || null;
+
+  // Mã QR của link Google Maps dự án, để tài xế quét trên bản giấy
+  useEffect(() => {
+    if (!linkBanDo) return;
+    let huy = false;
+    QRCode.toDataURL(linkBanDo, { margin: 0, width: 240, errorCorrectionLevel: "M" })
+      .then((src) => { if (!huy) setQrAnh({ link: linkBanDo, src }); })
+      .catch(() => {});
+    return () => { huy = true; };
+  }, [linkBanDo]);
+  const qr = linkBanDo && qrAnh?.link === linkBanDo ? qrAnh.src : null;
+
   if (loi) return <ErrorBox msg={loi} />;
   if (!don) return <Loading />;
   const laNhap = don.hang_muc === "Mua hàng";
-  const duAn = dm.duAn.find((x) => x.id === don.du_an_id);
   // Chỉ thêm cột Hình khi có ít nhất một sản phẩm có ảnh
   const coAnh = dong.some((d) => d.san_pham.hinh_anh);
   const soCotTruocTien = coAnh ? 7 : 6;
@@ -89,7 +104,8 @@ export default function InPhieu() {
           )}
         </div>
 
-        <div className="space-y-1">
+        <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 space-y-1">
           <div>{laNhap ? "Nhà cung cấp" : "Khách hàng"}: <b>{don.ten_doi_tac}</b>{doiTac?.mst && ` – MST: ${doiTac.mst}`}</div>
           {doiTac?.dia_chi && <div>Địa chỉ: {doiTac.dia_chi}</div>}
           {laNhap && doiTac?.so_tai_khoan && (
@@ -101,8 +117,22 @@ export default function InPhieu() {
           )}
           <div>{laNhap ? "Địa điểm giao hàng" : "Xuất tại kho"}: {don.vi_tri_kho}</div>
           {duAn && <div>Dự án / công trình: {duAn.ma_du_an} – {duAn.ten_du_an}</div>}
+          {duAn?.dia_chi_site && <div>Địa chỉ dự án: <b>{duAn.dia_chi_site}</b></div>}
+          {linkBanDo && (
+            <div className="break-all">
+              Bản đồ: <a href={linkBanDo} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">{linkBanDo}</a>
+            </div>
+          )}
           {don.so_chung_tu_ncc && <div>Chứng từ kèm theo: {don.so_chung_tu_ncc}</div>}
           {don.ghi_chu && <div>Ghi chú: {don.ghi_chu}</div>}
+        </div>
+        {qr && linkBanDo && (
+          <a href={linkBanDo} target="_blank" rel="noopener noreferrer" className="shrink-0 text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={qr} alt="QR Google Maps dự án" className="h-24 w-24" />
+            <div className="mt-0.5 text-[10px] text-slate-600">Quét để xem bản đồ</div>
+          </a>
+        )}
         </div>
 
         <table className="mt-4 w-full border-collapse text-[12px]">
