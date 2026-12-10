@@ -202,7 +202,7 @@ export function KhungAnh({
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-100 text-orange-600"><Scissors size={17} /></span>
             </div>
             <div className="text-sm font-bold text-navy-800">Bấm “Snap cut” để chụp & cắt màn hình, hoặc dán ảnh (Ctrl + V) / tải ảnh lên</div>
-            <div className="mt-0.5 text-xs text-slate-500">Snap cut: chọn cửa sổ catalogue / báo giá / web NCC rồi khoanh vùng cần lấy. Ảnh dán hoặc tải lên cũng kéo chuột cắt được ngay tại đây.</div>
+            <div className="mt-0.5 text-xs text-slate-500">Snap cut: mở khung cắt màn hình như Win + Shift + S, khoanh vùng catalogue / báo giá / web NCC là ảnh tự vào form. Ảnh dán hoặc tải lên cũng kéo chuột cắt được ngay tại đây.</div>
           </div>
         )}
       </div>
