@@ -16,7 +16,9 @@ export type NhanVien = {
 
 export type DanhMuc = { id: number; ten: string };
 export type NhomCon = DanhMuc & { nhom_hang_id: number; thu_tu: number; hoat_dong: boolean };
-export type ViTriKho = { id: number; ma: string; ten: string; dia_chi: string | null; hoat_dong: boolean };
+export type ViTriKho = { id: number; ma: string; ten: string; dia_chi: string | null; hoat_dong: boolean; tinh_ton?: boolean };
+// Chỉ Kho và Văn phòng tính tồn; hàng nhận tại dự án do đội dự án tự quản lý (file SQL 16)
+export const tinhTon = (k: ViTriKho) => k.tinh_ton !== false;
 export type HangMucChiTieu = DanhMuc & { thu_tu: number; hoat_dong: boolean };
 export type NhomCon2 = DanhMuc & { nhom_con_id: number; thu_tu: number; hoat_dong: boolean };
 
