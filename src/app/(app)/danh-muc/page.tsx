@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Check, Eye, EyeOff, Plus } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { loiDeHieu } from "@/lib/format";
-import { useApp } from "@/components/app-context";
+import { useApp, type DanhMucChung } from "@/components/app-context";
 import { Button, Card, cx, ErrorBox, Input, SectionHeader, Select } from "@/components/ui";
 
 type Muc = { id: number; ten: string; hoat_dong?: boolean; thu_tu?: number; ma?: string };
@@ -12,15 +12,19 @@ type Muc = { id: number; ten: string; hoat_dong?: boolean; thu_tu?: number; ma?:
 function DanhSach({
   title,
   bang,
+  khoa,
   items,
   them,
   coHoatDong,
   coMa,
   mo_ta,
   noiThem,
+  daThem,
 }: {
   title: string;
   bang: string;
+  /** mảng tương ứng trong danh mục chung, để mục mới hiện ngay khắp app */
+  khoa: keyof DanhMucChung;
   items: Muc[];
   them: (ten: string, ma?: string) => Record<string, unknown> | null;
   coHoatDong?: boolean;
@@ -28,8 +32,10 @@ function DanhSach({
   mo_ta?: string;
   /** tên nhóm cha đang chọn, hiện trong ô nhập (VD: "Cơ Khí") */
   noiThem?: string;
+  /** gọi sau khi thêm xong (vd. chọn luôn nhóm vừa thêm) */
+  daThem?: (row: Muc) => void;
 }) {
-  const { taiLaiDanhMuc, co } = useApp();
+  const { taiLaiDanhMuc, suaDanhMuc, co } = useApp();
   const duocSua = co("danh_muc", "sua");
   const [moi, setMoi] = useState("");
   const [ma, setMa] = useState("");
@@ -64,11 +70,18 @@ function DanhSach({
     if (!row) return;
     setDangThem(true);
     try {
-      if (await chay(supabase().from(bang).insert(row))) {
-        setMoi("");
-        setMa("");
-        setBaoOk(`Đã thêm “${ten}”.`);
+      const { data, error } = await supabase().from(bang).insert(row).select().single();
+      if (error || !data) {
+        setLoi(error ? loiDeHieu(error) : "Không thêm được, thử lại.");
+        return;
       }
+      // Hiện ngay mục mới ở mọi nơi (form sản phẩm, bộ lọc...), rồi tải lại toàn bộ ở nền
+      suaDanhMuc((d) => ({ ...d, [khoa]: [...(d[khoa] as unknown[]).filter((x) => (x as Muc).id !== data.id), data] }));
+      setMoi("");
+      setMa("");
+      setBaoOk(`Đã thêm “${ten}”.`);
+      daThem?.(data as Muc);
+      void taiLaiDanhMuc([khoa]).catch(() => {});
     } finally {
       setDangThem(false);
     }
@@ -148,7 +161,7 @@ export default function DanhMucPage() {
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
-      <DanhSach title="Nhóm hàng" bang="nhom_hang" items={dm.nhomHang} them={(ten) => ({ ten })} />
+      <DanhSach title="Nhóm hàng" bang="nhom_hang" khoa="nhomHang" items={dm.nhomHang} them={(ten) => ({ ten })} daThem={(r) => setNhom(r.id)} />
       <div className="space-y-2">
         <Select value={nhomId ?? ""} onChange={(e) => setNhom(Number(e.target.value))}>
           {dm.nhomHang.map((n) => <option key={n.id} value={n.id}>Nhóm con của: {n.ten}</option>)}
@@ -156,7 +169,9 @@ export default function DanhMucPage() {
         <DanhSach
           title="Nhóm con"
           bang="nhom_hang_con"
+          khoa="nhomCon"
           items={con}
+          daThem={(r) => setNhomCon(r.id)}
           coHoatDong
           mo_ta="Ẩn nhóm con không dùng nữa thay vì xóa, để sản phẩm cũ vẫn giữ nguyên."
           noiThem={dm.nhomHang.find((n) => n.id === nhomId)?.ten}
@@ -171,6 +186,7 @@ export default function DanhMucPage() {
         <DanhSach
           title="Nhóm con 2 / nhà sản xuất"
           bang="nhom_hang_con_2"
+          khoa="nhomCon2"
           items={con2}
           coHoatDong
           mo_ta="Thuộc nhóm con 1 đang chọn. VD: Điện → MCB → Schneider, LS, Mitsubishi."
@@ -181,13 +197,14 @@ export default function DanhMucPage() {
       <DanhSach
         title="Vị trí kho"
         bang="vi_tri_kho"
+        khoa="kho"
         items={dm.kho}
         coHoatDong
         coMa
         them={(ten, ma) => (ma ? { ten, ma } : (alert("Nhập mã kho (vd: KHO2)"), null))}
       />
-      <DanhSach title="Hạng mục chi tiêu site" bang="hang_muc_chi_tieu" items={dm.hangMucChiTieu} coHoatDong them={(ten) => ({ ten, thu_tu: dm.hangMucChiTieu.length + 1 })} />
-      <DanhSach title="Đơn vị tính" bang="don_vi_tinh" items={dm.dvt} them={(ten) => ({ ten })} />
+      <DanhSach title="Hạng mục chi tiêu site" bang="hang_muc_chi_tieu" khoa="hangMucChiTieu" items={dm.hangMucChiTieu} coHoatDong them={(ten) => ({ ten, thu_tu: dm.hangMucChiTieu.length + 1 })} />
+      <DanhSach title="Đơn vị tính" bang="don_vi_tinh" khoa="dvt" items={dm.dvt} them={(ten) => ({ ten })} />
     </div>
   );
 }

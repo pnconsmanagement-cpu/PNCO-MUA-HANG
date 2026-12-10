@@ -6,7 +6,7 @@ import { homNay } from "@/lib/format";
 import { coQuyen, quyenCu, type HanhDong, type TrangQuyen } from "@/lib/quyen";
 import type { DanhMuc, DoiTac, DuAn, HangMucChiTieu, NhanVien, NhomCon, NhomCon2, SanPham, ViTriKho } from "@/lib/types";
 
-type DanhMucChung = {
+export type DanhMucChung = {
   nhomHang: DanhMuc[];
   nhomCon: NhomCon[];
   nhomCon2: NhomCon2[];
@@ -161,8 +161,14 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
   const laPhuTrach = co("don_hang", "sua");
 
   const dmRef = useRef(dm);
+  // Lần tải thứ mấy của từng bảng: lần tải cũ (vd. lúc mở app, còn chưa xong) về sau lần tải mới
+  // hoặc sau khi vừa thêm/sửa trên máy thì bỏ bảng đó, không đè mất mục vừa thêm.
+  const lanTai = useRef<Partial<Record<KhoaDm, number>>>({});
   const taiLaiDanhMuc = useCallback(async (chi?: KhoaDm[]) => {
-    const tai = await taiDanhMuc(chi);
+    const khoa = chi?.length ? chi : (Object.keys(rong) as KhoaDm[]);
+    const lan = Object.fromEntries(khoa.map((k) => [k, (lanTai.current[k] = (lanTai.current[k] ?? 0) + 1)]));
+    const tai = await taiDanhMuc(khoa);
+    for (const k of Object.keys(tai) as KhoaDm[]) if (lanTai.current[k] !== lan[k]) delete tai[k];
     // ghép vào dữ liệu HIỆN TẠI (có thể vừa được sửa trên máy trong lúc chờ mạng)
     const moi = giuMangCu(dmRef.current, { ...dmRef.current, ...tai });
     if (moi === dmRef.current) return; // không có gì thay đổi
@@ -173,6 +179,8 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
   const suaDanhMuc = useCallback(
     (fn: (d: DanhMucChung) => DanhMucChung) => {
       const moi = fn(dmRef.current);
+      // bảng nào vừa sửa trên máy thì lần tải đang chạy dở (bắt đầu trước đó) không được đè lên
+      for (const k of Object.keys(moi) as KhoaDm[]) if (moi[k] !== dmRef.current[k]) lanTai.current[k] = (lanTai.current[k] ?? 0) + 1;
       dmRef.current = moi;
       setDm(moi);
       ghiCacheLucRanh({ uid: toi.id, dm: moi });
@@ -218,6 +226,22 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
     taiLaiDanhMuc();
     taiLaiDem();
   }, [taiLaiDanhMuc, taiLaiDem]);
+
+  // Quay lại tab / mở lại app: tải lại danh mục để thấy mục người khác (hoặc tab khác) vừa thêm.
+  useEffect(() => {
+    let lanCuoi = Date.now();
+    const khiHienLai = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lanCuoi < 30_000) return;
+      lanCuoi = Date.now();
+      taiLaiDanhMuc();
+    };
+    document.addEventListener("visibilitychange", khiHienLai);
+    window.addEventListener("focus", khiHienLai);
+    return () => {
+      document.removeEventListener("visibilitychange", khiHienLai);
+      window.removeEventListener("focus", khiHienLai);
+    };
+  }, [taiLaiDanhMuc]);
 
   const value = useMemo(
     () => ({ toi, laAdmin, laPhuTrach, co, dm, taiLaiDanhMuc, suaDanhMuc, ghiDong, demMenu, taiLaiDem, donDangMo, moDon, phienDon, baoDonDoi }),
