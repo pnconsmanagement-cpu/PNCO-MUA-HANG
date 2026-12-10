@@ -92,6 +92,13 @@ export default function InPhieu() {
         <div className="space-y-1">
           <div>{laNhap ? "Nhà cung cấp" : "Khách hàng"}: <b>{don.ten_doi_tac}</b>{doiTac?.mst && ` – MST: ${doiTac.mst}`}</div>
           {doiTac?.dia_chi && <div>Địa chỉ: {doiTac.dia_chi}</div>}
+          {laNhap && doiTac?.so_tai_khoan && (
+            <div>
+              Tài khoản thanh toán: <b>{doiTac.so_tai_khoan}</b>
+              {doiTac.ngan_hang && ` – Ngân hàng: ${doiTac.ngan_hang}`}
+              {doiTac.chu_tai_khoan && ` – Chủ TK: ${doiTac.chu_tai_khoan}`}
+            </div>
+          )}
           <div>{laNhap ? "Địa điểm giao hàng" : "Xuất tại kho"}: {don.vi_tri_kho}</div>
           {duAn && <div>Dự án / công trình: {duAn.ma_du_an} – {duAn.ten_du_an}</div>}
           {don.so_chung_tu_ncc && <div>Chứng từ kèm theo: {don.so_chung_tu_ncc}</div>}
