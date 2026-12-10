@@ -269,6 +269,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
             </div>
           </Link>
+          {/* Logo công ty góc phải (nền trắng vì logo gốc nền trắng) */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-pnco.png" alt="PNCO Construction" className="hidden h-12 w-auto shrink-0 rounded-md bg-white px-2 py-1 md:block" />
           {/* Điện thoại: nút tài khoản nằm ngay hàng trên cùng (hàng nút nhanh bị ẩn) */}
           <button
             onClick={() => setMoUser(!moUser)}
