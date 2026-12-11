@@ -85,6 +85,21 @@ export const MAU_QUYEN: { ten: string; moTa: string; quyen: Quyen }[] = [
     }),
   },
   {
+    ten: "Kế toán",
+    moTa: "Xem mọi đơn, chi tiêu và giá; nhập / sửa giá trên đơn",
+    quyen: tao({
+      don_hang: ["xem", "sua"],
+      chi_tieu: ["xem", "sua"],
+      san_pham: ["xem", "sua"],
+      doi_tac: ["xem"],
+      du_an: ["xem"],
+      danh_muc: ["xem"],
+      ton_kho: ["xem"],
+      bao_cao: ["xem"],
+      gia: ["xem"],
+    }),
+  },
+  {
     ten: "Chỉ xem",
     moTa: "Xem hết số liệu, không thêm / sửa / xóa gì",
     quyen: tao({
