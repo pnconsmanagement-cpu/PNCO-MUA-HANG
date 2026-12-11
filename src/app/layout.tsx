@@ -9,7 +9,7 @@ const fontSo = JetBrains_Mono({ subsets: ["latin", "vietnamese"], variable: "--f
 export const metadata: Metadata = {
   title: "PNCONs – Quản lý mua bán & kho",
   description: "Đơn mua / bán, phiếu nhập xuất, tồn kho, chi tiêu công trình",
-  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  icons: { icon: [{ url: "/icon.png", type: "image/png", sizes: "48x48" }], apple: "/apple-icon.png" },
   appleWebApp: { capable: true, title: "PNCONs", statusBarStyle: "black-translucent" },
 };
 

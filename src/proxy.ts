@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/dang-nhap", "/manifest.webmanifest", "/icon.svg"];
+const PUBLIC_PATHS = ["/dang-nhap", "/manifest.webmanifest", "/icon.png", "/icon-192.png", "/icon-512.png", "/apple-icon.png"];
 
 /**
  * Chỉ điều hướng (chưa đăng nhập → /dang-nhap), KHÔNG gọi Supabase ở đây để mỗi lần chuyển trang
