@@ -139,10 +139,10 @@ export function Card({ children, className }: { children: ReactNode; className?:
 const mauSo = { dark: "text-slate-900", red: "text-red-600", blue: "text-blue-600", green: "text-green-600", orange: "text-orange-600" };
 /** Nền gradient cho thẻ KPI (chữ trắng) */
 export const nenKpi = {
-  blue: "border-0 bg-linear-to-br from-blue-700 to-blue-500 text-white",
-  red: "border-0 bg-linear-to-br from-rose-600 to-rose-400 text-white",
-  green: "border-0 bg-linear-to-br from-emerald-600 to-emerald-400 text-white",
-  orange: "border-0 bg-linear-to-br from-amber-600 to-orange-400 text-white",
+  blue: "rounded-2xl border-0 bg-linear-to-r from-[#1f5eb8] to-[#5b93e0] text-white shadow-md shadow-blue-900/10",
+  red: "rounded-2xl border-0 bg-linear-to-r from-[#e65c68] to-[#f59aa3] text-white shadow-md shadow-rose-900/10",
+  green: "rounded-2xl border-0 bg-linear-to-r from-[#28ac7f] to-[#7fd3b6] text-white shadow-md shadow-emerald-900/10",
+  orange: "rounded-2xl border-0 bg-linear-to-r from-[#e6a41f] to-[#f2c96e] text-white shadow-md shadow-amber-900/10",
 };
 
 /** Thẻ KPI: tiêu đề in hoa + icon, số lớn kiểu mono, dòng phụ trái / phải */
