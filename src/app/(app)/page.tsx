@@ -9,7 +9,7 @@ import type { DonHangView, TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { Combobox, optDoiTac } from "@/components/combobox";
 import { chuanLink, MUC_CAN_HOP_DONG } from "@/lib/hop-dong";
-import { Card, cx, Empty, Input, KpiCard, Loading, SectionHeader, Select, Table, Td, Th, TrangThaiPill } from "@/components/ui";
+import { Card, cx, Empty, Input, KpiCard, Loading, nenKpi, SectionHeader, Select, Table, Td, Th, TrangThaiPill } from "@/components/ui";
 
 type Data = {
   /** các đơn trong kỳ + bộ lọc (kể cả đơn hủy, để hiện trong bảng) */
@@ -123,33 +123,33 @@ export default function TongQuan() {
       {!d ? <Loading /> : (
       <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="flex flex-col p-4">
+        <Card className={cx("flex flex-col p-4", nenKpi.blue)}>
           <div className="flex items-start justify-between gap-2">
-            <div className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">Tổng số đơn hàng {ky}</div>
-            <ClipboardList size={18} className="shrink-0 text-slate-400" />
+            <div className="text-[13px] font-semibold uppercase tracking-wide text-white/90">Tổng số đơn hàng {ky}</div>
+            <ClipboardList size={18} className="shrink-0 text-white/90" />
           </div>
-          <Link href="/don-hang" className="so mt-2 text-[26px] font-bold leading-tight text-slate-900 hover:underline">
+          <Link href="/don-hang" className="so mt-2 text-[26px] font-bold leading-tight text-white hover:underline">
             {conHieuLuc.length}
-            <span className="ml-1.5 font-sans text-base font-medium text-slate-400">đơn</span>
+            <span className="ml-1.5 font-sans text-base font-medium text-white/80">đơn</span>
           </Link>
           {d.hdThieuLink > 0 && (
             <Link
               href="/don-hang?hd=thieu"
-              className="mt-2 flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-100"
+              className="mt-2 flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
             >
               <AlertTriangle size={14} className="shrink-0" /> {d.hdThieuLink} đơn có hợp đồng chưa có link. Bấm để bổ sung →
             </Link>
           )}
-          <div className="mt-auto flex items-end justify-between gap-2 pt-3 text-xs text-slate-500">
+          <div className="mt-auto flex items-end justify-between gap-2 pt-3 text-xs text-white/90">
             <span>
               Đơn trên 20 triệu: {donLon.length}
               <br />
-              <span className="so text-[11px]">Có HĐ: {coHopDong} | <span className={chuaHopDong ? "font-semibold text-amber-600" : undefined}>Chưa HĐ: {chuaHopDong}</span></span>
+              <span className="so text-[11px]">Có HĐ: {coHopDong} | <span className={chuaHopDong ? "font-semibold text-yellow-200" : undefined}>Chưa HĐ: {chuaHopDong}</span></span>
               <br />
               <span className="so text-[11px]">HĐ đã có link: {coLink}/{coHopDong}</span>
             </span>
             <span className="text-right">
-              <Link href="/don-hang?tt=Mới" className={dangTrinh ? "font-semibold text-red-600 hover:underline" : "hover:underline"}>
+              <Link href="/don-hang?tt=Mới" className={dangTrinh ? "font-semibold text-yellow-200 hover:underline" : "hover:underline"}>
                 {dangTrinh} đơn đang trình
               </Link>
               <br />
@@ -160,6 +160,7 @@ export default function TongQuan() {
         {xemGia && <KpiCard
           title={`Tổng tiền đơn hàng ${ky}`}
           icon={DollarSign}
+          nen="red"
           value={`${fmtTien(tienMua + tienBan)} đ`}
           left={
             <span>
@@ -174,6 +175,7 @@ export default function TongQuan() {
           title={`Doanh thu bán hàng ${ky}`}
           icon={TrendingUp}
           mau="blue"
+          nen="green"
           value={`${fmtTien(tienBan)} đ`}
           left={`${ban.length} đơn bán trong kỳ`}
         />}
@@ -183,7 +185,8 @@ export default function TongQuan() {
           mau={d.tonThap.length ? "orange" : "green"}
           value={d.tonThap.length}
           phu="mặt hàng"
-          left={<span className={d.tonThap.length ? "font-semibold text-orange-600" : "font-semibold text-green-600"}>{d.tonThap.length ? "Cần đặt thêm hàng" : "Tồn kho đạt"}</span>}
+          nen="orange"
+          left={<span className="font-semibold text-white">{d.tonThap.length ? "Cần đặt thêm hàng" : "Tồn kho đạt"}</span>}
           right={<Link href="/ton-kho?thap=1" className="hover:underline">Xem tồn kho →</Link>}
         />
       </div>
