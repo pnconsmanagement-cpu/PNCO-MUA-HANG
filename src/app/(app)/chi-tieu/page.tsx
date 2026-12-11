@@ -28,10 +28,9 @@ type Form = {
 type Chon = { nam?: number; thang?: number; nv?: string };
 
 export default function ChiTieuPage() {
-  const { dm, toi, co } = useApp();
+  // nhân viên chỉ thấy chi tiêu của mình; Admin thấy của mọi người → hiện cột / cây theo nhân viên
+  const { dm, toi, co, laAdmin } = useApp();
   const duocThem = co("chi_tieu", "them");
-  // xem chi tiêu của mọi người → hiện cột / cây theo nhân viên
-  const laAdmin = co("chi_tieu", "xem") || co("chi_tieu", "sua");
   const cuaMinh = (id?: string) => !id || (id === toi.id && duocThem);
   const q = useQueryParams();
   const namNay = new Date().getFullYear();
@@ -280,7 +279,7 @@ export default function ChiTieuPage() {
                         {laAdmin && <Td>{r.nguoi_nhap}</Td>}
                         <Td className="so text-right font-semibold">{fmtTien(r.so_tien)}</Td>
                         <Td>
-                          {(cuaMinh(r.nguoi_nhap_id) || co("chi_tieu", "sua") || co("chi_tieu", "xoa")) && (
+                          {(cuaMinh(r.nguoi_nhap_id) || laAdmin) && (
                             <button
                               onClick={() => {
                                 setLoi(null);
@@ -320,9 +319,9 @@ export default function ChiTieuPage() {
         title={form?.id ? "Sửa phiếu chi" : "Thêm mới chi tiêu tại site"}
         footer={
           <>
-            {form?.id && (cuaMinh(form.nguoi_nhap_id) || co("chi_tieu", "xoa")) && <Button variant="danger" className="mr-auto" onClick={xoa}><Trash2 size={16} /></Button>}
+            {form?.id && (cuaMinh(form.nguoi_nhap_id) || laAdmin) && <Button variant="danger" className="mr-auto" onClick={xoa}><Trash2 size={16} /></Button>}
             <Button variant="outline" onClick={() => setForm(null)}>Đóng</Button>
-            {(cuaMinh(form?.nguoi_nhap_id) || co("chi_tieu", "sua")) && <Button variant="green" onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : "Lưu"}</Button>}
+            {(cuaMinh(form?.nguoi_nhap_id) || laAdmin) && <Button variant="green" onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : "Lưu"}</Button>}
           </>
         }
       >

@@ -33,7 +33,7 @@ const laTronThang = (tu: string, den: string): [number, number] | null => {
 export default function TongQuan() {
   const { dm, toi, co, laAdmin, laPhuTrach, moDon, phienDon } = useApp();
   const xemGia = co("gia", "xem");
-  const xemHet = (co("don_hang", "xem") || laPhuTrach) && (co("chi_tieu", "xem") || co("chi_tieu", "sua"));
+  const xemHet = (co("don_hang", "xem") || laPhuTrach) && laAdmin;
   const [d, setD] = useState<Data | null>(null);
   // bộ lọc: mặc định Tháng này
   // mặc định: Năm nay
