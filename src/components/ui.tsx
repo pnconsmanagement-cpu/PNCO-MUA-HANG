@@ -234,12 +234,15 @@ export function SectionHeader({
   count,
   donVi = "dòng",
   accent,
+  trai,
   children,
 }: {
   title: string;
   count?: number;
   donVi?: string;
   accent?: ReactNode;
+  /** nút đặt ngay sau tiêu đề (bên trái) */
+  trai?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -257,6 +260,7 @@ export function SectionHeader({
             {count} {donVi}
           </span>
         )}
+        {trai && <div className="ml-2 flex flex-wrap items-center gap-2">{trai}</div>}
       </div>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>

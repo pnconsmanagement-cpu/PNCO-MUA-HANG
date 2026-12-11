@@ -1,15 +1,16 @@
 "use client";
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { FileDown, ImageIcon, Lock, Pencil } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { FileDown, ImageIcon, Lock, PackageMinus, Pencil, Truck } from "lucide-react";
 import { thongBao } from "@/components/thong-bao";
 import { supabase } from "@/lib/supabase/client";
 import { boDau, fmtSo, loiDeHieu } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
 import { useQueryParams } from "@/lib/use-query";
-import { tinhTon, type TonKho } from "@/lib/types";
+import { noiDungDon, tinhTon, type DonHangView, type TonKho } from "@/lib/types";
 import { useApp } from "@/components/app-context";
-import { Button, Card, Empty, ErrorBox, Input, Loading, Pill, SectionHeader, Select, Table, Td, Th } from "@/components/ui";
+import { Button, Card, Empty, ErrorBox, Input, Loading, Modal, Pill, SectionHeader, Select, Table, Td, Th } from "@/components/ui";
 
 type CheDo = "tat_ca" | "co_ton" | "thap";
 const KHOA_CHE_DO = "pnco-ton-kho-che-do";
@@ -17,7 +18,8 @@ const KHOA_CHE_DO = "pnco-ton-kho-che-do";
 type Dong = { ma_sp: string; ten_sp: string; nhom_hang: string; nhom_con: string | null; dvt: string; theoKho: Record<string, number>; tong: number; cho: number; min: number };
 
 export default function TonKhoPage() {
-  const { dm, laAdmin } = useApp();
+  const { dm, laAdmin, co, moDon } = useApp();
+  const [moGiao, setMoGiao] = useState(false);
   const khoTon = dm.kho.filter(tinhTon);
   const duocSua = laAdmin; // chỉ admin sửa thẳng số tồn (database cũng chặn: hàm dieu_chinh_ton chỉ cho admin)
   const [loi, setLoi] = useState<string | null>(null);
@@ -105,7 +107,22 @@ export default function TonKhoPage() {
 
   return (
     <Card>
-      <SectionHeader title="Tồn kho" count={dong.length}>
+      <SectionHeader
+        title="Tồn kho"
+        count={dong.length}
+        trai={
+          <>
+            {co("don_hang", "them") && (
+              <Button size="sm" variant="outline" onClick={() => moDon({ id: "moi", loai: "ban", kho: (dm.kho.find((k) => k.ma === "KHO") ?? khoTon[0])?.id })}>
+                <PackageMinus size={14} /> Xuất kho
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={() => setMoGiao(true)}>
+              <Truck size={14} /> Phiếu giao hàng
+            </Button>
+          </>
+        }
+      >
         <Button
           variant="outline"
           size="sm"
@@ -167,6 +184,7 @@ export default function TonKhoPage() {
         <span className="max-md:hidden">Tồn = đơn mua nhận tại Kho / Văn phòng đã giao (cộng) trừ phiếu xuất đã giao. Hàng nhận tại dự án không tính tồn. Đơn đang xử lý chưa tới ngày giao nằm ở cột “Sắp về / sắp giao”.</span>
       </p>
       {loi && <div className="px-3 pb-2"><ErrorBox msg={loi} /></div>}
+      {moGiao && <ChonPhieuXuat onDong={() => setMoGiao(false)} />}
       {!rows ? (
         <Loading />
       ) : dong.length === 0 ? (
@@ -332,5 +350,48 @@ function AnhNho({ src, alt }: { src?: string | null; alt: string }) {
         <ImageIcon size={18} className="text-slate-300" />
       )}
     </span>
+  );
+}
+
+/** Chọn phiếu xuất (đơn bán) để in phiếu giao hàng theo mẫu */
+function ChonPhieuXuat({ onDong }: { onDong: () => void }) {
+  const router = useRouter();
+  const [ds, setDs] = useState<DonHangView[] | null>(null);
+  const [tim, setTim] = useState("");
+  useEffect(() => {
+    supabase()
+      .from("v_don_hang")
+      .select("*")
+      .eq("hang_muc", "Bán hàng")
+      .neq("trang_thai", "Đã hủy")
+      .order("id", { ascending: false })
+      .limit(100)
+      .then(({ data }) => setDs((data ?? []) as DonHangView[]));
+  }, []);
+  const s = boDau(tim.trim());
+  const loc = (ds ?? []).filter((x) => !s || boDau(`${x.so_don} ${x.ten_doi_tac} ${noiDungDon(x).text}`).includes(s));
+  return (
+    <Modal open onClose={onDong} title="Phiếu giao hàng: chọn phiếu xuất" icon={Truck}>
+      <Input autoFocus placeholder="Tìm số phiếu, khách hàng, nội dung..." value={tim} onChange={(e) => setTim(e.target.value)} />
+      <p className="mt-2 text-xs text-slate-500">Phiếu giao hàng lấy khách hàng, dự án và danh sách vật tư từ phiếu xuất. Chưa có phiếu xuất thì bấm “Xuất kho” để lập trước.</p>
+      {!ds ? (
+        <Loading />
+      ) : loc.length === 0 ? (
+        <Empty />
+      ) : (
+        <div className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200">
+          {loc.map((x) => (
+            <button key={x.id} onClick={() => router.push(`/don-hang/${x.id}/giao-hang`)} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-blue-50">
+              <span className="so w-32 shrink-0 text-sm font-semibold text-blue-700">{x.so_don}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-slate-800">{x.ten_doi_tac}</span>
+                <span className="block truncate text-xs text-slate-500">{noiDungDon(x).text}</span>
+              </span>
+              <span className="shrink-0 text-xs text-slate-500">{x.trang_thai_hien_thi}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </Modal>
   );
 }
