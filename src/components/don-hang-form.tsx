@@ -75,6 +75,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
   }, [moTa]);
   const { dm, toi, laPhuTrach, co, taiLaiDem, baoDonDoi } = useApp();
   const duocLap = co("don_hang", "them");
+  const xemGia = co("gia", "xem");
 
   const [don, setDon] = useState<DonHangView | null>(null);
   const [dau, setDau] = useState<DauDon | null>(null);
@@ -657,7 +658,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                           <span>Tồn: <b className={ton > 0 ? "text-slate-700" : ""}>{fmtTien(ton)}</b> {dm.dvt.find((x) => x.id === s.dvt_id)?.ten}</span>
                         </span>
                       </span>
-                      <span className="shrink-0 text-right font-mono text-xs font-semibold text-green-700">{g != null ? `${fmtTien(g)} đ` : <span className="text-slate-300">—</span>}</span>
+                      {xemGia && <span className="shrink-0 text-right font-mono text-xs font-semibold text-green-700">{g != null ? `${fmtTien(g)} đ` : <span className="text-slate-300">—</span>}</span>}
                     </button>
                   );
                 })}
@@ -672,7 +673,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                     <col className="w-28" />
                     <col />
                     <col className="w-20" />
-                    <col className="w-36" />
+                    {xemGia && <col className="w-36" />}
                     <col className="w-24" />
                   </colgroup>
                   <thead className="sticky top-0 z-10 bg-slate-100 text-[11px] font-bold uppercase tracking-wide text-slate-600">
@@ -682,7 +683,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                       <th className="px-2 py-2.5 text-left">Mã VT</th>
                       <th className="px-2 py-2.5 text-left">Tên sản phẩm / vật tư M&E</th>
                       <th className="px-2 py-2.5 text-center">ĐVT</th>
-                      <th className="px-3 py-2.5 text-right">Đơn giá</th>
+                      {xemGia && <th className="px-3 py-2.5 text-right">Đơn giá</th>}
                       <th className="px-4 py-2.5 text-right">Tồn kho</th>
                     </tr>
                   </thead>
@@ -701,13 +702,13 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                             {(hang(s) || s.ma_hang_ncc) && <div className="truncate text-[11px] text-slate-400">{[hang(s) && `Hãng: ${hang(s)}`, s.ma_hang_ncc].filter(Boolean).join(" · ")}</div>}
                           </td>
                           <td className="px-2 py-2 text-center text-slate-600">{dm.dvt.find((x) => x.id === s.dvt_id)?.ten}</td>
-                          <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-semibold text-green-700">{g != null ? `${fmtTien(g)} đ` : <span className="text-slate-300">—</span>}</td>
+                          {xemGia && <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-semibold text-green-700">{g != null ? `${fmtTien(g)} đ` : <span className="text-slate-300">—</span>}</td>}
                           <td className={cx("px-4 py-2 text-right font-mono", ton > 0 ? "font-semibold text-slate-700" : "text-slate-400")}>{fmtTien(ton)}</td>
                         </tr>
                       );
                     })}
                     {dsLoc.length === 0 && (
-                      <tr><td colSpan={7} className="px-4 py-6 text-center text-sm text-slate-400">{locNhom && !tuKhoa && !chiNcc ? "Nhóm này chưa có sản phẩm nào. Thêm sản phẩm vào nhóm ở trang Sản phẩm & Vật tư." : laMua && chiNcc && dau.doi_tac_id && !tuKhoa && !locNhom ? "NCC này chưa có sản phẩm nào (theo NCC mặc định của sản phẩm). Bỏ tick \"Chỉ SP của NCC đã chọn\" để xem tất cả." : "Không có sản phẩm khớp bộ lọc"}</td></tr>
+                      <tr><td colSpan={xemGia ? 7 : 6} className="px-4 py-6 text-center text-sm text-slate-400">{locNhom && !tuKhoa && !chiNcc ? "Nhóm này chưa có sản phẩm nào. Thêm sản phẩm vào nhóm ở trang Sản phẩm & Vật tư." : laMua && chiNcc && dau.doi_tac_id && !tuKhoa && !locNhom ? "NCC này chưa có sản phẩm nào (theo NCC mặc định của sản phẩm). Bỏ tick \"Chỉ SP của NCC đã chọn\" để xem tất cả." : "Không có sản phẩm khớp bộ lọc"}</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -778,20 +779,24 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                           </button>
                         )}
                       </div>
-                      <div className="mt-2 grid grid-cols-2 gap-2">
+                      <div className={cx("mt-2 grid gap-2", xemGia ? "grid-cols-2" : "grid-cols-1")}>
                         <label className="block">
                           <span className="mb-0.5 block text-[11px] font-semibold text-slate-500">Số lượng ({dvt(d.san_pham_id) || d.goi_y?.dvt || "ĐVT"})</span>
                           <Input type="number" inputMode="decimal" min={0} step="any" value={d.so_luong} disabled={!sua} onChange={(e) => setD(d.key, "so_luong", e.target.value)} className="text-right" />
                         </label>
-                        <label className="block">
-                          <span className="mb-0.5 block text-[11px] font-semibold text-slate-500">Đơn giá (chưa VAT)</span>
-                          <Input type="number" inputMode="numeric" min={0} value={d.don_gia} disabled={!sua} onChange={(e) => setD(d.key, "don_gia", e.target.value)} className="text-right" />
-                        </label>
+                        {xemGia && (
+                          <label className="block">
+                            <span className="mb-0.5 block text-[11px] font-semibold text-slate-500">Đơn giá (chưa VAT)</span>
+                            <Input type="number" inputMode="numeric" min={0} value={d.don_gia} disabled={!sua} onChange={(e) => setD(d.key, "don_gia", e.target.value)} className="text-right" />
+                          </label>
+                        )}
                       </div>
-                      <div className="mt-1.5 flex justify-between text-xs text-slate-500">
-                        <span>Thành tiền</span>
-                        <b className="font-mono text-sm text-slate-800">{fmtTien(Number(d.so_luong || 0) * Number(d.don_gia || 0))} đ</b>
-                      </div>
+                      {xemGia && (
+                        <div className="mt-1.5 flex justify-between text-xs text-slate-500">
+                          <span>Thành tiền</span>
+                          <b className="font-mono text-sm text-slate-800">{fmtTien(Number(d.so_luong || 0) * Number(d.don_gia || 0))} đ</b>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -805,8 +810,10 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                       <th className="px-2 py-2 text-left">Sản phẩm</th>
                       <th className="w-28 px-2 py-2 text-right">Số lượng</th>
                       <th className="w-16 px-2 py-2 text-center">ĐVT</th>
-                      <th className="w-36 px-2 py-2 text-right">Đơn giá (chưa VAT)</th>
-                      <th className="w-32 px-2 py-2 text-right">Thành tiền</th>
+                      {xemGia && <>
+                        <th className="w-36 px-2 py-2 text-right">Đơn giá (chưa VAT)</th>
+                        <th className="w-32 px-2 py-2 text-right">Thành tiền</th>
+                      </>}
                       <th className="w-10" />
                     </tr>
                   </thead>
@@ -858,10 +865,12 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                             <Input type="number" min={0} step="any" value={d.so_luong} disabled={!sua} onChange={(e) => setD(d.key, "so_luong", e.target.value)} className="text-right" />
                           </td>
                           <td className="px-2 py-2 text-center text-slate-600">{dvt(d.san_pham_id) || d.goi_y?.dvt}</td>
-                          <td className="px-2 py-2">
-                            <Input type="number" min={0} value={d.don_gia} disabled={!sua} onChange={(e) => setD(d.key, "don_gia", e.target.value)} className="text-right" />
-                          </td>
-                          <td className="whitespace-nowrap px-2 py-2 text-right font-mono font-semibold text-slate-800">{fmtTien(Number(d.so_luong || 0) * Number(d.don_gia || 0))}</td>
+                          {xemGia && <>
+                            <td className="px-2 py-2">
+                              <Input type="number" min={0} value={d.don_gia} disabled={!sua} onChange={(e) => setD(d.key, "don_gia", e.target.value)} className="text-right" />
+                            </td>
+                            <td className="whitespace-nowrap px-2 py-2 text-right font-mono font-semibold text-slate-800">{fmtTien(Number(d.so_luong || 0) * Number(d.don_gia || 0))}</td>
+                          </>}
                           <td className="px-1 py-2 text-center">
                             {sua && (
                               <button onClick={() => setDong(dong.filter((x) => x.key !== d.key))} className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600" title="Bỏ chọn">
@@ -942,14 +951,14 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                 </a>
               )}
             </div>
-            <div className="h-fit space-y-2 rounded-xl bg-navy-900 p-5 text-sm text-slate-300 shadow-sm">
+            {xemGia && <div className="h-fit space-y-2 rounded-xl bg-navy-900 p-5 text-sm text-slate-300 shadow-sm">
               <div className="flex justify-between"><span>Tiền hàng ({dongHienThi.length} mặt hàng)</span><b className="font-mono text-white">{fmtTien(tinh.hang)} đ</b></div>
               <div className="flex justify-between"><span>Tiền VAT</span><b className="font-mono text-white">{fmtTien(tinh.vat)} đ</b></div>
               <div className="flex items-end justify-between border-t border-white/10 pt-3">
                 <span className="text-xs font-bold uppercase tracking-wide text-slate-400">Tổng thanh toán</span>
                 <b className="font-mono text-2xl text-orange-400">{fmtTien(tinh.hang + tinh.vat)} đ</b>
               </div>
-            </div>
+            </div>}
           </div>
         </div>
           {loi && <div className="px-4 pb-4"><ErrorBox msg={loi} /></div>}
@@ -961,7 +970,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
             <span className="mr-auto flex min-w-0 items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700">
               <AlertTriangle size={14} className="shrink-0" /> <span className="truncate" title={loi}>{loi}</span>
             </span>
-          ) : sua && <span className="mr-auto text-xs text-slate-500">{dongHienThi.length} mặt hàng · Tổng <b className="text-navy-800">{fmtTien(tinh.hang + tinh.vat)} đ</b></span>}
+          ) : sua && <span className="mr-auto text-xs text-slate-500">{dongHienThi.length} mặt hàng{xemGia && <> · Tổng <b className="text-navy-800">{fmtTien(tinh.hang + tinh.vat)} đ</b></>}</span>}
           <Button variant="outline" onClick={onDong}>Đóng</Button>
           {sua && <Button variant="green" onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : laMoi ? "Lưu đơn hàng" : "Lưu thay đổi"}</Button>}
         </div>

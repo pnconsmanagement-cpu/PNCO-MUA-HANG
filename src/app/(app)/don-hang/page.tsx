@@ -18,6 +18,7 @@ export default function DonHangPage() {
   const { dm, laAdmin, laPhuTrach, co, toi, taiLaiDem, moDon, phienDon } = useApp();
   const duocLap = co("don_hang", "them");
   const xemHet = co("don_hang", "xem") || laPhuTrach;
+  const xemGia = co("gia", "xem");
   const cuaMinh = (x: DonHangView) => x.nguoi_lap_id === toi.id && duocLap;
   const q = useQueryParams();
   const [tab, setTab] = useState<Tab>("Mua hàng");
@@ -134,9 +135,11 @@ export default function DonHangPage() {
       { tieu_de: "Dự án", gia_tri: (r: DonHangView) => tenDuAn(r.du_an_id) },
       { tieu_de: "Người lập", gia_tri: (r: DonHangView) => r.nguoi_lap },
       { tieu_de: "Phụ trách", gia_tri: (r: DonHangView) => r.nguoi_phu_trach },
-      { tieu_de: "Tiền hàng", gia_tri: (r: DonHangView) => r.tien_hang },
-      { tieu_de: "VAT", gia_tri: (r: DonHangView) => r.tien_vat },
-      { tieu_de: "Tổng thanh toán", gia_tri: (r: DonHangView) => r.tong_thanh_toan },
+      ...(xemGia ? [
+        { tieu_de: "Tiền hàng", gia_tri: (r: DonHangView) => r.tien_hang },
+        { tieu_de: "VAT", gia_tri: (r: DonHangView) => r.tien_vat },
+        { tieu_de: "Tổng thanh toán", gia_tri: (r: DonHangView) => r.tong_thanh_toan },
+      ] : []),
       { tieu_de: "Có hợp đồng", gia_tri: (r: DonHangView) => (r.co_hop_dong ? "Có" : "") },
       { tieu_de: "Link hợp đồng", gia_tri: (r: DonHangView) => r.link_hop_dong ?? "" },
     ], loc);
@@ -290,9 +293,11 @@ export default function DonHangPage() {
               Đang lọc: đơn có HĐ chưa có link ✕
             </button>
           )}
-          <span className="ml-auto self-center text-slate-500 max-md:w-full max-md:text-right">
-            Tổng (trừ đơn hủy): <b className="so text-slate-800">{fmtTien(tong)} đ</b>
-          </span>
+          {xemGia && (
+            <span className="ml-auto self-center text-slate-500 max-md:w-full max-md:text-right">
+              Tổng (trừ đơn hủy): <b className="so text-slate-800">{fmtTien(tong)} đ</b>
+            </span>
+          )}
         </div>
         <div className="px-3"><ErrorBox msg={loi} /></div>
 
@@ -312,9 +317,11 @@ export default function DonHangPage() {
                 <Th>Kho</Th>
                 <Th>Dự án</Th>
                 <Th>Người lập</Th>
-                <Th className="text-right">Tiền hàng</Th>
-                <Th className="text-right">Thuế VAT</Th>
-                <Th className="text-right">Tổng tiền</Th>
+                {xemGia && <>
+                  <Th className="text-right">Tiền hàng</Th>
+                  <Th className="text-right">Thuế VAT</Th>
+                  <Th className="text-right">Tổng tiền</Th>
+                </>}
                 <Th>Trạng thái</Th>
                 <Th>Hợp đồng</Th>
                 <Th>Thao tác</Th>
@@ -334,9 +341,11 @@ export default function DonHangPage() {
                   <Td className="whitespace-nowrap">{x.vi_tri_kho}</Td>
                   <Td className="max-w-[160px] truncate">{tenDuAn(x.du_an_id)}</Td>
                   <Td className="whitespace-nowrap font-medium">{x.nguoi_lap}</Td>
-                  <Td className="so text-right">{fmtTien(x.tien_hang)}</Td>
-                  <Td className="so text-right text-red-600">{fmtTien(x.tien_vat)}</Td>
-                  <Td className="so text-right font-bold">{fmtTien(x.tong_thanh_toan)}</Td>
+                  {xemGia && <>
+                    <Td className="so text-right">{fmtTien(x.tien_hang)}</Td>
+                    <Td className="so text-right text-red-600">{fmtTien(x.tien_vat)}</Td>
+                    <Td className="so text-right font-bold">{fmtTien(x.tong_thanh_toan)}</Td>
+                  </>}
                   <Td><TrangThaiPill t={x.trang_thai_hien_thi} /></Td>
                   <Td>{hopDong(x)}</Td>
                   <Td>{thaoTac(x)}</Td>
@@ -360,7 +369,7 @@ export default function DonHangPage() {
                 <div className="text-xs text-slate-500">{x.nguoi_lap}{x.du_an_id && ` · ${tenDuAn(x.du_an_id)}`}</div>
                 {(x.co_hop_dong || x.link_hop_dong) && <div className="mt-1.5">{hopDong(x)}</div>}
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-slate-100 pt-2">
-                  <span className="so font-bold">{fmtTien(x.tong_thanh_toan)} đ</span>
+                  {xemGia ? <span className="so font-bold">{fmtTien(x.tong_thanh_toan)} đ</span> : <span />}
                   {thaoTac(x)}
                 </div>
               </div>

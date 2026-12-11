@@ -32,6 +32,7 @@ const laTronThang = (tu: string, den: string): [number, number] | null => {
 
 export default function TongQuan() {
   const { dm, toi, co, laAdmin, laPhuTrach, moDon, phienDon } = useApp();
+  const xemGia = co("gia", "xem");
   const xemHet = (co("don_hang", "xem") || laPhuTrach) && (co("chi_tieu", "xem") || co("chi_tieu", "sua"));
   const [d, setD] = useState<Data | null>(null);
   // bộ lọc: mặc định Tháng này
@@ -156,7 +157,7 @@ export default function TongQuan() {
             </span>
           </div>
         </Card>
-        <KpiCard
+        {xemGia && <KpiCard
           title={`Tổng tiền đơn hàng ${ky}`}
           icon={DollarSign}
           value={`${fmtTien(tienMua + tienBan)} đ`}
@@ -168,14 +169,14 @@ export default function TongQuan() {
             </span>
           }
           right={!ncc && !hd ? <span className="so text-[11px]">Chi tiêu site: {fmtTien(d.chiTieu)}</span> : undefined}
-        />
-        <KpiCard
+        />}
+        {xemGia && <KpiCard
           title={`Doanh thu bán hàng ${ky}`}
           icon={TrendingUp}
           mau="blue"
           value={`${fmtTien(tienBan)} đ`}
           left={`${ban.length} đơn bán trong kỳ`}
-        />
+        />}
         <KpiCard
           title="Hàng dưới tồn tối thiểu"
           icon={Boxes}
@@ -272,7 +273,7 @@ export default function TongQuan() {
                   <Th>Đối tác</Th>
                   <Th>Ngày đặt</Th>
                   {laAdmin && <Th>Người đặt</Th>}
-                  <Th className="text-right">Tổng tiền</Th>
+                  {xemGia && <Th className="text-right">Tổng tiền</Th>}
                   <Th>Hợp đồng</Th>
                   <Th>Trạng thái</Th>
                 </tr>
@@ -296,7 +297,7 @@ export default function TongQuan() {
                         </span>
                       </Td>
                     )}
-                    <Td className="so text-right font-medium">{fmtTien(x.tong_thanh_toan)}</Td>
+                    {xemGia && <Td className="so text-right font-medium">{fmtTien(x.tong_thanh_toan)}</Td>}
                     <Td className="whitespace-nowrap text-xs">
                       {x.link_hop_dong ? (
                         <a href={chuanLink(x.link_hop_dong)} target="_blank" rel="noreferrer" className="font-semibold text-blue-700 hover:underline">Mở HĐ</a>
