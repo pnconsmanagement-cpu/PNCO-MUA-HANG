@@ -124,6 +124,7 @@ export default function NhanVienPage() {
   async function luu() {
     if (!form) return;
     setLoi(null);
+    if (!form.ho_ten?.trim()) return setLoi("Chưa nhập họ tên");
     setDang(true);
     try {
       if (form.id) {
@@ -234,6 +235,7 @@ export default function NhanVienPage() {
         ma={form?.id ? form.tai_khoan : null}
         footer={
           <>
+            {loi && <span className="mr-auto min-w-0 truncate text-xs font-semibold text-red-600" title={loi}>{loi}</span>}
             <Button variant="outline" onClick={() => setForm(null)}>Đóng</Button>
             <Button onClick={luu} disabled={dang}>{dang ? "Đang lưu..." : "Lưu"}</Button>
           </>
