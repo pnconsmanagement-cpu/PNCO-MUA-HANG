@@ -137,6 +137,13 @@ export function Card({ children, className }: { children: ReactNode; className?:
 }
 
 const mauSo = { dark: "text-slate-900", red: "text-red-600", blue: "text-blue-600", green: "text-green-600", orange: "text-orange-600" };
+/** Nền gradient cho thẻ KPI (chữ trắng) */
+export const nenKpi = {
+  blue: "border-0 bg-linear-to-br from-blue-700 to-blue-500 text-white",
+  red: "border-0 bg-linear-to-br from-rose-600 to-rose-400 text-white",
+  green: "border-0 bg-linear-to-br from-emerald-600 to-emerald-400 text-white",
+  orange: "border-0 bg-linear-to-br from-amber-600 to-orange-400 text-white",
+};
 
 /** Thẻ KPI: tiêu đề in hoa + icon, số lớn kiểu mono, dòng phụ trái / phải */
 export function KpiCard({
@@ -149,6 +156,7 @@ export function KpiCard({
   badgeColor = "amber",
   left,
   right,
+  nen,
 }: {
   title: string;
   value: ReactNode;
@@ -159,22 +167,23 @@ export function KpiCard({
   badgeColor?: PillColor;
   left?: ReactNode;
   right?: ReactNode;
+  nen?: keyof typeof nenKpi;
 }) {
   return (
-    <Card className="flex flex-col p-4">
+    <Card className={cx("flex flex-col p-4", nen && nenKpi[nen])}>
       <div className="flex items-start justify-between gap-2">
-        <div className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">{title}</div>
-        {Icon && <Icon size={18} className={cx("shrink-0", mau === "dark" ? "text-slate-400" : mauSo[mau])} />}
+        <div className={cx("text-[13px] font-semibold uppercase tracking-wide", nen ? "text-white/90" : "text-slate-500")}>{title}</div>
+        {Icon && <Icon size={18} className={cx("shrink-0", nen ? "text-white/90" : mau === "dark" ? "text-slate-400" : mauSo[mau])} />}
       </div>
       <div className="mt-2 flex items-center justify-between gap-2">
-        <div className={cx("so text-[26px] font-bold leading-tight", mauSo[mau])}>
+        <div className={cx("so text-[26px] font-bold leading-tight", nen ? "text-white" : mauSo[mau])}>
           {value}
-          {phu && <span className="ml-1.5 font-sans text-base font-medium text-slate-400">{phu}</span>}
+          {phu && <span className={cx("ml-1.5 font-sans text-base font-medium", nen ? "text-white/80" : "text-slate-400")}>{phu}</span>}
         </div>
         {badge && <Pill color={badgeColor}>{badge}</Pill>}
       </div>
       {(left || right) && (
-        <div className="mt-auto flex items-end justify-between gap-2 pt-3 text-xs text-slate-500">
+        <div className={cx("mt-auto flex items-end justify-between gap-2 pt-3 text-xs", nen ? "text-white/90" : "text-slate-500")}>
           <span>{left}</span>
           <span className="text-right">{right}</span>
         </div>
