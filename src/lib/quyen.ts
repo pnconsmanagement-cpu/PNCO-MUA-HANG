@@ -2,7 +2,7 @@
 // Phải khớp với supabase/nang-cap/05-phan-quyen.sql (database mới là nơi chặn thật sự).
 
 export type HanhDong = "xem" | "them" | "sua" | "xoa";
-export type TrangQuyen = "don_hang" | "chi_tieu" | "san_pham" | "doi_tac" | "du_an" | "danh_muc" | "ton_kho" | "bao_cao";
+export type TrangQuyen = "don_hang" | "chi_tieu" | "san_pham" | "doi_tac" | "du_an" | "danh_muc" | "ton_kho" | "bao_cao" | "gia";
 export type Quyen = Partial<Record<TrangQuyen, Partial<Record<HanhDong, boolean>>>>;
 
 export const HANH_DONG: { ma: HanhDong; ten: string }[] = [
@@ -42,6 +42,7 @@ export const CAC_TRANG: { ma: TrangQuyen; ten: string; co: HanhDong[]; giaiThich
   { ma: "danh_muc", ten: "Danh mục", co: ["xem", "them", "sua"], giaiThich: { xem: "Nhóm hàng, kho, đơn vị, hạng mục chi" } },
   { ma: "ton_kho", ten: "Tồn kho", co: ["xem"], giaiThich: {} },
   { ma: "bao_cao", ten: "Báo cáo & biểu đồ", co: ["xem"], giaiThich: {} },
+  { ma: "gia", ten: "Giá", co: ["xem"], giaiThich: { xem: "Thấy giá vật tư và giá, tiền trên đơn hàng" } },
 ];
 
 function tao(bang: Partial<Record<TrangQuyen, HanhDong[]>>): Quyen {

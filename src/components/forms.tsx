@@ -286,6 +286,7 @@ export function SanPhamForm({
 }) {
   const { dm, co, taiLaiDanhMuc, ghiDong } = useApp();
   const duocLuu = co("san_pham", f0(banDau) ? "sua" : "them");
+  const xemGia = co("gia", "xem");
   const [f, setF] = useState<SanPhamNhap>({});
   const [loi, setLoi] = useState<string | null>(null);
   const [dang, setDang] = useState(false);
@@ -477,22 +478,24 @@ export function SanPhamForm({
         </FormSection>
 
 
-        <FormSection tone="green" title="Đơn giá" icon={CircleDollarSign} note="VNĐ, chưa gồm VAT">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Giá nhập gần nhất">
-              <div className="relative">
-                <Input type="number" min={0} value={f.gia_nhap_gan_nhat ?? ""} onChange={(e) => set("gia_nhap_gan_nhat", e.target.value)} placeholder="VD: 694000 (để trống nếu báo giá sau)" className="pr-12" />
-                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">VNĐ</span>
-              </div>
-            </Field>
-            <Field label="Giá bán">
-              <div className="relative">
-                <Input type="number" min={0} value={f.gia_ban ?? ""} onChange={(e) => set("gia_ban", e.target.value)} placeholder="Để trống nếu chưa có" className="pr-12" />
-                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">VNĐ</span>
-              </div>
-            </Field>
-          </div>
-        </FormSection>
+        {xemGia && (
+          <FormSection tone="green" title="Đơn giá" icon={CircleDollarSign} note="VNĐ, chưa gồm VAT">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Giá nhập gần nhất">
+                <div className="relative">
+                  <Input type="number" min={0} value={f.gia_nhap_gan_nhat ?? ""} onChange={(e) => set("gia_nhap_gan_nhat", e.target.value)} placeholder="VD: 694000 (để trống nếu báo giá sau)" className="pr-12" />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">VNĐ</span>
+                </div>
+              </Field>
+              <Field label="Giá bán">
+                <div className="relative">
+                  <Input type="number" min={0} value={f.gia_ban ?? ""} onChange={(e) => set("gia_ban", e.target.value)} placeholder="Để trống nếu chưa có" className="pr-12" />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">VNĐ</span>
+                </div>
+              </Field>
+            </div>
+          </FormSection>
+        )}
 
         <Field label="Quy cách & tiêu chuẩn kỹ thuật" icon={ClipboardList}>
           <Textarea value={f.thong_so ?? ""} onChange={(e) => set("thong_so", e.target.value)} placeholder="Thông số, cấp điện áp, tiêu chuẩn kiểm định..." />

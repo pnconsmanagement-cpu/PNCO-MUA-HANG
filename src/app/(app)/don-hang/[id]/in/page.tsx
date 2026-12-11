@@ -19,7 +19,8 @@ type Dong = { id: number; so_luong: number; don_gia: number; vat_pct: number; th
 
 export default function InPhieu() {
   const { id } = useParams<{ id: string }>();
-  const { dm } = useApp();
+  const { dm, co } = useApp();
+  const xemGia = co("gia", "xem");
   const router = useRouter();
   const [don, setDon] = useState<DonHangView | null>(null);
   const [doiTac, setDoiTac] = useState<DoiTac | null>(null);
@@ -29,7 +30,8 @@ export default function InPhieu() {
   // ?gia=0: in đơn không hiện giá (ẩn đơn giá, thành tiền, VAT, tổng cộng). Bật/tắt được trên thanh công cụ.
   const q = useQueryParams();
   const [anGiaTay, setAnGiaTay] = useState<boolean | null>(null);
-  const anGia = anGiaTay ?? q?.get("gia") === "0";
+  // Không có quyền xem giá: luôn in không giá
+  const anGia = !xemGia || (anGiaTay ?? q?.get("gia") === "0");
 
   useEffect(() => {
     (async () => {
@@ -83,10 +85,10 @@ export default function InPhieu() {
         >
           <X size={16} /> Đóng
         </Button>
-        <label className="flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
+        {xemGia && <label className="flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
           <input type="checkbox" checked={anGia} onChange={(e) => setAnGiaTay(e.target.checked)} />
           <EyeOff size={14} /> Không hiện giá, NCC
-        </label>
+        </label>}
         <Button onClick={() => window.print()}><Printer size={16} /> {laNhap ? "In đơn hàng" : "In phiếu"}</Button>
       </div>
 

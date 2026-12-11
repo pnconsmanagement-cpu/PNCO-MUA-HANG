@@ -19,6 +19,7 @@ export default function SanPhamPage() {
   const { dm, co, taiLaiDanhMuc, suaDanhMuc } = useApp();
   const khoTon = dm.kho.filter(tinhTon);
   const duocThem = co("san_pham", "them");
+  const xemGia = co("gia", "xem");
   const [moAnh, setMoAnh] = useState<SanPham | null>(null);
   const [tim, setTim] = useState("");
   const [nhom, setNhom] = useState("");
@@ -230,8 +231,10 @@ export default function SanPhamPage() {
                   { tieu_de: "Quy cách", gia_tri: (r: SanPham) => r.thong_so },
                   { tieu_de: "Link catalogue", gia_tri: (r: SanPham) => r.link_catalogue },
                   { tieu_de: "Nhà cung cấp", gia_tri: (r: SanPham) => tenNcc(r.ncc_mac_dinh_id) },
-                  { tieu_de: "Giá nhập", gia_tri: (r: SanPham) => r.gia_nhap_gan_nhat },
-                  { tieu_de: "Giá bán", gia_tri: (r: SanPham) => r.gia_ban },
+                  ...(xemGia ? [
+                    { tieu_de: "Giá nhập", gia_tri: (r: SanPham) => r.gia_nhap_gan_nhat },
+                    { tieu_de: "Giá bán", gia_tri: (r: SanPham) => r.gia_ban },
+                  ] : []),
                   ...khoTon.map((k) => ({ tieu_de: `Tồn ${k.ma}`, gia_tri: (r: SanPham) => ton[r.ma_sp]?.[k.ma] ?? 0 })),
                 ], loc)
               }
@@ -326,7 +329,7 @@ export default function SanPhamPage() {
                   <th className="px-1.5 py-2.5">Nhà cung cấp</th>
                   <th className="px-1.5 py-2.5">Nhóm hạng mục</th>
                   <th className="px-1.5 py-2.5 text-center">ĐVT</th>
-                  <th className="whitespace-nowrap px-1.5 py-2.5 text-right">Giá nhập</th>
+                  {xemGia && <th className="whitespace-nowrap px-1.5 py-2.5 text-right">Giá nhập</th>}
                   {khoTon.map((k) => <th key={k.ma} className="whitespace-nowrap px-1.5 py-2.5 text-center">Tồn {k.ma}</th>)}
                   <th className="px-1.5 py-2.5 text-center">Thao tác</th>
                 </tr>
@@ -375,7 +378,7 @@ export default function SanPhamPage() {
                       <td className="px-1.5 py-2 text-center">
                         <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs font-semibold">{tenDvt(x.dvt_id)}</span>
                       </td>
-                      <td className="so whitespace-nowrap px-1.5 py-2 text-right font-semibold">{x.gia_nhap_gan_nhat != null ? fmtTien(x.gia_nhap_gan_nhat) : "—"}</td>
+                      {xemGia && <td className="so whitespace-nowrap px-1.5 py-2 text-right font-semibold">{x.gia_nhap_gan_nhat != null ? fmtTien(x.gia_nhap_gan_nhat) : "—"}</td>}
                       {khoTon.map((k, j) => {
                         const t = ton[x.ma_sp]?.[k.ma] ?? 0;
                         const thap = x.ton_toi_thieu > 0 && t < x.ton_toi_thieu && j === 0;
@@ -426,7 +429,7 @@ export default function SanPhamPage() {
                   <div className="min-h-2 flex-1" />
                   <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs">
                     <span className="text-slate-600">{khoTon.map((k) => `${k.ma}: ${fmtSo(ton[x.ma_sp]?.[k.ma] ?? 0)}`).join(" · ")} {tenDvt(x.dvt_id)}</span>
-                    <span className="so font-semibold">{x.gia_nhap_gan_nhat != null ? `${fmtTien(x.gia_nhap_gan_nhat)} đ` : ""}</span>
+                    {xemGia && <span className="so font-semibold">{x.gia_nhap_gan_nhat != null ? `${fmtTien(x.gia_nhap_gan_nhat)} đ` : ""}</span>}
                   </div>
                   <div className="mt-2 flex items-center gap-1">
                     <button onClick={() => setForm(x)} className="rounded p-2.5 md:p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Sửa"><Pencil size={15} /></button>
@@ -482,7 +485,7 @@ export default function SanPhamPage() {
                   {dm.nhomHang.map((n) => <option key={n.id} value={n.id}>{n.ten}</option>)}
                 </Select>
                 <Input className="col-span-3 sm:col-span-2" value={s.dvt ?? ""} placeholder="ĐVT" onChange={(e) => sua({ dvt: e.target.value })} />
-                <div className="col-span-4 text-right text-sm sm:col-span-2">{fmtTien(s.don_gia)} đ</div>
+                {xemGia && <div className="col-span-4 text-right text-sm sm:col-span-2">{fmtTien(s.don_gia)} đ</div>}
               </div>
             );
           })}
