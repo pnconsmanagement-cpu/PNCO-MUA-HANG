@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BarChart3,
+  BookOpen,
   Boxes,
   Building2,
   CheckCircle2,
@@ -145,6 +146,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     { href: "/bao-cao", icon: BarChart3, title: "Báo Cáo & Biểu Đồ", desc: "Theo năm, tháng, nhân viên, dự án", quyen: "bao_cao" },
     { href: "/nhan-vien", icon: Users, title: "Nhân Viên", desc: "Tài khoản & phân quyền", admin: true, count: dm.nhanVien.length },
     { href: "/danh-muc", icon: Settings2, title: "Danh Mục", desc: "Nhóm hàng, kho, hạng mục chi", quyen: "danh_muc" },
+    { href: "/tai-lieu", icon: BookOpen, title: "Tài Liệu Kỹ Thuật", desc: "Catalogue & link nhà sản xuất", quyen: "tai_lieu" },
   ];
 
   const dangXem = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
