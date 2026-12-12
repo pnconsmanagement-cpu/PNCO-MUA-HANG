@@ -28,13 +28,8 @@ export const CAC_TRANG: { ma: TrangQuyen; ten: string; co: HanhDong[]; giaiThich
   {
     ma: "chi_tieu",
     ten: "Chi tiêu site",
-    co: ["xem", "them", "sua", "xoa"],
-    giaiThich: {
-      them: "Nhập chi tiêu của mình",
-      xem: "Xem chi tiêu của mọi người",
-      sua: "Sửa chi tiêu của mọi người",
-      xoa: "Xóa chi tiêu của mọi người",
-    },
+    co: ["them"],
+    giaiThich: { them: "Nhập chi tiêu của mình (chỉ thấy chi tiêu của mình; chỉ Admin thấy của mọi người)" },
   },
   { ma: "san_pham", ten: "Sản phẩm & vật tư", co: ["xem", "them", "sua", "xoa"], giaiThich: {} },
   { ma: "doi_tac", ten: "NCC / Khách hàng", co: ["xem", "them", "sua", "xoa"], giaiThich: {} },
@@ -82,7 +77,7 @@ export const MAU_QUYEN: { ten: string; moTa: string; quyen: Quyen }[] = [
   },
   {
     ten: "Quản lý",
-    moTa: "Xem và duyệt mọi đơn, chi tiêu; sửa danh mục, dự án",
+    moTa: "Xem và duyệt mọi đơn; sửa danh mục, dự án",
     quyen: tao({
       don_hang: TAT_CA,
       chi_tieu: TAT_CA,

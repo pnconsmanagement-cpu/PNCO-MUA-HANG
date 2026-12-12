@@ -75,9 +75,9 @@ function BangThanh({ title, rows, giuThuTu, donVi = "phiếu" }: { title: string
 }
 
 export default function BaoCaoPage() {
-  const { dm, co, laPhuTrach } = useApp();
+  const { dm, co, laAdmin, laPhuTrach } = useApp();
   const xemHetDon = co("don_hang", "xem") || laPhuTrach;
-  const xemHetChi = co("chi_tieu", "xem") || co("chi_tieu", "sua");
+  const xemHetChi = laAdmin;
   const q = useQueryParams();
   const namNay = new Date().getFullYear();
   const [tab, setTab] = useState<"chi_tieu" | "don_hang">("chi_tieu");
@@ -163,7 +163,7 @@ export default function BaoCaoPage() {
           {dm.duAn.map((d) => <option key={d.id} value={d.id}>{d.ma_du_an} – {d.ten_du_an}</option>)}
         </Select>
       </div>
-      {!(tab === "chi_tieu" ? xemHetChi : xemHetDon) && <p className="text-xs text-slate-500">Báo cáo gồm số liệu do bạn lập. Người được cấp quyền “Xem” đơn hàng / chi tiêu sẽ thấy toàn công ty.</p>}
+      {!(tab === "chi_tieu" ? xemHetChi : xemHetDon) && <p className="text-xs text-slate-500">Báo cáo gồm số liệu do bạn lập. Người được cấp quyền “Xem” đơn hàng sẽ thấy toàn bộ đơn; chi tiêu của mọi người chỉ Admin thấy.</p>}
 
       {!chiTieu || !don ? (
         <Loading />

@@ -14,8 +14,8 @@ const TT: DuAn["trang_thai"][] = ["Chuẩn bị", "Đang thi công", "Tạm dừ
 const mauTT: Record<string, PillColor> = { "Chuẩn bị": "gray", "Đang thi công": "blue", "Tạm dừng": "orange", "Hoàn thành": "green" };
 
 export default function DuAnPage() {
-  const { dm, co, ghiDong } = useApp();
-  const xemHetTien = co("don_hang", "xem") && co("chi_tieu", "xem");
+  const { dm, co, laAdmin, ghiDong } = useApp();
+  const xemHetTien = co("don_hang", "xem") && laAdmin;
   const [tim, setTim] = useState("");
   const [tt, setTt] = useState("");
   const [form, setForm] = useState<Partial<DuAn> | null>(null);
