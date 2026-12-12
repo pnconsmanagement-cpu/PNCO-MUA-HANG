@@ -2,7 +2,7 @@
 // Phải khớp với supabase/nang-cap/05-phan-quyen.sql (database mới là nơi chặn thật sự).
 
 export type HanhDong = "xem" | "them" | "sua" | "xoa";
-export type TrangQuyen = "don_hang" | "chi_tieu" | "san_pham" | "doi_tac" | "du_an" | "danh_muc" | "ton_kho" | "bao_cao" | "gia";
+export type TrangQuyen = "don_hang" | "chi_tieu" | "san_pham" | "doi_tac" | "du_an" | "danh_muc" | "ton_kho" | "bao_cao" | "tai_lieu" | "gia";
 export type Quyen = Partial<Record<TrangQuyen, Partial<Record<HanhDong, boolean>>>>;
 
 export const HANH_DONG: { ma: HanhDong; ten: string }[] = [
@@ -47,6 +47,12 @@ export const CAC_TRANG: { ma: TrangQuyen; ten: string; co: HanhDong[]; giaiThich
     },
   },
   { ma: "bao_cao", ten: "Báo cáo & biểu đồ", co: ["xem"], giaiThich: {} },
+  {
+    ma: "tai_lieu",
+    ten: "Tài liệu kỹ thuật & catalogue",
+    co: ["xem", "them", "sua", "xoa"],
+    giaiThich: { xem: "Xem, mở link catalogue / datasheet nhà sản xuất", them: "Thêm link mới" },
+  },
   { ma: "gia", ten: "Giá", co: ["xem"], giaiThich: { xem: "Thấy giá vật tư và giá, tiền trên đơn hàng" } },
 ];
 
@@ -73,6 +79,7 @@ export const MAU_QUYEN: { ten: string; moTa: string; quyen: Quyen }[] = [
       du_an: ["xem"],
       ton_kho: ["xem"],
       bao_cao: ["xem"],
+      tai_lieu: ["xem"],
     }),
   },
   {
@@ -87,6 +94,7 @@ export const MAU_QUYEN: { ten: string; moTa: string; quyen: Quyen }[] = [
       danh_muc: TAT_CA,
       ton_kho: ["xem"],
       bao_cao: ["xem"],
+      tai_lieu: TAT_CA,
     }),
   },
   {
@@ -101,6 +109,7 @@ export const MAU_QUYEN: { ten: string; moTa: string; quyen: Quyen }[] = [
       danh_muc: ["xem"],
       ton_kho: ["xem"],
       bao_cao: ["xem"],
+      tai_lieu: ["xem"],
       gia: ["xem"],
     }),
   },
@@ -116,6 +125,7 @@ export const MAU_QUYEN: { ten: string; moTa: string; quyen: Quyen }[] = [
       danh_muc: ["xem"],
       ton_kho: ["xem"],
       bao_cao: ["xem"],
+      tai_lieu: ["xem"],
     }),
   },
 ];
