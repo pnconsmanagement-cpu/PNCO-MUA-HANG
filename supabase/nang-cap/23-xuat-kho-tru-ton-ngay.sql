@@ -1,8 +1,8 @@
--- 23: Phiếu xuất (đơn Bán hàng / Xuất kho) đã duyệt → TRỪ TỒN NGAY, không chờ qua ngày giao.
+-- 23: Phiếu xuất (đơn Bán hàng / Xuất kho) → TRỪ TỒN NGAY KHI LÀM ĐƠN, không chờ duyệt, không chờ ngày giao.
 -- Lỗi cũ: tồn chỉ giảm khi ngày giao đã QUA (nhỏ hơn hôm nay). Phiếu xuất giao hôm nay hoặc ngày sau
 --   chỉ hiện "-3" ở cột "Sắp về / giao", còn Tổng tồn vẫn giữ nguyên → nhìn như không trừ.
 -- Quy tắc mới:
---   • Phiếu xuất ở trạng thái Đang xử lý (đã duyệt) → trừ thẳng vào tồn, bất kể ngày giao.
+--   • Phiếu xuất vừa lập (Đang trình) hoặc đã duyệt → trừ thẳng vào tồn. Hủy đơn → tồn được cộng trả lại.
 --   • Đơn mua: giữ như cũ (cộng tồn khi tới ngày giao đã qua; trước đó nằm ở cột "Sắp về / giao").
 --   • Vẫn chỉ tính tồn ở Kho / Văn phòng (file 16) và vẫn cộng phần sửa tay (file 07).
 -- Không sửa / xóa đơn nào. Chạy trong Supabase → SQL Editor (project PNCO-MUA-HANG). Chạy lại không sao.
@@ -20,12 +20,13 @@ left join nhom_hang_con nc on nc.id = s.nhom_con_id
 join don_vi_tinh d on d.id = s.dvt_id
 left join (
   select ct.san_pham_id, dh.vi_tri_kho_id,
-         case when dh.hang_muc <> 'Mua hàng' then -ct.so_luong          -- xuất: trừ ngay
-              when dh.han_giao < current_date then ct.so_luong end as sl, -- mua: cộng khi đã giao
-         case when dh.hang_muc = 'Mua hàng' and (dh.han_giao is null or dh.han_giao >= current_date)
+         case when dh.hang_muc <> 'Mua hàng' then -ct.so_luong                       -- xuất: trừ ngay khi lập đơn
+              when dh.trang_thai = 'Đang xử lý' and dh.han_giao < current_date
+              then ct.so_luong end as sl,                                          -- mua: cộng khi đã giao
+         case when dh.hang_muc = 'Mua hàng' and dh.trang_thai = 'Đang xử lý' and dh.han_giao >= current_date
               then ct.so_luong end as sl_cho
   from chi_tiet_don_hang ct join don_hang dh on dh.id = ct.don_hang_id
-  where dh.trang_thai = 'Đang xử lý'
+  where dh.trang_thai = 'Đang xử lý' or (dh.trang_thai = 'Mới' and dh.hang_muc <> 'Mua hàng')
   union all
   select san_pham_id, vi_tri_kho_id, chenh_lech, null from dieu_chinh_ton
 ) m on m.san_pham_id = s.id and m.vi_tri_kho_id = vt.id
