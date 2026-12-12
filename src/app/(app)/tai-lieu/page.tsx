@@ -90,17 +90,14 @@ export default function TaiLieuPage() {
     return { m, chua };
   }, [ds]);
 
-  // Nhóm theo lĩnh vực, giữ thứ tự nhóm hàng như trang Sản phẩm
-  const theoNhom = useMemo(() => {
-    const g = new Map<number, TaiLieu[]>();
-    for (const x of loc) {
-      const k = x.nhom_hang_id ?? 0;
-      g.set(k, [...(g.get(k) ?? []), x]);
-    }
-    const thuTu = [...dm.nhomHang.map((n) => n.id), 0];
-    return thuTu.filter((k) => g.has(k)).map((k) => ({ k, ten: k ? tenNhom.get(k) ?? "Lĩnh vực khác" : "Chưa phân loại", ds: g.get(k)! }))
-      .concat([...g.keys()].filter((k) => !thuTu.includes(k)).map((k) => ({ k, ten: "Lĩnh vực khác", ds: g.get(k)! })));
-  }, [loc, dm.nhomHang, tenNhom]);
+  // Sắp theo lĩnh vực (thứ tự như trang Sản phẩm), rồi hãng, rồi tên tài liệu
+  const sapXep = useMemo(() => {
+    const thuTu = new Map(dm.nhomHang.map((n, i) => [n.id, i]));
+    const vt = (x: TaiLieu) => (x.nhom_hang_id == null ? 9999 : thuTu.get(x.nhom_hang_id) ?? 9998);
+    return [...loc].sort(
+      (a, b) => vt(a) - vt(b) || (a.hang_sx ?? "").localeCompare(b.hang_sx ?? "", "vi") || a.tieu_de.localeCompare(b.tieu_de, "vi"),
+    );
+  }, [loc, dm.nhomHang]);
 
   function moMoi() {
     setLoiForm(null);
@@ -193,55 +190,82 @@ export default function TaiLieuPage() {
         ) : loc.length === 0 ? (
           <Empty>{ds.length ? "Không có link phù hợp." : duocThem ? "Chưa có tài liệu. Bấm “Thêm link” để thêm catalogue của nhà sản xuất." : "Chưa có tài liệu nào."}</Empty>
         ) : (
-          <div className="space-y-4 p-3">
-            {theoNhom.map((g) => (
-              <section key={g.k}>
-                <h2 className="mb-2 flex items-center gap-2 text-[13px] font-extrabold uppercase tracking-wide text-navy-800">
-                  {g.ten}
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500">{g.ds.length}</span>
-                </h2>
-                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                  {g.ds.map((x) => (
-                    <div key={x.id} className="group flex flex-col rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-blue-300 hover:shadow">
-                      <div className="flex items-start gap-2">
-                        <div className="min-w-0 flex-1">
-                          {x.hang_sx && <div className="text-[11px] font-bold uppercase tracking-wide text-blue-700">{x.hang_sx}</div>}
-                          <a href={x.link} target="_blank" rel="noopener noreferrer" className="block font-semibold leading-snug text-slate-800 hover:text-blue-700 hover:underline">
-                            {x.tieu_de}
-                          </a>
-                        </div>
-                        {(duocSua || duocXoa) && (
-                          <div className="flex shrink-0 gap-0.5">
-                            {duocSua && (
-                              <button onClick={() => moSua(x)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-blue-600" title="Sửa">
-                                <Pencil size={15} />
-                              </button>
-                            )}
-                            {duocXoa && (
-                              <button onClick={() => xoa(x)} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" title="Xóa">
-                                <Trash2 size={15} />
-                              </button>
-                            )}
+          <>
+            {/* Máy tính: dạng bảng như trang Sản phẩm */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[900px] text-[13px]">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                    <th className="w-12 px-3 py-2.5">STT</th>
+                    <th className="px-1.5 py-2.5">Lĩnh vực</th>
+                    <th className="px-1.5 py-2.5">Hãng sản xuất</th>
+                    <th className="px-1.5 py-2.5">Tên tài liệu</th>
+                    <th className="px-1.5 py-2.5">Link</th>
+                    <th className="px-1.5 py-2.5">Ghi chú</th>
+                    {(duocSua || duocXoa) && <th className="px-1.5 py-2.5 text-center">Thao tác</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {sapXep.map((x, i) => (
+                    <tr key={x.id} className="hover:bg-blue-50/40">
+                      <td className="so px-3 py-2 text-slate-500">{i + 1}</td>
+                      <td className="px-1.5 py-2">
+                        <span className="inline-flex max-w-[140px] items-center gap-1 rounded-full bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200">
+                          <Tag size={11} className="shrink-0" />
+                          <span className="truncate">{x.nhom_hang_id ? tenNhom.get(x.nhom_hang_id) ?? "Khác" : "Chưa phân loại"}</span>
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-1.5 py-2 font-bold uppercase text-blue-700">{x.hang_sx || <span className="font-normal text-slate-400">—</span>}</td>
+                      <td className="px-1.5 py-2">
+                        <a href={x.link} target="_blank" rel="noopener noreferrer" className="line-clamp-2 font-semibold leading-snug text-slate-900 hover:text-blue-700 hover:underline" title={x.tieu_de}>
+                          {x.tieu_de}
+                        </a>
+                      </td>
+                      <td className="px-1.5 py-2">
+                        <a href={x.link} target="_blank" rel="noopener noreferrer" title={x.link} className="inline-flex max-w-[220px] items-center gap-1 text-blue-700 hover:underline">
+                          <ExternalLink size={13} className="shrink-0" />
+                          <span className="truncate">{tenMien(x.link)}</span>
+                        </a>
+                      </td>
+                      <td className="px-1.5 py-2 text-slate-600">
+                        {x.ghi_chu ? <div className="line-clamp-2 max-w-[280px]" title={x.ghi_chu}>{x.ghi_chu}</div> : <span className="text-slate-400">—</span>}
+                      </td>
+                      {(duocSua || duocXoa) && (
+                        <td className="px-1.5 py-2">
+                          <div className="flex items-center justify-center gap-0.5">
+                            {duocSua && <button onClick={() => moSua(x)} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Sửa"><Pencil size={15} /></button>}
+                            {duocXoa && <button onClick={() => xoa(x)} className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600" title="Xóa"><Trash2 size={15} /></button>}
                           </div>
-                        )}
-                      </div>
-                      {x.ghi_chu && <p className="mt-1 whitespace-pre-line text-xs text-slate-500">{x.ghi_chu}</p>}
-                      <a
-                        href={x.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-auto flex items-center gap-1.5 pt-2 text-xs font-semibold text-blue-600 hover:underline"
-                        title={x.link}
-                      >
-                        <ExternalLink size={13} className="shrink-0" />
-                        <span className="truncate">{tenMien(x.link)}</span>
-                      </a>
-                    </div>
+                        </td>
+                      )}
+                    </tr>
                   ))}
-                </div>
-              </section>
-            ))}
-          </div>
+                </tbody>
+              </table>
+            </div>
+
+            {/* Điện thoại: dạng danh sách gọn */}
+            <ul className="divide-y divide-slate-100 md:hidden">
+              {sapXep.map((x, i) => (
+                <li key={x.id} className="flex items-start gap-2 px-3 py-2.5 text-[13px]">
+                  <span className="so w-6 shrink-0 pt-0.5 text-slate-400">{i + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      {x.hang_sx && <span className="font-bold uppercase text-blue-700">{x.hang_sx}</span>}
+                      <span className="rounded-full bg-slate-50 px-2 py-px text-slate-600 ring-1 ring-slate-200">{x.nhom_hang_id ? tenNhom.get(x.nhom_hang_id) ?? "Khác" : "Chưa phân loại"}</span>
+                    </div>
+                    <a href={x.link} target="_blank" rel="noopener noreferrer" className="block font-semibold leading-snug text-slate-900 hover:underline">{x.tieu_de}</a>
+                    {x.ghi_chu && <div className="line-clamp-2 text-xs text-slate-500">{x.ghi_chu}</div>}
+                    <a href={x.link} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex max-w-full items-center gap-1 text-xs text-blue-600">
+                      <ExternalLink size={12} className="shrink-0" /><span className="truncate">{tenMien(x.link)}</span>
+                    </a>
+                  </div>
+                  {duocSua && <button onClick={() => moSua(x)} className="rounded p-1.5 text-slate-400" title="Sửa"><Pencil size={15} /></button>}
+                  {duocXoa && <button onClick={() => xoa(x)} className="rounded p-1.5 text-slate-400" title="Xóa"><Trash2 size={15} /></button>}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </Card>
 
