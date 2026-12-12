@@ -21,7 +21,11 @@ export default function TonKhoPage() {
   const { dm, laAdmin, co, moDon } = useApp();
   const [moGiao, setMoGiao] = useState(false);
   const khoTon = dm.kho.filter(tinhTon);
-  const duocSua = laAdmin; // chỉ admin sửa thẳng số tồn (database cũng chặn: hàm dieu_chinh_ton chỉ cho admin)
+  // Sửa thẳng số tồn theo bảng phân quyền (database cũng chặn: hàm dieu_chinh_ton, file nâng cấp 21)
+  const duocTang = co("ton_kho", "them");
+  const duocGiam = co("ton_kho", "sua");
+  const duocVe0 = co("ton_kho", "xoa");
+  const duocSua = duocTang || duocGiam || duocVe0;
   const [loi, setLoi] = useState<string | null>(null);
   const q = useQueryParams();
   const [rows, setRows] = useState<TonKho[] | null>(null);
@@ -54,9 +58,19 @@ export default function TonKhoPage() {
     supabase().from("v_ton_kho").select("*").order("ma_sp").then(({ data }) => setRows((data ?? []) as TonKho[]));
   }, []);
 
-  /** Admin gõ số tồn mới cho 1 vật tư tại 1 kho → lưu ngay, cập nhật bảng tại chỗ (không tải lại cả trang) */
+  /** Gõ số tồn mới cho 1 vật tư tại 1 kho → lưu ngay, cập nhật bảng tại chỗ (không tải lại cả trang) */
   async function luuTon(x: Dong, khoMaSo: string, tonMoi: number) {
     setLoi(null);
+    const tonCu = x.theoKho[khoMaSo] ?? 0;
+    const thieu =
+      tonMoi > tonCu && !duocTang ? "tăng số tồn"
+      : tonMoi === 0 && tonCu > 0 && !duocVe0 ? "đưa số tồn về 0"
+      : tonMoi > 0 && tonMoi < tonCu && !duocGiam ? "giảm số tồn"
+      : null;
+    if (thieu) {
+      setLoi(`Bạn chưa được quyền ${thieu}. Nhờ Admin tick ô trong Nhân viên > Phân quyền > Tồn kho.`);
+      return false;
+    }
     const kho = dm.kho.find((k) => k.ma === khoMaSo);
     const id = spId[x.ma_sp];
     if (!kho || !id) {
@@ -65,7 +79,7 @@ export default function TonKhoPage() {
     }
     const { error } = await supabase().rpc("dieu_chinh_ton", { p_san_pham_id: id, p_vi_tri_kho_id: kho.id, p_ton_moi: tonMoi });
     if (error) {
-      setLoi(/dieu_chinh_ton/.test(error.message) && /function|find/i.test(error.message) ? "Chưa bật chức năng sửa tồn. Hãy chạy file nâng cấp 07-dieu-chinh-ton.sql trong Supabase." : loiDeHieu(error));
+      setLoi(/dieu_chinh_ton/.test(error.message) && /function|find/i.test(error.message) ? "Chưa bật chức năng sửa tồn. Hãy chạy file nâng cấp 07-dieu-chinh-ton.sql trong Supabase." : /Chỉ admin/.test(error.message) ? "Database chưa cho nhân viên sửa tồn. Hãy chạy file nâng cấp 21-quyen-sua-ton-kho.sql trong Supabase." : loiDeHieu(error));
       return false;
     }
     setRows((rs) => (rs ?? []).map((r) => (r.ma_sp === x.ma_sp && r.vi_tri === khoMaSo ? { ...r, ton: tonMoi } : r)));
@@ -173,12 +187,13 @@ export default function TonKhoPage() {
         {duocSua ? (
           <>
             <Pencil size={12} className="mr-1 inline text-blue-600" />
-            <b className="text-blue-700">Admin:</b> bấm vào ô số tồn của từng kho, gõ số thực tế rồi nhấn Enter (hoặc bấm ra ngoài) là lưu ngay. Esc để bỏ.{" "}
+            {laAdmin ? <b className="text-blue-700">Admin:</b> : <b className="text-blue-700">Được {[duocTang && "tăng", duocGiam && "giảm", duocVe0 && "đưa về 0"].filter(Boolean).join(", ")} số tồn:</b>}{" "}
+            bấm vào ô số tồn của từng kho, gõ số thực tế rồi nhấn Enter (hoặc bấm ra ngoài) là lưu ngay. Esc để bỏ.{" "}
           </>
         ) : (
           <>
             <Lock size={12} className="mr-1 inline" />
-            Chỉ xem. Chỉ admin mới sửa được số tồn; muốn giảm tồn hãy lập phiếu xuất.{" "}
+            Chỉ xem. Muốn sửa số tồn, nhờ Admin cấp quyền Tồn kho (Thêm / Sửa / Xóa); muốn giảm tồn hãy lập phiếu xuất.{" "}
           </>
         )}
         <span className="max-md:hidden">Tồn = đơn mua nhận tại Kho / Văn phòng đã giao (cộng) trừ phiếu xuất đã giao. Hàng nhận tại dự án không tính tồn. Đơn đang xử lý chưa tới ngày giao nằm ở cột “Sắp về / sắp giao”.</span>
@@ -279,7 +294,7 @@ export default function TonKhoPage() {
   );
 }
 
-/** Ô số tồn sửa trực tiếp (chỉ admin). Enter / bấm ra ngoài = lưu, Esc = bỏ; Enter nhảy xuống dòng dưới cùng cột. */
+/** Ô số tồn sửa trực tiếp (người có quyền Tồn kho Thêm / Sửa / Xóa). Enter / bấm ra ngoài = lưu, Esc = bỏ; Enter nhảy xuống dòng dưới cùng cột. */
 function OTon({ gt, cot, onLuu }: { gt: number; cot: string; onLuu: (v: number) => Promise<boolean> }) {
   const [v, setV] = useState(String(gt));
   const [dang, setDang] = useState(false);
