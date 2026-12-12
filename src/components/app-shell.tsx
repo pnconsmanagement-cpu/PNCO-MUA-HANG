@@ -198,7 +198,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="cuon-toi flex-1 space-y-0.5 overflow-y-auto px-2 pb-4">
         {menu
           .filter((m) => (!m.admin || laAdmin) && (!m.quyen || co(m.quyen, "xem")))
-          .map((m) => {
+          .map((m, i) => {
             const Icon = m.icon;
             const active = dangXem(m.href);
             return (
@@ -213,6 +213,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                 )}
               >
                 {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-blue-500" />}
+                {/* số thứ tự tab: đánh theo các tab người này thấy, không nhảy số */}
+                <span className={cx("-mr-1 w-5 shrink-0 text-right text-[12px] font-bold tabular-nums", active ? "text-white" : "text-slate-400", thuGon && "lg:hidden")}>{i + 1}.</span>
                 <Icon size={18} className={cx("shrink-0", active ? "text-white" : "text-slate-300")} />
                 <div className={cx("min-w-0 flex-1", thuGon && "lg:hidden")}>
                   <div className="flex items-center gap-1.5">
