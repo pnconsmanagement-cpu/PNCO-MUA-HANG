@@ -121,3 +121,18 @@ td.so {
     }
   }
 }
+
+/* Phiếu giao hàng (biên bản bàn giao vật tư): font Times New Roman như mẫu Excel */
+.phieu-giao,
+.phieu-giao * {
+  font-family: "Times New Roman", Times, serif !important;
+}
+.phieu-giao td {
+  font-size: 12pt;
+}
+.phieu-giao .co-16 {
+  font-size: 16pt;
+}
+.phieu-giao .co-20 {
+  font-size: 20pt;
+}

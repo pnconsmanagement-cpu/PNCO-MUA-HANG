@@ -426,6 +426,11 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                 <Button variant="outline"><Printer size={16} /> {laMua ? "In phiếu nhập" : "In phiếu xuất"}</Button>
               </Link>
             )}
+            {don && !laMua && (
+              <Link href={`/don-hang/${don.id}/giao-hang`} onClick={onDong}>
+                <Button variant="outline"><Truck size={16} /> Phiếu giao hàng</Button>
+              </Link>
+            )}
             {don && laPhuTrach && don.trang_thai === "Mới" && (
               <Button variant="green" onClick={() => { setNgayGiao(don.han_giao ?? homNay()); setHopNgay("tiep_nhan"); }}>
                 <CheckCircle2 size={16} /> Duyệt đơn
