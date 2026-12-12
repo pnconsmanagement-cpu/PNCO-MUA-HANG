@@ -40,7 +40,17 @@ export const CAC_TRANG: { ma: TrangQuyen; ten: string; co: HanhDong[]; giaiThich
   { ma: "doi_tac", ten: "NCC / Khách hàng", co: ["xem", "them", "sua", "xoa"], giaiThich: {} },
   { ma: "du_an", ten: "Dự án", co: ["xem", "them", "sua", "xoa"], giaiThich: {} },
   { ma: "danh_muc", ten: "Danh mục", co: ["xem", "them", "sua"], giaiThich: { xem: "Nhóm hàng, kho, đơn vị, hạng mục chi" } },
-  { ma: "ton_kho", ten: "Tồn kho", co: ["xem"], giaiThich: {} },
+  {
+    ma: "ton_kho",
+    ten: "Tồn kho",
+    co: ["xem", "them", "sua", "xoa"],
+    giaiThich: {
+      xem: "Xem số tồn",
+      them: "Tăng số tồn (nhập hàng vào kho, tồn đầu kỳ)",
+      sua: "Giảm số tồn (kiểm kê thiếu)",
+      xoa: "Đưa số tồn về 0",
+    },
+  },
   { ma: "bao_cao", ten: "Báo cáo & biểu đồ", co: ["xem"], giaiThich: {} },
   { ma: "gia", ten: "Giá", co: ["xem"], giaiThich: { xem: "Thấy giá vật tư và giá, tiền trên đơn hàng" } },
 ];
