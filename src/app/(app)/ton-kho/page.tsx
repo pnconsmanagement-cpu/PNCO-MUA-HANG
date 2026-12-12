@@ -196,7 +196,7 @@ export default function TonKhoPage() {
             Chỉ xem. Muốn sửa số tồn, nhờ Admin cấp quyền Tồn kho (Thêm / Sửa / Xóa); muốn giảm tồn hãy lập phiếu xuất.{" "}
           </>
         )}
-        <span className="max-md:hidden">Tồn = đơn mua nhận tại Kho / Văn phòng đã giao (cộng) trừ phiếu xuất đã giao. Hàng nhận tại dự án không tính tồn. Đơn đang xử lý chưa tới ngày giao nằm ở cột “Sắp về / sắp giao”.</span>
+        <span className="max-md:hidden">Tồn = đơn mua nhận tại Kho / Văn phòng đã giao (cộng) trừ phiếu xuất đã duyệt (trừ ngay, không chờ ngày giao). Hàng nhận tại dự án không tính tồn. Đơn mua đang xử lý chưa tới ngày giao nằm ở cột “Sắp về / sắp giao”.</span>
       </p>
       {loi && <div className="px-3 pb-2"><ErrorBox msg={loi} /></div>}
       {moGiao && <ChonPhieuXuat onDong={() => setMoGiao(false)} />}

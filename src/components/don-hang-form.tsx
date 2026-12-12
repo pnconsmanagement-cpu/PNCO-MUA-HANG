@@ -478,7 +478,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
               ))}
           </div>
           <span className="hidden flex-1 md:inline">
-            • {laMua ? "Dùng cho vật tư cần mua hàng. Hàng về kho khi đơn được duyệt và tới ngày giao." : "Xuất hàng cho khách / công trình. Trừ tồn kho khi tới ngày giao."}
+            • {laMua ? "Dùng cho vật tư cần mua hàng. Hàng về kho khi đơn được duyệt và tới ngày giao." : "Xuất hàng cho khách / công trình. Trừ tồn kho ngay khi đơn được duyệt."}
           </span>
           <span className="flex items-center gap-1.5 font-semibold max-md:ml-auto">
             <span className="h-2 w-2 rounded-full bg-green-500" /> Đã chọn <b className="text-orange-600">{daChon.size}</b> sản phẩm
