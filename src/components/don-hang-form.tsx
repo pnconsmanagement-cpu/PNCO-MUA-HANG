@@ -108,6 +108,9 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
   }
   const [chiNcc, setChiNcc] = useState(true); // mặc định: đơn mua đã chọn NCC thì chỉ hiện SP của NCC đó
   const [tonKho, setTonKho] = useState<Record<string, number>>({});
+  // mỗi lần tải xong dòng hàng của đơn cũ thì tăng, để điền giá danh mục cho dòng đơn giá 0 đúng 1 lần
+  const [lanNap, setLanNap] = useState(0);
+  const [dienGia, setDienGia] = useState<{ lan: number; so: number } | null>(null);
 
   useEffect(() => {
     supabase()
@@ -175,6 +178,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
           ghi_chu: r.ghi_chu ?? "",
         })),
       );
+      setLanNap((n) => n + 1);
       // ảnh chứng từ gắn với đơn
       const { data: dh } = await db.from("don_hang").select("anh_chung_tu_id").eq("id", id).single();
       if (dh?.anh_chung_tu_id) {
@@ -193,6 +197,24 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
   const sua =
     (laMoi && duocLap) ||
     (!!don && don.trang_thai !== "Đã hủy" && ((don.trang_thai === "Mới" && don.nguoi_lap_id === toi.id && duocLap) || laPhuTrach));
+
+  /** Giá theo bảng giá danh mục: đơn mua lấy giá nhập gần nhất, đơn bán lấy giá bán */
+  const giaDanhMuc = (s?: SanPham | null) => (s ? (laMua ? s.gia_nhap_gan_nhat : s.gia_ban) : null);
+  const chuaCoGia = (v: string) => !(Number(v) > 0);
+
+  // Đơn cũ có dòng đơn giá 0 (lập lúc danh mục chưa có giá): khi mở để sửa thì tự điền giá danh mục,
+  // người dùng bấm "Lưu thay đổi" để ghi vào đơn.
+  if (!laMoi && sua && lanNap > 0 && dienGia?.lan !== lanNap && dm.sanPham.length) {
+    let so = 0;
+    const moi = dong.map((d) => {
+      const g = giaDanhMuc(dm.sanPham.find((x) => x.id === d.san_pham_id));
+      if (!d.san_pham_id || !chuaCoGia(d.don_gia) || !(Number(g) > 0)) return d;
+      so++;
+      return { ...d, don_gia: String(g) };
+    });
+    setDienGia({ lan: lanNap, so });
+    if (so) setDong(moi);
+  }
 
   const optDoiTac = useMemo(
     () =>
@@ -238,7 +260,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
     setDong((ds) =>
       ds.map((d) =>
         d.key === key
-          ? { ...d, san_pham_id: sid, goi_y: undefined, don_gia: d.don_gia || String((laMua ? s?.gia_nhap_gan_nhat : s?.gia_ban) ?? "") }
+          ? { ...d, san_pham_id: sid, goi_y: undefined, don_gia: chuaCoGia(d.don_gia) ? String(giaDanhMuc(s) ?? d.don_gia) : d.don_gia }
           : d,
       ),
     );
@@ -272,7 +294,8 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
         key: khoa(),
         san_pham_id: khop?.id ?? null,
         so_luong: String(s.so_luong ?? 1),
-        don_gia: s.don_gia != null ? String(s.don_gia) : "",
+        // ảnh không ghi giá thì lấy giá danh mục
+        don_gia: s.don_gia ? String(s.don_gia) : String(giaDanhMuc(khop) ?? ""),
         vat_pct: String(s.vat ?? 10),
         ghi_chu: "",
         goi_y: khop ? undefined : { ten: s.ten, ma_ncc: s.ma_ncc, thong_so: s.thong_so, dvt: s.dvt, nhom: s.nhom_goi_y },
@@ -352,7 +375,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
 
   // ----- bảng chọn vật tư -----
   const daChon = new Set(dong.map((d) => d.san_pham_id).filter(Boolean) as number[]);
-  const giaTheoBang = (s: SanPham) => (laMua ? s.gia_nhap_gan_nhat : s.gia_ban);
+  const giaTheoBang = giaDanhMuc;
   const hang = (s: SanPham) => dm.nhomCon2.find((h) => h.id === s.nhom_con2_id)?.ten;
   const tuKhoa = boDau(tim.trim());
   const dsLoc = dm.sanPham
@@ -727,6 +750,11 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
             <div className="mb-3 flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-amber-800">
               <ShoppingCart size={15} /> Danh sách sản phẩm đã tick chọn ({dongHienThi.length} mặt hàng)
             </div>
+            {sua && !!dienGia?.so && (
+              <div className="mb-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
+                Đã tự điền <b>đơn giá theo bảng giá danh mục</b> cho {dienGia.so} dòng đang để 0 đ. Kiểm tra lại rồi bấm <b>Lưu thay đổi</b> để ghi vào đơn.
+              </div>
+            )}
             {dongHienThi.length === 0 ? (
               <div className="rounded-lg border border-dashed border-amber-300 bg-white/60 px-4 py-5 text-center text-sm text-slate-500">
                 👉 Hãy <b className="text-orange-600">tick chọn các sản phẩm</b> ở bảng danh mục phía trên để lập đơn hàng.
@@ -996,7 +1024,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
         onClose={() => setMoSp(null)}
         onSaved={(s) => {
           if (moSp?.key) setDong((ds) => ds.map((d) => (d.key === moSp.key ? { ...d, san_pham_id: s.id, goi_y: undefined } : d)));
-          else setDong((ds) => [...ds.filter((d) => d.san_pham_id || d.goi_y), { ...dongTrong(), san_pham_id: s.id, don_gia: String((laMua ? s.gia_nhap_gan_nhat : s.gia_ban) ?? "") }]);
+          else setDong((ds) => [...ds.filter((d) => d.san_pham_id || d.goi_y), { ...dongTrong(), san_pham_id: s.id, don_gia: String(giaDanhMuc(s) ?? "") }]);
           setMoSp(null);
         }}
       />
