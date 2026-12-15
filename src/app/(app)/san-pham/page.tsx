@@ -465,6 +465,7 @@ export default function SanPhamPage() {
       <HoSoModal
         doiTuong={doiTuongCat}
         loai="catalogue"
+        xemNgay={!!moCat && (soTepCat.get(moCat.id) ?? 0) > 0}
         onClose={() => setMoCat(null)}
         onDoi={() => {
           taiSoTepCat();

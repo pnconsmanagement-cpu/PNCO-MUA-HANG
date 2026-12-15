@@ -406,6 +406,7 @@ export default function DonHangPage() {
       <HoSoModal
         doiTuong={donHoSo}
         loai={hoSo?.loai ?? "bao_gia"}
+        xemNgay={!!hoSo && Number(hoSo.x[HO_SO[hoSo.loai].cotSo] ?? 0) > 0}
         onClose={() => setHoSo(null)}
         onDoi={tai}
       />

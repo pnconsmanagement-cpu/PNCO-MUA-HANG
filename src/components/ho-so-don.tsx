@@ -70,7 +70,21 @@ export function NutHoSo({ soTep, coLink, onClick, ten }: { soTep: number; coLink
 }
 
 /** Cửa sổ hồ sơ của 1 đơn: link thư mục Drive / OneDrive + thả / dán file */
-export function HoSoModal({ doiTuong: don, loai, onClose, onDoi }: { doiTuong: DoiTuongHoSo | null; loai: LoaiHoSo; onClose: () => void; onDoi: () => void }) {
+/** Xem trước được trong trình duyệt: PDF, ảnh, văn bản; file chỉ có trên Drive thì dùng trang xem của Drive */
+function kieuXem(t: TepDonHang): "anh" | "khung" | "khong" {
+  const m = (t.mime ?? "").toLowerCase();
+  const duoi = t.ten_file.split(".").pop()?.toLowerCase() ?? "";
+  if (!t.storage_path && t.drive_url) return "khung";
+  if (m.startsWith("image/") || ["png", "jpg", "jpeg", "gif", "webp", "bmp"].includes(duoi)) return "anh";
+  if (m === "application/pdf" || duoi === "pdf" || m.startsWith("text/") || duoi === "txt") return "khung";
+  return "khong";
+}
+
+/**
+ * Cửa sổ hồ sơ. xemNgay: đã có file thì mở thẳng file (xem trước), bấm "Thêm / quản lý file"
+ * mới ra phần link thư mục + vùng thả file.
+ */
+export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { doiTuong: DoiTuongHoSo | null; loai: LoaiHoSo; onClose: () => void; onDoi: () => void; xemNgay?: boolean }) {
   const { toi, co, dm } = useApp();
   const ten = TEN_HO_SO[loai];
   const ch = cauHinh(loai);
@@ -84,8 +98,11 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi }: { doiTuong: D
   const [keo, setKeo] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
   const [driveBat, setDriveBat] = useState<boolean | null>(null);
+  const [xem, setXem] = useState<TepDonHang | null>(null); // file đang xem trước
+  const [xemUrl, setXemUrl] = useState<string | null>(null);
   const chon = useRef<HTMLInputElement>(null);
   const daDoi = useRef(false);
+  const daMoNgay = useRef(false);
 
   const tenNguoi = (id: string | null) => dm.nhanVien.find((n) => n.id === id)?.ho_ten ?? "";
 
@@ -105,9 +122,40 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi }: { doiTuong: D
     setTeps(null);
     setDangTai([]);
     setLoi(null);
+    setXem(null);
     daDoi.current = false;
+    daMoNgay.current = false;
     taiDs();
   }, [don, taiDs]);
+
+  // mở cửa sổ từ ô "N file": hiện luôn file mới nhất
+  useEffect(() => {
+    if (!xemNgay || daMoNgay.current || !teps) return;
+    daMoNgay.current = true;
+    if (teps.length) setXem(teps[0]);
+  }, [xemNgay, teps]);
+
+  // link xem trước (link ký tạm 1 giờ, kho riêng tư)
+  useEffect(() => {
+    setXemUrl(null);
+    if (!xem) return;
+    if (!xem.storage_path) {
+      if (xem.drive_url) setXemUrl(xem.drive_url.replace(/\/view(\?.*)?$/, "/preview"));
+      return;
+    }
+    let huy = false;
+    supabase()
+      .storage.from(BUCKET)
+      .createSignedUrl(xem.storage_path, 3600)
+      .then(({ data, error }) => {
+        if (huy) return;
+        if (error || !data) setLoi(loiDeHieu(error));
+        else setXemUrl(data.signedUrl);
+      });
+    return () => {
+      huy = true;
+    };
+  }, [xem, BUCKET]);
 
   // link Drive: hỏi server đã cài script Google Drive chưa, để ghi chú cho đúng
   useEffect(() => {
@@ -230,18 +278,6 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi }: { doiTuong: D
     return () => window.removeEventListener("paste", h);
   }, [don, duocThem]);
 
-  async function mo(t: TepDonHang) {
-    if (t.drive_url) return window.open(t.drive_url, "_blank", "noopener");
-    if (!t.storage_path) return;
-    const w = window.open("", "_blank");
-    const { data, error } = await supabase().storage.from(BUCKET).createSignedUrl(t.storage_path, 3600);
-    if (error || !data) {
-      w?.close();
-      return setLoi(loiDeHieu(error));
-    }
-    if (w) w.location.href = data.signedUrl;
-  }
-
   async function taiVe(t: TepDonHang) {
     if (!t.storage_path) return;
     const { data, error } = await supabase().storage.from(BUCKET).createSignedUrl(t.storage_path, 600, { download: t.ten_file });
@@ -256,6 +292,7 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi }: { doiTuong: D
     if (error) return setLoi(loiDeHieu(error));
     if (t.storage_path) void db.storage.from(BUCKET).remove([t.storage_path]);
     daDoi.current = true;
+    if (xem?.id === t.id) setXem(null);
     taiDs();
   }
 
@@ -263,9 +300,77 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi }: { doiTuong: D
   const thuMucDrive = idThuMucDrive(linkDaLuu);
 
   return (
-    <Modal open={!!don} onClose={dong} icon={loai === "giao_hang" ? Paperclip : FileText} title={ten} ma={don?.ma}
-      footer={<Button variant="outline" onClick={dong}>Đóng</Button>}
+    <Modal open={!!don} onClose={dong} icon={loai === "giao_hang" ? Paperclip : FileText} title={ten} ma={don?.ma} wide={!!xem}
+      footer={
+        xem ? (
+          <>
+            <Button variant="outline" className="mr-auto" onClick={() => setXem(null)}>
+              <Upload size={14} /> {duocThem ? "Thêm / quản lý file" : "Danh sách file"}
+            </Button>
+            {xemUrl && (
+              <a href={xemUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                <ExternalLink size={14} /> Mở tab mới
+              </a>
+            )}
+            {xem.storage_path && <Button variant="outline" onClick={() => taiVe(xem)}><Upload size={14} className="rotate-180" /> Tải về</Button>}
+            <Button variant="outline" onClick={dong}>Đóng</Button>
+          </>
+        ) : (
+          <Button variant="outline" onClick={dong}>Đóng</Button>
+        )
+      }
     >
+      {xem ? (
+        <div className="space-y-2">
+          <ErrorBox msg={loi} />
+          {teps && teps.length > 1 && (
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {teps.map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setXem(t)}
+                  title={t.ten_file}
+                  className={cx(
+                    "inline-flex max-w-[260px] shrink-0 items-center gap-1 truncate rounded-md border px-2.5 py-1 text-xs font-semibold",
+                    t.id === xem.id ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600 hover:bg-slate-50",
+                  )}
+                >
+                  <FileText size={13} className="shrink-0" /> <span className="truncate">{t.ten_file}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="truncate text-sm font-semibold text-slate-800" title={xem.ten_file}>
+            {xem.ten_file}
+            <span className="ml-2 text-xs font-normal text-slate-500">
+              {[fmtDungLuong(xem.kich_thuoc), tenNguoi(xem.nguoi_tai_id), new Date(xem.created_at).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })].filter(Boolean).join(" · ")}
+            </span>
+          </div>
+          <div className="flex h-[70vh] items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+            {!xemUrl ? (
+              <Loader2 size={24} className="animate-spin text-slate-400" />
+            ) : kieuXem(xem) === "anh" ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={xemUrl} alt={xem.ten_file} className="max-h-full max-w-full object-contain" />
+            ) : kieuXem(xem) === "khung" ? (
+              <iframe src={xemUrl} title={xem.ten_file} className="h-full w-full bg-white" />
+            ) : (
+              <div className="space-y-3 p-6 text-center text-sm text-slate-600">
+                <FileText size={40} className="mx-auto text-slate-300" />
+                <div>Loại file này (Excel, Word...) không xem trước được trong app.</div>
+                <div className="flex justify-center gap-2">
+                  {xem.storage_path && <Button onClick={() => taiVe(xem)}><Upload size={14} className="rotate-180" /> Tải về để mở</Button>}
+                  {xem.drive_url && (
+                    <a href={xem.drive_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                      <ExternalLink size={14} /> Mở trên Google Drive
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
       <div className="space-y-4">
         <ErrorBox msg={loi} />
 
@@ -365,7 +470,7 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi }: { doiTuong: D
                 <li key={t.id} className="flex items-center gap-2 px-3 py-2">
                   <FileText size={16} className="shrink-0 text-slate-400" />
                   <div className="min-w-0 flex-1">
-                    <button onClick={() => mo(t)} className="block max-w-full truncate text-left text-sm font-medium text-blue-700 hover:underline" title={t.ten_file}>
+                    <button onClick={() => setXem(t)} className="block max-w-full truncate text-left text-sm font-medium text-blue-700 hover:underline" title={t.ten_file}>
                       {t.ten_file}
                     </button>
                     <div className="text-xs text-slate-500">
@@ -389,6 +494,7 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi }: { doiTuong: D
           )}
         </div>
       </div>
+      )}
     </Modal>
   );
 }
