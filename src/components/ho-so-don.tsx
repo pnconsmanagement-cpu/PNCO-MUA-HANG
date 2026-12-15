@@ -11,6 +11,7 @@ import { useApp } from "./app-context";
 import { Button, cx, ErrorBox, Modal } from "./ui";
 
 const TOI_DA = 45 * 1024 * 1024; // giới hạn gửi qua script Google (~50 MB sau khi mã hóa)
+const QUA_MAY_CHU = 3.5 * 1024 * 1024; // file nhỏ hơn: gửi qua máy chủ app (Vercel nhận tối đa ~4.5 MB mỗi lần)
 const KHO_CU = "ho-so-don"; // file tải lên trước đây (trên Supabase), chỉ còn để xem / xóa
 
 /** Đơn hàng (Báo giá / Hợp đồng / Biên bản giao nhận) hoặc sản phẩm (Catalogue). ma: số đơn / mã SKU */
@@ -171,19 +172,42 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
     onClose();
   }, [onClose, onDoi]);
 
+  /** File nhỏ: gửi qua máy chủ app (máy chủ gọi script Google, không bị chặn CORS). File lớn: gửi thẳng từ trình duyệt. */
+  async function guiFile(f: File, tenDrive: string, veLon: () => Promise<Ve>): Promise<string> {
+    if (f.size <= QUA_MAY_CHU) {
+      const fd = new FormData();
+      fd.append("id", String(don!.id));
+      fd.append("loai", loai);
+      fd.append("ten", tenDrive);
+      fd.append("file", f);
+      const r = await fetch("/api/drive-ve", { method: "POST", body: fd });
+      const v = (await r.json().catch(() => ({ loi: `Máy chủ lỗi (HTTP ${r.status})` }))) as Ve & { driveUrl?: string };
+      if (v.loi) throw new Error(v.loi);
+      if (!v.bat) throw new Error("Chưa cài script Google Drive cho app. Admin xem mục 12. Cài đặt.");
+      if (!v.thuMuc) throw new Error(`Chưa có thư mục Google Drive để lưu ${ten.toLowerCase()}: admin đặt link trong mục 12. Cài đặt.`);
+      if (!v.driveUrl) throw new Error("Script Google không trả link file");
+      return v.driveUrl;
+    }
+    const ve = await veLon();
+    if (ve.loi) throw new Error(ve.loi);
+    if (!ve.bat || !ve.thuMuc) throw new Error("Chưa cài script hoặc chưa có thư mục Google Drive (mục 12. Cài đặt).");
+    try {
+      return await guiLenDrive(ve, tenDrive, f);
+    } catch (e) {
+      if (/Failed to fetch|NetworkError|Load failed/i.test((e as Error).message)) {
+        throw new Error("Trình duyệt không gửi thẳng được file lớn tới Google. Hãy tải file này thẳng lên thư mục Drive.");
+      }
+      throw e;
+    }
+  }
+
   async function taiLen(ds: File[]) {
     if (!don || !ds.length) return;
     setLoi(null);
-    let ve: Ve;
-    try {
-      const r = await fetch("/api/drive-ve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: don.id, loai }) });
-      ve = (await r.json()) as Ve;
-    } catch {
-      return setLoi("Không kết nối được máy chủ, hãy thử lại.");
-    }
-    if (ve.loi) return setLoi(ve.loi);
-    if (!ve.bat) return setLoi("Chưa cài script Google Drive cho app nên chưa lưu file được. Admin xem mục 12. Cài đặt.");
-    if (!ve.thuMuc) return setLoi(`Chưa có thư mục Google Drive để lưu ${ten.toLowerCase()}: admin đặt link trong mục 12. Cài đặt.`);
+    // vé cho file lớn (gửi thẳng từ trình duyệt): chỉ xin khi cần, xin 1 lần
+    let ve: Promise<Ve> | null = null;
+    const veLon = () =>
+      (ve ??= fetch("/api/drive-ve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: don.id, loai }) }).then((r) => r.json() as Promise<Ve>));
     const db = supabase();
     for (const goc of ds) {
       // ảnh chụp màn hình dán vào thường tên "image.png": đặt lại tên dễ tìm
@@ -197,7 +221,7 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
         continue;
       }
       try {
-        const driveUrl = await guiLenDrive(ve, `${don.ma} - ${tenF}`, goc);
+        const driveUrl = await guiFile(goc, `${don.ma} - ${tenF}`, veLon);
         const { error } = await db.from(ch.bang).insert({
           [ch.khoa]: don.id,
           ...(loai === "catalogue" ? {} : { loai }),
@@ -211,7 +235,8 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
         daDoi.current = true;
         capNhat({ trangThai: "xong", ghiChu: "Đã lưu vào Google Drive" });
       } catch (e) {
-        capNhat({ trangThai: "loi", ghiChu: loiDeHieu(e) });
+        const m = (e as Error).message ?? "";
+        capNhat({ trangThai: "loi", ghiChu: /Failed to fetch|NetworkError|Load failed/i.test(m) ? "Mất kết nối tới máy chủ app, hãy thử lại." : m.includes("row-level") ? loiDeHieu(e) : m || loiDeHieu(e) });
       }
     }
     taiDs();
@@ -254,13 +279,10 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
     if (t.drive_url) {
       try {
         const r = await fetch("/api/drive-ve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ xoa_tep: t.id, loai }) });
-        const v = (await r.json()) as { bat?: boolean; url?: string; idFile?: string | null; han?: number; ve?: string; loi?: string };
+        // máy chủ app gọi script Google để đưa file vào Thùng rác Drive
+        const v = (await r.json()) as { bat?: boolean; daXoa?: boolean; loi?: string; loi_drive?: string };
         if (v.loi) return setLoi(v.loi);
-        if (v.bat && v.idFile && v.url) {
-          const kq = await fetch(v.url, { method: "POST", body: JSON.stringify({ xoa: v.idFile, han: v.han, ve: v.ve }) });
-          const j = (await kq.json().catch(() => null)) as { ok?: boolean; loi?: string } | null;
-          if (!j?.ok) canhBao = `Đã bỏ khỏi app nhưng chưa xóa được trên Drive (${j?.loi || "script không phản hồi"}). Hãy cập nhật script Google bản mới, hoặc xóa tay trên Drive.`;
-        }
+        if (v.bat && !v.daXoa && v.loi_drive) canhBao = `Đã bỏ khỏi app nhưng chưa xóa được trên Drive (${v.loi_drive}). Hãy xóa tay trên Drive.`;
       } catch {
         canhBao = "Đã bỏ khỏi app nhưng chưa xóa được trên Drive. Hãy xóa tay trên Drive.";
       }
