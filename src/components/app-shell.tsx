@@ -1,5 +1,6 @@
 "use client";
 
+import { xoaHetNho } from "@/lib/bo-nho";
 import { KhungThongBao } from "./thong-bao";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -157,6 +158,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   async function dangXuat() {
     xoaCache();
+    xoaHetNho(); // người khác đăng nhập trên máy này không thấy dữ liệu của người trước
     await supabase().auth.signOut();
     router.replace("/dang-nhap");
     router.refresh();

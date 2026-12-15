@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { AlertTriangle, Boxes, ClipboardList, DollarSign, Filter, TrendingUp, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { layTonKho, useNho } from "@/lib/bo-nho";
 import { supabase } from "@/lib/supabase/client";
 import { cuoiThang, dauThang, fmtNgay, fmtTien } from "@/lib/format";
 import type { DonHangView, TonKho } from "@/lib/types";
@@ -34,7 +35,6 @@ export default function TongQuan() {
   const { dm, toi, co, laAdmin, laPhuTrach, moDon, phienDon } = useApp();
   const xemGia = co("gia", "xem");
   const xemHet = (co("don_hang", "xem") || laPhuTrach) && laAdmin;
-  const [d, setD] = useState<Data | null>(null);
   // bộ lọc: mặc định Tháng này
   // mặc định: Năm nay
   const [tuNgay, setTuNgay] = useState(dauNam());
@@ -45,10 +45,10 @@ export default function TongQuan() {
   /** lọc bảng đơn theo hợp đồng: "" tất cả | can: đơn trên 20tr | co: có HĐ | chua: trên 20tr chưa HĐ */
   const [hd, setHd] = useState<"" | "can" | "co" | "chua">("");
 
-  useEffect(() => {
+  // Nhớ số liệu theo bộ lọc: quay lại trang Tổng quan hiện ngay, tải mới ở nền
+  const d = useNho<Data>(`tong_quan:${tuNgay}:${denNgay}:${duAn}:${khach}:${ncc}`, async () => {
     const db = supabase();
-    let huy = false;
-    (async () => {
+    {
       // dự án của khách hàng đang lọc
       const duAnCuaKhach = khach ? dm.duAn.filter((a) => a.khach_hang_id === Number(khach)).map((a) => a.id) : [];
       let qDon = db.from("v_don_hang").select("*").gte("ngay_dat", tuNgay).lte("ngay_dat", denNgay)
@@ -62,25 +62,23 @@ export default function TongQuan() {
       const [don, ct, tk, hdThieu] = await Promise.all([
         qDon,
         ncc ? Promise.resolve({ data: [] as { so_tien: number }[] }) : qChi, // chi tiêu site không gắn NCC
-        db.from("v_ton_kho").select("*"),
+        layTonKho().then((data) => ({ data }), () => ({ data: [] as TonKho[] })),
         db.from("don_hang").select("id", { count: "exact", head: true }).neq("trang_thai", "Đã hủy").eq("co_hop_dong", true).is("link_hop_dong", null),
       ]);
-      if (huy) return;
       const tong = new Map<string, { ma_sp: string; ten_sp: string; dvt: string; ton: number; min: number }>();
       for (const r of (tk.data ?? []) as TonKho[]) {
         const x = tong.get(r.ma_sp) ?? { ma_sp: r.ma_sp, ten_sp: r.ten_sp, dvt: r.dvt, ton: 0, min: Number(r.ton_toi_thieu) };
         x.ton += Number(r.ton);
         tong.set(r.ma_sp, x);
       }
-      setD({
+      return {
         don: (don.data ?? []) as DonHangView[],
         chiTieu: (ct.data ?? []).reduce((s, r) => s + Number(r.so_tien), 0),
         hdThieuLink: hdThieu.count ?? 0,
         tonThap: [...tong.values()].filter((x) => x.min > 0 && x.ton < x.min).sort((a, b) => a.ton / a.min - b.ton / b.min),
-      });
-    })();
-    return () => { huy = true; };
-  }, [phienDon, tuNgay, denNgay, duAn, khach, ncc, dm.duAn]);
+      };
+    }
+  }, { lan: phienDon });
 
   const tronThang = laTronThang(tuNgay, denNgay);
   const namNay = new Date().getFullYear();

@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { homNay } from "@/lib/format";
+import { KHOA_TON, lamCu, layTonKho } from "@/lib/bo-nho";
 import { coQuyen, quyenCu, type HanhDong, type TrangQuyen } from "@/lib/quyen";
 import type { DanhMuc, DoiTac, DuAn, HangMucChiTieu, NhanVien, NhomCon, NhomCon2, SanPham, ViTriKho } from "@/lib/types";
 
@@ -152,7 +153,10 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
   });
   const [donDangMo, moDon] = useState<MoDon | null>(null);
   const [phienDon, setPhienDon] = useState(0);
-  const baoDonDoi = useCallback(() => setPhienDon((n) => n + 1), []);
+  const baoDonDoi = useCallback(() => {
+    lamCu(KHOA_TON); // đơn đổi thì tồn kho đổi: lần đọc tồn sau phải lấy mới
+    setPhienDon((n) => n + 1);
+  }, []);
   const laAdmin = toi.vai_tro === "admin";
   const co = useCallback(
     (trang: TrangQuyen, hd: HanhDong) => laAdmin || coQuyen(toi.quyen ?? quyenCu(toi.phu_trach_don), trang, hd),
@@ -207,7 +211,7 @@ export function AppProvider({ toi, children }: { toi: NhanVien; children: ReactN
       db.from("don_hang").select("id", { count: "exact", head: true }).neq("trang_thai", "Đã hủy"),
       db.from("don_hang").select("id", { count: "exact", head: true }).eq("trang_thai", "Mới"),
       db.from("don_hang").select("id", { count: "exact", head: true }).eq("trang_thai", "Đang xử lý").gte("han_giao", homNay()),
-      db.from("v_ton_kho").select("ma_sp,ton,ton_toi_thieu"),
+      layTonKho().then((data) => ({ data }), () => ({ data: [] })), // dùng chung với các trang, không đọc lại view nặng
     ]);
     // hàng dưới tồn tối thiểu (cộng các vị trí kho)
     const tong = new Map<string, { ton: number; min: number }>();
