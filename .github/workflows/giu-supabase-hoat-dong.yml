@@ -1,0 +1,39 @@
+# Giữ project Supabase (gói Free) không bị tạm dừng vì 7 ngày không hoạt động.
+# Mỗi ngày gửi 1 truy vấn CHỈ ĐỌC (lấy 1 dòng bảng don_vi_tinh), không ghi gì vào dữ liệu.
+# Cần 2 secret trong GitHub > Settings > Secrets and variables > Actions:
+#   SUPABASE_URL              (giống NEXT_PUBLIC_SUPABASE_URL)
+#   SUPABASE_PUBLISHABLE_KEY  (giống NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
+name: Giữ Supabase hoạt động
+
+on:
+  schedule:
+    - cron: "0 1 * * *" # 01:00 UTC = 8 giờ sáng giờ Việt Nam, mỗi ngày
+  workflow_dispatch: # cho phép bấm "Run workflow" để chạy thử
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Gửi truy vấn chỉ đọc tới Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::Chưa thêm secret SUPABASE_URL hoặc SUPABASE_PUBLISHABLE_KEY trong GitHub."
+            exit 1
+          fi
+          code=$(curl -sS -o body.txt -w "%{http_code}" --retry 3 --retry-delay 10 \
+            "${SUPABASE_URL%/}/rest/v1/don_vi_tinh?select=id&limit=1" \
+            -H "apikey: $SUPABASE_KEY")
+          echo "Supabase trả về mã $code"
+          if [ "$code" != "200" ]; then
+            cat body.txt
+            echo "::error::Supabase không trả lời bình thường (mã $code). Kiểm tra project có đang bị tạm dừng không."
+            exit 1
+          fi
+          echo "Đã gửi truy vấn, Supabase vẫn hoạt động."
