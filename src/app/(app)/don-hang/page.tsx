@@ -2,16 +2,15 @@
 
 import Link from "next/link";
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ClipboardList, Eye, EyeOff, FileDown, FileSignature, Pencil, Plus, Printer, ShoppingCart, SlidersHorizontal, Trash2, Truck, XCircle } from "lucide-react";
+import { CheckCircle2, ClipboardList, Eye, EyeOff, FileDown, Pencil, Plus, Printer, ShoppingCart, SlidersHorizontal, Trash2, Truck, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { cuoiThang, dauThang, fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
 import { useQueryParams } from "@/lib/use-query";
 import { noiDungDon, type DonHangView } from "@/lib/types";
 import { useApp } from "@/components/app-context";
-import { chuanLink } from "@/lib/hop-dong";
-import { HO_SO, type LoaiHoSo } from "@/lib/ho-so";
-import { HoSoDonModal, NutHoSo } from "@/components/ho-so-don";
+import { HO_SO, type LoaiHoSoDon } from "@/lib/ho-so";
+import { HoSoModal, NutHoSo } from "@/components/ho-so-don";
 import { Button, Card, cx, Empty, TabBar, ErrorBox, Field, Input, Loading, Modal, SectionHeader, Select, Table, Td, Th, TrangThaiPill, tenTrangThai, ViewToggle } from "@/components/ui";
 
 type Tab = "Mua hàng" | "Bán hàng" | "";
@@ -36,7 +35,7 @@ export default function DonHangPage() {
   const [loi, setLoi] = useState<string | null>(null);
   const [tiepNhan, setTiepNhan] = useState<DonHangView | null>(null);
   const [ngayGiao, setNgayGiao] = useState(homNay());
-  const [hoSo, setHoSo] = useState<{ x: DonHangView; loai: LoaiHoSo } | null>(null); // cửa sổ Báo giá / Phiếu giao hàng
+  const [hoSo, setHoSo] = useState<{ x: DonHangView; loai: LoaiHoSoDon } | null>(null); // cửa sổ Báo giá / Phiếu giao hàng
   const [thieuLink, setThieuLink] = useState(false); // lọc đơn có hợp đồng nhưng chưa dán link (từ trang Tổng quan)
 
   useEffect(() => {
@@ -147,8 +146,9 @@ export default function DonHangPage() {
       { tieu_de: "Link hợp đồng", gia_tri: (r: DonHangView) => r.link_hop_dong ?? "" },
       { tieu_de: "Số file báo giá", gia_tri: (r: DonHangView) => r.so_tep_bao_gia ?? 0 },
       { tieu_de: "Link báo giá", gia_tri: (r: DonHangView) => r.link_bao_gia ?? "" },
-      { tieu_de: "Số file phiếu giao hàng", gia_tri: (r: DonHangView) => r.so_tep_giao_hang ?? 0 },
-      { tieu_de: "Link phiếu giao hàng", gia_tri: (r: DonHangView) => r.link_giao_hang ?? "" },
+      { tieu_de: "Số file hợp đồng", gia_tri: (r: DonHangView) => r.so_tep_hop_dong ?? 0 },
+      { tieu_de: "Số file biên bản giao nhận", gia_tri: (r: DonHangView) => r.so_tep_giao_hang ?? 0 },
+      { tieu_de: "Link biên bản giao nhận", gia_tri: (r: DonHangView) => r.link_giao_hang ?? "" },
     ], loc);
   }
 
@@ -163,29 +163,13 @@ export default function DonHangPage() {
     );
   };
 
-  const hopDong = (x: DonHangView) =>
-    x.link_hop_dong ? (
-      <a
-        href={chuanLink(x.link_hop_dong)}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
-        title={x.link_hop_dong}
-      >
-        <FileSignature size={13} /> Mở HĐ
-      </a>
-    ) : x.co_hop_dong ? (
-      <span className="whitespace-nowrap text-xs text-amber-600" title="Đã tick Có hợp đồng nhưng chưa dán link">Chưa có link</span>
-    ) : (
-      <span className="text-slate-300">—</span>
-    );
-
-  const donHoSo = useMemo(() => (hoSo ? { id: hoSo.x.id, so_don: hoSo.x.so_don, link: hoSo.x[HO_SO[hoSo.loai].cotLink] ?? null } : null), [hoSo]);
-  const nutHoSo = (x: DonHangView, loai: LoaiHoSo) => (
+  const donHoSo = useMemo(() => (hoSo ? { id: hoSo.x.id, ma: hoSo.x.so_don, link: hoSo.x[HO_SO[hoSo.loai].cotLink] ?? null } : null), [hoSo]);
+  const nutHoSo = (x: DonHangView, loai: LoaiHoSoDon) => (
     <NutHoSo
       ten={HO_SO[loai].ten}
       soTep={Number(x[HO_SO[loai].cotSo] ?? 0)}
       coLink={!!x[HO_SO[loai].cotLink]}
+      nhacThieu={loai === "hop_dong" && !!x.co_hop_dong && x.trang_thai !== "Đã hủy"}
       onClick={() => setHoSo({ x, loai })}
     />
   );
@@ -342,7 +326,7 @@ export default function DonHangPage() {
                 <Th>Trạng thái</Th>
                 <Th>Hợp đồng</Th>
                 <Th>Báo giá</Th>
-                <Th>Phiếu GH</Th>
+                <Th>BB giao nhận</Th>
                 <Th>Thao tác</Th>
               </tr>
             </thead>
@@ -366,7 +350,7 @@ export default function DonHangPage() {
                     <Td className="so text-right font-bold">{fmtTien(x.tong_thanh_toan)}</Td>
                   </>}
                   <Td><TrangThaiPill t={x.trang_thai_hien_thi} /></Td>
-                  <Td>{hopDong(x)}</Td>
+                  <Td>{nutHoSo(x, "hop_dong")}</Td>
                   <Td>{nutHoSo(x, "bao_gia")}</Td>
                   <Td>{nutHoSo(x, "giao_hang")}</Td>
                   <Td>{thaoTac(x)}</Td>
@@ -389,9 +373,9 @@ export default function DonHangPage() {
                 </div>
                 <div className="text-xs text-slate-500">{x.nguoi_lap}{x.du_an_id && ` · ${tenDuAn(x.du_an_id)}`}</div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                  {(x.co_hop_dong || x.link_hop_dong) && hopDong(x)}
+                  <span>Hợp đồng</span> {nutHoSo(x, "hop_dong")}
                   <span className="ml-1">Báo giá</span> {nutHoSo(x, "bao_gia")}
-                  <span className="ml-1">Phiếu GH</span> {nutHoSo(x, "giao_hang")}
+                  <span className="ml-1">BB giao nhận</span> {nutHoSo(x, "giao_hang")}
                 </div>
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-slate-100 pt-2">
                   {xemGia ? <span className="so font-bold">{fmtTien(x.tong_thanh_toan)} đ</span> : <span />}
@@ -403,9 +387,10 @@ export default function DonHangPage() {
         )}
       </Card>
 
-      <HoSoDonModal
-        don={donHoSo}
+      <HoSoModal
+        doiTuong={donHoSo}
         loai={hoSo?.loai ?? "bao_gia"}
+        xemNgay={!!hoSo && Number(hoSo.x[HO_SO[hoSo.loai].cotSo] ?? 0) > 0}
         onClose={() => setHoSo(null)}
         onDoi={tai}
       />
