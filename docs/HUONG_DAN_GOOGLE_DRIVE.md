@@ -30,7 +30,7 @@ Dùng tài khoản Google **có quyền sửa** các thư mục Drive chứa h�
    - **Thực thi dưới dạng (Execute as):** *Tôi (Me)*.
    - **Người có quyền truy cập (Who has access):** *Bất kỳ ai (Anyone)*. (Script tự kiểm tra vé có chữ ký, người ngoài không ghi được.)
    - Bấm **Triển khai**, cho phép quyền truy cập Google Drive khi được hỏi (nếu báo "ứng dụng chưa được xác minh": bấm *Nâng cao → Đi tới ... (không an toàn)*, vì đây là script của chính anh/chị).
-5. Copy **URL ứng dụng web** (dạng `https://script.google.com/macros/s/.../exec`). Mở URL này trên trình duyệt, thấy chữ *"Script Google Drive cho app PNCONs đang chạy (bản 2)"* là được.
+5. Copy **URL ứng dụng web** (dạng `https://script.google.com/macros/s/.../exec`). Mở URL này trên trình duyệt, thấy chữ *"Script Google Drive cho app PNCONs đang chạy (bản 3)"* là được.
 
 > **Đã cài bản cũ rồi?** Dán lại toàn bộ `Code.gs` mới (giữ dòng chuỗi bí mật), rồi **Triển khai → Quản lý triển khai → ✏ → Phiên bản: Phiên bản mới → Triển khai**. URL giữ nguyên, không phải sửa Vercel.
 
@@ -56,6 +56,6 @@ Xem file trong app dùng trang xem của Google Drive, nên người xem phải 
 ## Lưu ý
 
 - Mỗi file tối đa khoảng 45 MB (giới hạn của script Google). File lớn hơn thì tải thẳng lên Drive.
-- Bỏ file khỏi app không xóa file trên Drive.
+- Bấm **Xóa file** trong app thì file trên Drive vào Thùng rác của Drive (khôi phục được trong 30 ngày).
 - Đổi chuỗi bí mật thì sửa cả trong script và trên Vercel.
 - OneDrive: app không lưu file vào OneDrive được; dán link OneDrive vào ô link riêng thì vẫn bấm **Mở** được.

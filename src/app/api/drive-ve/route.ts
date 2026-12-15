@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { supabaseServer } from "@/lib/supabase/server";
-import { HO_SO, idThuMucDrive, KHOA_CAI_DAT, type LoaiHoSo } from "@/lib/ho-so";
+import { HO_SO, idFileDrive, idThuMucDrive, KHOA_CAI_DAT, type LoaiHoSo } from "@/lib/ho-so";
 
 // Cấp "vé" ngắn hạn để trình duyệt gửi file thẳng tới script Google Drive (Apps Script) của công ty.
 // File KHÔNG đi qua / lưu trên Supabase. Vé = chữ ký HMAC(thư mục | thư mục con | hạn) bằng khóa bí mật
@@ -25,7 +25,22 @@ export async function POST(req: Request) {
   const { data: auth } = await db.auth.getClaims();
   if (!auth?.claims) return Response.json({ loi: "Bạn cần đăng nhập" }, { status: 401 });
 
-  const b = (await req.json().catch(() => ({}))) as { id?: number; loai?: LoaiHoSo };
+  const b = (await req.json().catch(() => ({}))) as { id?: number; loai?: LoaiHoSo; xoa_tep?: number };
+
+  // Vé xóa file: chỉ người tải lên hoặc người có quyền Xóa (đơn / sản phẩm). File vào Thùng rác Drive (khôi phục được 30 ngày).
+  if (b.xoa_tep && b.loai) {
+    const catalogue = b.loai === "catalogue";
+    const { data: tep } = await db.from(catalogue ? "tep_san_pham" : "tep_don_hang").select("drive_url, nguoi_tai_id").eq("id", b.xoa_tep).maybeSingle();
+    if (!tep) return Response.json({ loi: "Không tìm thấy file" }, { status: 404 });
+    const { data: coXoa } = await db.rpc("co_quyen", { p_trang: catalogue ? "san_pham" : "don_hang", p_hd: "xoa" });
+    if (tep.nguoi_tai_id !== auth.claims.sub && !coXoa) return Response.json({ loi: "Bạn không có quyền xóa file này" }, { status: 403 });
+    const idFile = idFileDrive(tep.drive_url);
+    if (!idFile) return Response.json({ bat: true, idFile: null });
+    const han = Date.now() + 10 * 60 * 1000;
+    const ve = createHmac("sha256", bi).update(`xoa|${idFile}|${han}`).digest("hex");
+    return Response.json({ bat: true, url, idFile, han, ve });
+  }
+
   if (!b.id || !b.loai || !KHOA_CAI_DAT[b.loai]) return Response.json({ loi: "Thiếu thông tin" }, { status: 400 });
 
   // đọc bằng phiên của người dùng (RLS): không xem được đơn / sản phẩm thì không có vé

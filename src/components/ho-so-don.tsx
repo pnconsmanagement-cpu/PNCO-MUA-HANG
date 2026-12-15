@@ -269,13 +269,32 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
   }
 
   async function xoa(t: TepDonHang) {
-    if (!confirm(`Bỏ file "${t.ten_file}" khỏi danh sách của app?${t.drive_url ? "\n\nFile trên Google Drive vẫn giữ nguyên (muốn xóa hẳn thì xóa trên Drive)." : ""}`)) return;
+    if (!confirm(`Xóa file "${t.ten_file}"?${t.drive_url ? "\n\nFile trên Google Drive sẽ vào Thùng rác của Drive (khôi phục được trong 30 ngày)." : ""}`)) return;
+    setLoi(null);
+    // xóa trên Drive trước (qua script, vé do server cấp); script bản cũ chưa có chức năng xóa thì vẫn bỏ khỏi app và báo
+    let canhBao: string | null = null;
+    if (t.drive_url) {
+      try {
+        const r = await fetch("/api/drive-ve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ xoa_tep: t.id, loai }) });
+        const v = (await r.json()) as { bat?: boolean; url?: string; idFile?: string | null; han?: number; ve?: string; loi?: string };
+        if (v.loi) return setLoi(v.loi);
+        if (v.bat && v.idFile && v.url) {
+          const kq = await fetch(v.url, { method: "POST", body: JSON.stringify({ xoa: v.idFile, han: v.han, ve: v.ve }) });
+          const j = (await kq.json().catch(() => null)) as { ok?: boolean; loi?: string } | null;
+          if (!j?.ok) canhBao = `Đã bỏ khỏi app nhưng chưa xóa được trên Drive (${j?.loi || "script không phản hồi"}). Hãy cập nhật script Google bản mới, hoặc xóa tay trên Drive.`;
+        }
+      } catch {
+        canhBao = "Đã bỏ khỏi app nhưng chưa xóa được trên Drive. Hãy xóa tay trên Drive.";
+      }
+    }
     const db = supabase();
     const { error } = await db.from(ch.bang).delete().eq("id", t.id);
     if (error) return setLoi(loiDeHieu(error));
     if (t.storage_path) void db.storage.from(KHO_CU).remove([t.storage_path]);
     daDoi.current = true;
-    if (xem?.id === t.id) setXem(null);
+    // đang xem file vừa xóa: chuyển sang file kế tiếp, hết file thì về phần thả file
+    if (xem?.id === t.id) setXem(teps?.find((x) => x.id !== t.id) ?? null);
+    if (canhBao) setLoi(canhBao);
     taiDs();
   }
 
@@ -303,9 +322,16 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
       footer={
         xem ? (
           <>
-            <Button variant="outline" className="mr-auto" onClick={() => setXem(null)}>
-              <Upload size={14} /> {duocThem ? "Thêm / quản lý file" : "Danh sách file"}
-            </Button>
+            <div className="mr-auto flex gap-2">
+              <Button variant="outline" onClick={() => setXem(null)}>
+                <Upload size={14} /> {duocThem ? "Thêm / quản lý file" : "Danh sách file"}
+              </Button>
+              {(xem.nguoi_tai_id === toi.id || co(ch.trang, "xoa")) && (
+                <Button variant="outline" className="border-red-200 text-red-600 hover:bg-red-50" onClick={() => xoa(xem)}>
+                  <Trash2 size={14} /> Xóa file này
+                </Button>
+              )}
+            </div>
             {xem.drive_url && (
               <a href={xem.drive_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                 <ExternalLink size={14} /> Mở trên Drive
