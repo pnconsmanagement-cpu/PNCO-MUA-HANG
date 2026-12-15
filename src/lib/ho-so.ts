@@ -1,13 +1,26 @@
-/** Hồ sơ đính kèm: Báo giá, Phiếu giao hàng (theo đơn), Catalogue (theo sản phẩm) */
-export type LoaiHoSoDon = "bao_gia" | "giao_hang";
+/** Hồ sơ đính kèm: Báo giá, Hợp đồng, Biên bản giao nhận (theo đơn), Catalogue (theo sản phẩm).
+ *  File chỉ lưu trên Google Drive (qua script Google của công ty), app chỉ giữ tên file + link Drive. */
+export type LoaiHoSoDon = "bao_gia" | "hop_dong" | "giao_hang";
 export type LoaiHoSo = LoaiHoSoDon | "catalogue";
 
-export const TEN_HO_SO: Record<LoaiHoSo, string> = { bao_gia: "Báo giá", giao_hang: "Phiếu giao hàng", catalogue: "Catalogue" };
+export const TEN_HO_SO: Record<LoaiHoSo, string> = { bao_gia: "Báo giá", hop_dong: "Hợp đồng", giao_hang: "Biên bản giao nhận", catalogue: "Catalogue" };
 
-export const HO_SO: Record<LoaiHoSoDon, { ten: string; cotLink: "link_bao_gia" | "link_giao_hang"; cotSo: "so_tep_bao_gia" | "so_tep_giao_hang" }> = {
+/** Khóa trong bảng cai_dat: link thư mục Drive mặc định của từng loại */
+export const KHOA_CAI_DAT: Record<LoaiHoSo, string> = { bao_gia: "link_bao_gia", hop_dong: "link_hop_dong", giao_hang: "link_giao_hang", catalogue: "link_catalogue" };
+
+type CotLink = "link_bao_gia" | "link_hop_dong" | "link_giao_hang";
+type CotSo = "so_tep_bao_gia" | "so_tep_hop_dong" | "so_tep_giao_hang";
+export const HO_SO: Record<LoaiHoSoDon, { ten: string; cotLink: CotLink; cotSo: CotSo }> = {
   bao_gia: { ten: "Báo giá", cotLink: "link_bao_gia", cotSo: "so_tep_bao_gia" },
-  giao_hang: { ten: "Phiếu giao hàng", cotLink: "link_giao_hang", cotSo: "so_tep_giao_hang" },
+  hop_dong: { ten: "Hợp đồng", cotLink: "link_hop_dong", cotSo: "so_tep_hop_dong" },
+  giao_hang: { ten: "Biên bản giao nhận", cotLink: "link_giao_hang", cotSo: "so_tep_giao_hang" },
 };
+
+/** ID file Google Drive trong link (drive.google.com/file/d/<id>/..., ?id=<id>) */
+export function idFileDrive(link: string | null | undefined): string | null {
+  const m = (link ?? "").match(/\/d\/([A-Za-z0-9_-]{10,})/) ?? (link ?? "").match(/[?&]id=([A-Za-z0-9_-]{10,})/);
+  return m ? m[1] : null;
+}
 
 /** 1 file đính kèm (bảng tep_don_hang hoặc tep_san_pham) */
 export type TepDonHang = {

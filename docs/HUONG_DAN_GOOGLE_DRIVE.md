@@ -1,17 +1,18 @@
-# Tự lưu Báo giá / Phiếu giao hàng vào Google Drive
+# Lưu Báo giá / Hợp đồng / Biên bản giao nhận / Catalogue vào Google Drive
 
-Mỗi đơn hàng có 2 cột **Báo giá** và **Phiếu GH**. Bấm vào ô sẽ mở cửa sổ:
+File thả vào app **chỉ lưu trên Google Drive**, không lưu trên Supabase (app chỉ ghi tên file, người tải, giờ tải và link Drive).
 
-- Ô **link thư mục** Google Drive / OneDrive (bấm **Mở** để vào thư mục).
-- Vùng **kéo thả / dán (Ctrl+V)** file. File luôn được lưu 1 bản trong app, gắn với đơn, ai tải lúc nào đều ghi lại.
+- Đơn hàng có 3 ô **Báo giá**, **Hợp đồng**, **BB giao nhận**; sản phẩm có ô **Catalogue**.
+- Ô chưa có file: bấm vào mở cửa sổ kéo thả / chọn / Ctrl+V file. Ô đã có file (**N file**): bấm vào là **xem file luôn**; nút *Thêm / quản lý file* để thả thêm.
+- Thư mục lưu: link thư mục riêng của đơn / sản phẩm (nếu có dán), không thì **thư mục chung** đặt ở mục **12. Cài đặt**. Đơn hàng dùng thư mục chung thì tự tạo thư mục con theo số đơn, VD `Báo giá / DH-151226-001 / DH-151226-001 - Bao gia NCC.pdf`.
 
-Nếu link là **thư mục Google Drive**, app chép thêm file vào đúng thư mục đó. Việc này cần cài một script nhỏ vào tài khoản Google **một lần** (khoảng 5 phút). Chưa cài thì app vẫn chạy bình thường, file chỉ nằm trong app.
-
-> OneDrive: app chỉ lưu link để bấm mở; file nằm trong app. Muốn tự chép sang OneDrive phải đăng ký ứng dụng với Microsoft (làm sau nếu cần).
+Cần cài một script nhỏ vào tài khoản Google **một lần** (khoảng 5 phút). Chưa cài thì app chưa lưu file được.
 
 ## Bước 0: Chạy file nâng cấp database
 
-Supabase → **SQL Editor** → dán toàn bộ [`supabase/nang-cap/25-bao-gia-phieu-giao-hang.sql`](../supabase/nang-cap/25-bao-gia-phieu-giao-hang.sql) → **Run**.
+Supabase → **SQL Editor** → chạy lần lượt (file nào đã chạy rồi thì bỏ qua, chạy lại cũng không sao):
+- [`supabase/nang-cap/25-bao-gia-phieu-giao-hang.sql`](../supabase/nang-cap/25-bao-gia-phieu-giao-hang.sql)
+- [`supabase/nang-cap/26-cai-dat-link-ho-so.sql`](../supabase/nang-cap/26-cai-dat-link-ho-so.sql)
 
 ## Bước 1: Tạo chuỗi bí mật
 
@@ -19,7 +20,7 @@ Nghĩ một chuỗi dài ngẫu nhiên, ví dụ `pnco-7f3K9q2mXv81LwZ0` (càng 
 
 ## Bước 2: Cài script vào Google
 
-Dùng tài khoản Google **có quyền sửa** các thư mục Drive chứa báo giá / phiếu giao hàng (nên là tài khoản công ty).
+Dùng tài khoản Google **có quyền sửa** các thư mục Drive chứa hồ sơ (nên là tài khoản công ty).
 
 1. Vào <https://script.google.com> → **Dự án mới** (New project).
 2. Xóa hết nội dung có sẵn, dán toàn bộ file [`docs/google-drive/Code.gs`](google-drive/Code.gs).
@@ -29,7 +30,9 @@ Dùng tài khoản Google **có quyền sửa** các thư mục Drive chứa bá
    - **Thực thi dưới dạng (Execute as):** *Tôi (Me)*.
    - **Người có quyền truy cập (Who has access):** *Bất kỳ ai (Anyone)*. (Script tự kiểm tra vé có chữ ký, người ngoài không ghi được.)
    - Bấm **Triển khai**, cho phép quyền truy cập Google Drive khi được hỏi (nếu báo "ứng dụng chưa được xác minh": bấm *Nâng cao → Đi tới ... (không an toàn)*, vì đây là script của chính anh/chị).
-5. Copy **URL ứng dụng web** (dạng `https://script.google.com/macros/s/.../exec`). Mở URL này trên trình duyệt, thấy chữ *"Script Google Drive cho app PNCONs đang chạy"* là được.
+5. Copy **URL ứng dụng web** (dạng `https://script.google.com/macros/s/.../exec`). Mở URL này trên trình duyệt, thấy chữ *"Script Google Drive cho app PNCONs đang chạy (bản 2)"* là được.
+
+> **Đã cài bản cũ rồi?** Dán lại toàn bộ `Code.gs` mới (giữ dòng chuỗi bí mật), rồi **Triển khai → Quản lý triển khai → ✏ → Phiên bản: Phiên bản mới → Triển khai**. URL giữ nguyên, không phải sửa Vercel.
 
 ## Bước 3: Khai báo cho app trên Vercel
 
@@ -42,17 +45,17 @@ Vercel → project → **Settings → Environment Variables**, thêm 2 biến:
 
 Rồi vào **Deployments → … → Redeploy** để app nhận biến mới.
 
-## Dùng thế nào
+## Bước 4: Đặt thư mục chung trong app
 
-1. Bảng đơn hàng → bấm ô **Báo giá** (hoặc **Phiếu GH**) của đơn.
-2. Dán link **thư mục** Google Drive (mở thư mục trên Drive rồi copy link trên thanh địa chỉ, dạng `drive.google.com/drive/folders/...`) → **Lưu**.
-3. Kéo thả file vào vùng bên dưới, hoặc bấm để chọn file, hoặc Ctrl+V để dán ảnh chụp màn hình.
-4. File hiện trong danh sách, có nhãn **Drive** là đã chép sang Drive. Tên file trên Drive có số đơn ở đầu, VD `DH-151226-001 - Bao gia NCC.pdf`.
+App → **12. Cài đặt** (chỉ admin thấy) → dán link 4 thư mục Google Drive (mở thư mục trên Drive rồi copy link trên thanh địa chỉ, dạng `drive.google.com/drive/folders/...`) → **Lưu cài đặt**. Trang này cũng báo script đã cài đúng chưa.
 
-Ô trong bảng: **xanh lá "N file"** là đã có file; **xanh dương "Link"** là mới có link chưa có file; **"Thêm"** là chưa có gì.
+## Xem file
+
+Xem file trong app dùng trang xem của Google Drive, nên người xem phải đăng nhập Google bằng tài khoản **được chia sẻ** thư mục đó. Chia sẻ 4 thư mục chung cho nhân viên cần xem (hoặc *Bất kỳ ai có đường liên kết*).
 
 ## Lưu ý
 
-- Sửa script sau này: phải **Triển khai → Quản lý triển khai → ✏ → Phiên bản mới** thì mới có hiệu lực (URL giữ nguyên).
+- Mỗi file tối đa khoảng 45 MB (giới hạn của script Google). File lớn hơn thì tải thẳng lên Drive.
+- Bỏ file khỏi app không xóa file trên Drive.
 - Đổi chuỗi bí mật thì sửa cả trong script và trên Vercel.
-- Xóa file trong app không xóa bản trên Drive.
+- OneDrive: app không lưu file vào OneDrive được; dán link OneDrive vào ô link riêng thì vẫn bấm **Mở** được.
