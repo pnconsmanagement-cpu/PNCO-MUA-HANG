@@ -1,7 +1,7 @@
 "use client";
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Copy, FileDown, FileText, ImageIcon, LayoutGrid, List, Package, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
+import { Copy, FileDown, ImageIcon, LayoutGrid, List, Package, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { fmtSo, fmtTien, loiDeHieu, boDau } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
@@ -10,6 +10,7 @@ import { useApp } from "@/components/app-context";
 import { layDvtId, nhomTheoTen, SanPhamForm, timNcc } from "@/components/forms";
 import { PhotoReader } from "@/components/photo-reader";
 import { AnhSanPhamModal } from "@/components/anh-san-pham";
+import { HoSoModal, NutHoSo } from "@/components/ho-so-don";
 import { Combobox, optDoiTac } from "@/components/combobox";
 import { Button, Card, cx, Empty, ErrorBox, Input, Modal, Pill, Select } from "@/components/ui";
 
@@ -21,6 +22,8 @@ export default function SanPhamPage() {
   const duocThem = co("san_pham", "them");
   const xemGia = co("gia", "xem");
   const [moAnh, setMoAnh] = useState<SanPham | null>(null);
+  const [moCat, setMoCat] = useState<SanPham | null>(null); // cửa sổ Catalogue (link + file)
+  const [soTepCat, setSoTepCat] = useState<Map<number, number>>(new Map());
   const [tim, setTim] = useState("");
   const [nhom, setNhom] = useState("");
   const [nhomCon, setNhomCon] = useState("");
@@ -48,9 +51,29 @@ export default function SanPhamPage() {
         for (const r of (data ?? []) as TonKho[]) (m[r.ma_sp] ??= {})[r.vi_tri] = Number(r.ton);
         setTon(m);
       });
+    taiSoTepCat();
     // Tồn kho chỉ đổi khi có đơn / điều chỉnh tồn, không đổi khi sửa thông tin sản phẩm:
     // tải 1 lần khi mở trang (trước đây tải lại cả bảng tồn sau MỖI lần lưu sản phẩm)
   }, []);
+
+  // Số file catalogue của từng sản phẩm (bảng nhỏ: chỉ lấy cột id sản phẩm)
+  function taiSoTepCat() {
+    supabase()
+      .from("tep_san_pham")
+      .select("san_pham_id")
+      .limit(10000)
+      .then(({ data }) => {
+        const m = new Map<number, number>();
+        for (const r of (data ?? []) as { san_pham_id: number }[]) m.set(r.san_pham_id, (m.get(r.san_pham_id) ?? 0) + 1);
+        setSoTepCat(m);
+      });
+  }
+  const doiTuongCat = useMemo(() => (moCat ? { id: moCat.id, ma: moCat.ma_sp, link: moCat.link_catalogue } : null), [moCat]);
+  const nutCat = (x: SanPham) => (
+    <span onClick={(e) => e.stopPropagation()}>
+      <NutHoSo ten="Catalogue" soTep={soTepCat.get(x.id) ?? 0} coLink={!!x.link_catalogue} onClick={() => setMoCat(x)} />
+    </span>
+  );
 
   // Tra tên theo id bằng bảng tra (Map) thay vì .find() trên cả danh sách cho từng dòng
   const bang = useMemo(() => {
@@ -359,11 +382,7 @@ export default function SanPhamPage() {
                         </div>
                       </td>
                       <td className="px-1.5 py-2 text-center">
-                        {x.link_catalogue ? (
-                          <a href={x.link_catalogue} target="_blank" rel="noopener noreferrer" title={x.link_catalogue} className="inline-flex items-center gap-1 text-blue-700 hover:underline">
-                            <FileText size={14} className="shrink-0" />Xem
-                          </a>
-                        ) : <span className="text-slate-400">—</span>}
+                        {nutCat(x)}
                       </td>
                       <td className="px-1.5 py-2">
                         {ncc ? (
@@ -425,7 +444,7 @@ export default function SanPhamPage() {
                     </div>
                   )}
                   {ncc && <div className="mt-1.5 line-clamp-2 font-semibold text-slate-900" title={ncc}>{ncc}</div>}
-                  {x.link_catalogue && <a href={x.link_catalogue} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-blue-700 hover:underline"><FileText size={12} />Catalogue</a>}
+                  <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">Catalogue {nutCat(x)}</div>
                   <div className="min-h-2 flex-1" />
                   <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs">
                     <span className="text-slate-600">{khoTon.map((k) => `${k.ma}: ${fmtSo(ton[x.ma_sp]?.[k.ma] ?? 0)}`).join(" · ")} {tenDvt(x.dvt_id)}</span>
@@ -443,6 +462,15 @@ export default function SanPhamPage() {
       </Card>
 
       <AnhSanPhamModal sp={moAnh} onClose={() => setMoAnh(null)} />
+      <HoSoModal
+        doiTuong={doiTuongCat}
+        loai="catalogue"
+        onClose={() => setMoCat(null)}
+        onDoi={() => {
+          taiSoTepCat();
+          void taiLaiDanhMuc(["sanPham"]).catch(() => {});
+        }}
+      />
       <SanPhamForm open={!!form} banDau={form} onClose={() => setForm(null)} onSaved={() => setForm(null)} />
 
       <Modal

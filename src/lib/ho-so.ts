@@ -1,15 +1,17 @@
-/** Hồ sơ đính kèm đơn hàng: Báo giá, Phiếu giao hàng */
-export type LoaiHoSo = "bao_gia" | "giao_hang";
+/** Hồ sơ đính kèm: Báo giá, Phiếu giao hàng (theo đơn), Catalogue (theo sản phẩm) */
+export type LoaiHoSoDon = "bao_gia" | "giao_hang";
+export type LoaiHoSo = LoaiHoSoDon | "catalogue";
 
-export const HO_SO: Record<LoaiHoSo, { ten: string; cotLink: "link_bao_gia" | "link_giao_hang"; cotSo: "so_tep_bao_gia" | "so_tep_giao_hang" }> = {
+export const TEN_HO_SO: Record<LoaiHoSo, string> = { bao_gia: "Báo giá", giao_hang: "Phiếu giao hàng", catalogue: "Catalogue" };
+
+export const HO_SO: Record<LoaiHoSoDon, { ten: string; cotLink: "link_bao_gia" | "link_giao_hang"; cotSo: "so_tep_bao_gia" | "so_tep_giao_hang" }> = {
   bao_gia: { ten: "Báo giá", cotLink: "link_bao_gia", cotSo: "so_tep_bao_gia" },
   giao_hang: { ten: "Phiếu giao hàng", cotLink: "link_giao_hang", cotSo: "so_tep_giao_hang" },
 };
 
+/** 1 file đính kèm (bảng tep_don_hang hoặc tep_san_pham) */
 export type TepDonHang = {
   id: number;
-  don_hang_id: number;
-  loai: LoaiHoSo;
   ten_file: string;
   kich_thuoc: number | null;
   mime: string | null;

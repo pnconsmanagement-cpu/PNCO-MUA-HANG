@@ -10,8 +10,8 @@ import { useQueryParams } from "@/lib/use-query";
 import { noiDungDon, type DonHangView } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { chuanLink } from "@/lib/hop-dong";
-import { HO_SO, type LoaiHoSo } from "@/lib/ho-so";
-import { HoSoDonModal, NutHoSo } from "@/components/ho-so-don";
+import { HO_SO, type LoaiHoSoDon } from "@/lib/ho-so";
+import { HoSoModal, NutHoSo } from "@/components/ho-so-don";
 import { Button, Card, cx, Empty, TabBar, ErrorBox, Field, Input, Loading, Modal, SectionHeader, Select, Table, Td, Th, TrangThaiPill, tenTrangThai, ViewToggle } from "@/components/ui";
 
 type Tab = "Mua hàng" | "Bán hàng" | "";
@@ -36,7 +36,7 @@ export default function DonHangPage() {
   const [loi, setLoi] = useState<string | null>(null);
   const [tiepNhan, setTiepNhan] = useState<DonHangView | null>(null);
   const [ngayGiao, setNgayGiao] = useState(homNay());
-  const [hoSo, setHoSo] = useState<{ x: DonHangView; loai: LoaiHoSo } | null>(null); // cửa sổ Báo giá / Phiếu giao hàng
+  const [hoSo, setHoSo] = useState<{ x: DonHangView; loai: LoaiHoSoDon } | null>(null); // cửa sổ Báo giá / Phiếu giao hàng
   const [thieuLink, setThieuLink] = useState(false); // lọc đơn có hợp đồng nhưng chưa dán link (từ trang Tổng quan)
 
   useEffect(() => {
@@ -180,8 +180,8 @@ export default function DonHangPage() {
       <span className="text-slate-300">—</span>
     );
 
-  const donHoSo = useMemo(() => (hoSo ? { id: hoSo.x.id, so_don: hoSo.x.so_don, link: hoSo.x[HO_SO[hoSo.loai].cotLink] ?? null } : null), [hoSo]);
-  const nutHoSo = (x: DonHangView, loai: LoaiHoSo) => (
+  const donHoSo = useMemo(() => (hoSo ? { id: hoSo.x.id, ma: hoSo.x.so_don, link: hoSo.x[HO_SO[hoSo.loai].cotLink] ?? null } : null), [hoSo]);
+  const nutHoSo = (x: DonHangView, loai: LoaiHoSoDon) => (
     <NutHoSo
       ten={HO_SO[loai].ten}
       soTep={Number(x[HO_SO[loai].cotSo] ?? 0)}
@@ -403,8 +403,8 @@ export default function DonHangPage() {
         )}
       </Card>
 
-      <HoSoDonModal
-        don={donHoSo}
+      <HoSoModal
+        doiTuong={donHoSo}
         loai={hoSo?.loai ?? "bao_gia"}
         onClose={() => setHoSo(null)}
         onDoi={tai}
