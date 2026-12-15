@@ -13,7 +13,7 @@ import { AnhSanPhamModal } from "@/components/anh-san-pham";
 import { HoSoModal, NutHoSo } from "@/components/ho-so-don";
 import { idThuMucDrive } from "@/lib/ho-so";
 import { Combobox, optDoiTac } from "@/components/combobox";
-import { Button, Card, cx, Empty, ErrorBox, Input, Modal, Pill, Select } from "@/components/ui";
+import { Button, Card, cx, Empty, ErrorBox, Input, Modal, Pill, Select, TaiThem, useHienDan } from "@/components/ui";
 
 type DongAnh = KetQuaAi["san_pham"][number] & { chon: boolean; nhom_id: number | undefined };
 
@@ -110,6 +110,10 @@ export default function SanPhamPage() {
       (a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "") || b.ma_sp.localeCompare(a.ma_sp, "vi", { numeric: true }),
     );
   }, [dm.sanPham, chuoiTim, timHoan, nhom, nhomCon, con2, ncc, tt]);
+
+  // Chỉ vẽ trước 100 dòng, cuộn xuống tự vẽ thêm (vẽ cả nghìn dòng một lúc làm trang giật mỗi lần bấm)
+  const { so: soHien, con: conLai, them: hienThem } = useHienDan(loc.length, [timHoan, nhom, nhomCon, con2, ncc, tt, che].join("|"));
+  const hien = useMemo(() => loc.slice(0, soHien), [loc, soHien]);
 
   const tenNhom = (id: number) => bang.nhom.get(id) ?? "";
   const tenCon = (id: number | null) => (id == null ? "" : bang.con.get(id) ?? "");
@@ -359,7 +363,7 @@ export default function SanPhamPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {loc.map((x, i) => {
+                {hien.map((x, i) => {
                   const ncc = tenNcc(x.ncc_mac_dinh_id);
                   const con = tenCon(x.nhom_con_id);
                   return (
@@ -421,10 +425,11 @@ export default function SanPhamPage() {
                 })}
               </tbody>
             </table>
+            <TaiThem con={conLai} onThem={hienThem} />
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-2.5 bg-nen p-2.5 sm:grid-cols-2 md:gap-3 md:p-3 xl:grid-cols-3 2xl:grid-cols-4">
-            {loc.map((x) => {
+            {hien.map((x) => {
               const ncc = tenNcc(x.ncc_mac_dinh_id);
               return (
                 <div key={x.id} onClick={(e) => chonMau(e, x)} className={cx("flex cursor-pointer flex-col rounded-xl border border-slate-200 bg-white p-3 text-[13px] shadow-sm", mau?.id === x.id && "border-blue-400 ring-2 ring-blue-400", x.trang_thai === "Ngừng" && "opacity-60")}>
@@ -458,6 +463,7 @@ export default function SanPhamPage() {
                 </div>
               );
             })}
+            <div className="col-span-full"><TaiThem con={conLai} onThem={hienThem} /></div>
           </div>
         )}
       </Card>
