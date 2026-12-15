@@ -14,6 +14,7 @@ const KHOA_BI_MAT = 'DAN_CHUOI_BI_MAT_VAO_DAY';
 function doPost(e) {
   try {
     const b = JSON.parse(e.postData.contents);
+    if (b.xoa) return xoaFile(b);
     if (!b.thuMuc || !b.han || !b.ve || !b.data) return traVe({ ok: false, loi: 'Thiếu dữ liệu' });
     if (Number(b.han) < Date.now()) return traVe({ ok: false, loi: 'Vé đã hết hạn, hãy thử lại' });
 
@@ -36,9 +37,20 @@ function doPost(e) {
   }
 }
 
+// Xóa file (đưa vào Thùng rác Drive, khôi phục được 30 ngày) khi người dùng bấm Xóa file trong app
+function xoaFile(b) {
+  if (Number(b.han) < Date.now()) return traVe({ ok: false, loi: 'Vé đã hết hạn, hãy thử lại' });
+  const chuKy = Utilities.computeHmacSha256Signature('xoa|' + b.xoa + '|' + b.han, KHOA_BI_MAT)
+    .map(function (x) { return ('0' + (x & 0xff).toString(16)).slice(-2); })
+    .join('');
+  if (chuKy !== b.ve) return traVe({ ok: false, loi: 'Vé không hợp lệ' });
+  DriveApp.getFileById(b.xoa).setTrashed(true);
+  return traVe({ ok: true });
+}
+
 // Mở link script trên trình duyệt để kiểm tra đã cài đúng
 function doGet() {
-  return traVe({ ok: true, thongBao: 'Script Google Drive cho app PNCONs đang chạy (bản 2)' });
+  return traVe({ ok: true, thongBao: 'Script Google Drive cho app PNCONs đang chạy (bản 3)' });
 }
 
 function traVe(o) {

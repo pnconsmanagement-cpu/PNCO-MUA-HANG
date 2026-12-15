@@ -9,7 +9,7 @@ import { xuatExcel } from "@/lib/csv";
 import { useQueryParams } from "@/lib/use-query";
 import { noiDungDon, type DonHangView } from "@/lib/types";
 import { useApp } from "@/components/app-context";
-import { HO_SO, type LoaiHoSoDon } from "@/lib/ho-so";
+import { HO_SO, idThuMucDrive, type LoaiHoSoDon } from "@/lib/ho-so";
 import { HoSoModal, NutHoSo } from "@/components/ho-so-don";
 import { Button, Card, cx, Empty, TabBar, ErrorBox, Field, Input, Loading, Modal, SectionHeader, Select, Table, Td, Th, TrangThaiPill, tenTrangThai, ViewToggle } from "@/components/ui";
 
@@ -168,7 +168,7 @@ export default function DonHangPage() {
     <NutHoSo
       ten={HO_SO[loai].ten}
       soTep={Number(x[HO_SO[loai].cotSo] ?? 0)}
-      coLink={!!x[HO_SO[loai].cotLink]}
+      coLink={!!x[HO_SO[loai].cotLink] && !idThuMucDrive(x[HO_SO[loai].cotLink])}
       nhacThieu={loai === "hop_dong" && !!x.co_hop_dong && x.trang_thai !== "Đã hủy"}
       onClick={() => setHoSo({ x, loai })}
     />

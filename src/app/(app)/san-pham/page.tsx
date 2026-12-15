@@ -11,6 +11,7 @@ import { layDvtId, nhomTheoTen, SanPhamForm, timNcc } from "@/components/forms";
 import { PhotoReader } from "@/components/photo-reader";
 import { AnhSanPhamModal } from "@/components/anh-san-pham";
 import { HoSoModal, NutHoSo } from "@/components/ho-so-don";
+import { idThuMucDrive } from "@/lib/ho-so";
 import { Combobox, optDoiTac } from "@/components/combobox";
 import { Button, Card, cx, Empty, ErrorBox, Input, Modal, Pill, Select } from "@/components/ui";
 
@@ -71,7 +72,7 @@ export default function SanPhamPage() {
   const doiTuongCat = useMemo(() => (moCat ? { id: moCat.id, ma: moCat.ma_sp, link: moCat.link_catalogue } : null), [moCat]);
   const nutCat = (x: SanPham) => (
     <span onClick={(e) => e.stopPropagation()}>
-      <NutHoSo ten="Catalogue" soTep={soTepCat.get(x.id) ?? 0} coLink={!!x.link_catalogue} onClick={() => setMoCat(x)} />
+      <NutHoSo ten="Catalogue" soTep={soTepCat.get(x.id) ?? 0} coLink={!!x.link_catalogue && !idThuMucDrive(x.link_catalogue)} onClick={() => setMoCat(x)} />
     </span>
   );
 

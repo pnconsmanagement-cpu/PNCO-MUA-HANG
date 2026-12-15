@@ -4,7 +4,7 @@ File thả vào app **chỉ lưu trên Google Drive**, không lưu trên Supabas
 
 - Đơn hàng có 3 ô **Báo giá**, **Hợp đồng**, **BB giao nhận**; sản phẩm có ô **Catalogue**.
 - Ô chưa có file: bấm vào mở cửa sổ kéo thả / chọn / Ctrl+V file. Ô đã có file (**N file**): bấm vào là **xem file luôn**; nút *Thêm / quản lý file* để thả thêm.
-- Thư mục lưu: link thư mục riêng của đơn / sản phẩm (nếu có dán), không thì **thư mục chung** đặt ở mục **12. Cài đặt**. Đơn hàng dùng thư mục chung thì tự tạo thư mục con theo số đơn, VD `Báo giá / DH-151226-001 / DH-151226-001 - Bao gia NCC.pdf`.
+- Thư mục lưu: 4 thư mục admin đặt ở mục **12. Cài đặt** (chỉ admin thấy link, nhân viên chỉ thả file). Đơn hàng tự có thư mục con theo số đơn, VD `Báo giá / DH-151226-001 / DH-151226-001 - Bao gia NCC.pdf`.
 
 Cần cài một script nhỏ vào tài khoản Google **một lần** (khoảng 5 phút). Chưa cài thì app chưa lưu file được.
 
@@ -13,6 +13,7 @@ Cần cài một script nhỏ vào tài khoản Google **một lần** (khoảng
 Supabase → **SQL Editor** → chạy lần lượt (file nào đã chạy rồi thì bỏ qua, chạy lại cũng không sao):
 - [`supabase/nang-cap/25-bao-gia-phieu-giao-hang.sql`](../supabase/nang-cap/25-bao-gia-phieu-giao-hang.sql)
 - [`supabase/nang-cap/26-cai-dat-link-ho-so.sql`](../supabase/nang-cap/26-cai-dat-link-ho-so.sql)
+- [`supabase/nang-cap/27-cai-dat-chi-admin.sql`](../supabase/nang-cap/27-cai-dat-chi-admin.sql)
 
 ## Bước 1: Tạo chuỗi bí mật
 
@@ -30,7 +31,7 @@ Dùng tài khoản Google **có quyền sửa** các thư mục Drive chứa h�
    - **Thực thi dưới dạng (Execute as):** *Tôi (Me)*.
    - **Người có quyền truy cập (Who has access):** *Bất kỳ ai (Anyone)*. (Script tự kiểm tra vé có chữ ký, người ngoài không ghi được.)
    - Bấm **Triển khai**, cho phép quyền truy cập Google Drive khi được hỏi (nếu báo "ứng dụng chưa được xác minh": bấm *Nâng cao → Đi tới ... (không an toàn)*, vì đây là script của chính anh/chị).
-5. Copy **URL ứng dụng web** (dạng `https://script.google.com/macros/s/.../exec`). Mở URL này trên trình duyệt, thấy chữ *"Script Google Drive cho app PNCONs đang chạy (bản 2)"* là được.
+5. Copy **URL ứng dụng web** (dạng `https://script.google.com/macros/s/.../exec`). Mở URL này trên trình duyệt, thấy chữ *"Script Google Drive cho app PNCONs đang chạy (bản 3)"* là được.
 
 > **Đã cài bản cũ rồi?** Dán lại toàn bộ `Code.gs` mới (giữ dòng chuỗi bí mật), rồi **Triển khai → Quản lý triển khai → ✏ → Phiên bản: Phiên bản mới → Triển khai**. URL giữ nguyên, không phải sửa Vercel.
 
@@ -43,7 +44,9 @@ Vercel → project → **Settings → Environment Variables**, thêm 2 biến:
 | `GOOGLE_DRIVE_SCRIPT_URL` | URL ứng dụng web ở bước 2.5 |
 | `GOOGLE_DRIVE_SCRIPT_SECRET` | Chuỗi bí mật ở bước 1 |
 
-Rồi vào **Deployments → … → Redeploy** để app nhận biến mới.
+Tick cả 3 môi trường **Production, Preview, Development**, tên biến phải đúng y hệt (chữ hoa, gạch dưới). Rồi vào **Deployments → … → Redeploy** bản Production mới nhất để app nhận biến mới (thêm biến mà không Redeploy thì app vẫn báo *chưa cài script*).
+
+App cũng cần biến `SUPABASE_SECRET_KEY` (đã có sẵn từ lúc cài app, dùng cho mục Nhân viên) để đọc link thư mục ở máy chủ.
 
 ## Bước 4: Đặt thư mục chung trong app
 
@@ -56,6 +59,6 @@ Xem file trong app dùng trang xem của Google Drive, nên người xem phải 
 ## Lưu ý
 
 - Mỗi file tối đa khoảng 45 MB (giới hạn của script Google). File lớn hơn thì tải thẳng lên Drive.
-- Bỏ file khỏi app không xóa file trên Drive.
+- Bấm **Xóa file** trong app thì file trên Drive vào Thùng rác của Drive (khôi phục được trong 30 ngày).
 - Đổi chuỗi bí mật thì sửa cả trong script và trên Vercel.
 - OneDrive: app không lưu file vào OneDrive được; dán link OneDrive vào ô link riêng thì vẫn bấm **Mở** được.

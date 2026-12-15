@@ -6,9 +6,9 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase/client";
 import { loiDeHieu } from "@/lib/format";
 import { chuanLink } from "@/lib/hop-dong";
-import { fmtDungLuong, idFileDrive, idThuMucDrive, KHOA_CAI_DAT, loaiLink, TEN_HO_SO, type LoaiHoSo, type TepDonHang } from "@/lib/ho-so";
+import { fmtDungLuong, idFileDrive, idThuMucDrive, TEN_HO_SO, type LoaiHoSo, type TepDonHang } from "@/lib/ho-so";
 import { useApp } from "./app-context";
-import { Button, cx, ErrorBox, Input, Modal } from "./ui";
+import { Button, cx, ErrorBox, Modal } from "./ui";
 
 const TOI_DA = 45 * 1024 * 1024; // giới hạn gửi qua script Google (~50 MB sau khi mã hóa)
 const KHO_CU = "ho-so-don"; // file tải lên trước đây (trên Supabase), chỉ còn để xem / xóa
@@ -80,17 +80,16 @@ function linkXemDrive(t: TepDonHang) {
 
 /**
  * Cửa sổ hồ sơ. File chỉ lưu trên Google Drive (không lưu trên Supabase).
- * xemNgay: đã có file thì mở thẳng file (xem trước), bấm "Thêm / quản lý file" mới ra phần link + vùng thả file.
+ * File vào thư mục Drive admin đặt ở mục 12. Cài đặt (nhân viên không thấy link thư mục).
+ * xemNgay: đã có file thì mở thẳng file (xem trước), bấm "Thêm / quản lý file" mới ra vùng thả file.
  */
 export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { doiTuong: DoiTuongHoSo | null; loai: LoaiHoSo; onClose: () => void; onDoi: () => void; xemNgay?: boolean }) {
   const { toi, co, dm, laAdmin } = useApp();
   const ten = TEN_HO_SO[loai];
   const ch = cauHinh(loai);
-  // catalogue: chỉ người được thêm / sửa sản phẩm mới sửa link, thêm file; đơn hàng: ai xem được đơn là được
+  // catalogue: chỉ người được thêm / sửa sản phẩm mới thêm file; đơn hàng: ai xem được đơn là được
   const duocThem = loai !== "catalogue" || co("san_pham", "them") || co("san_pham", "sua");
-  const [link, setLink] = useState("");
-  const [linkDaLuu, setLinkDaLuu] = useState("");
-  const [macDinh, setMacDinh] = useState<string | null>(null); // link thư mục chung trong Cài đặt
+  const [coThuMuc, setCoThuMuc] = useState<boolean | null>(null); // admin đã đặt thư mục Drive cho loại này trong Cài đặt chưa
   const [teps, setTeps] = useState<TepDonHang[] | null>(null);
   const [dangTai, setDangTai] = useState<DangTai[]>([]);
   const [keo, setKeo] = useState(false);
@@ -115,8 +114,6 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
 
   useEffect(() => {
     if (!don) return;
-    setLink(don.link ?? "");
-    setLinkDaLuu(don.link ?? "");
     setTeps(null);
     setDangTai([]);
     setLoi(null);
@@ -125,15 +122,14 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
     daMoNgay.current = false;
     taiDs();
     let huy = false;
-    supabase()
-      .from("cai_dat")
-      .select("gia_tri")
-      .eq("khoa", KHOA_CAI_DAT[loai])
-      .maybeSingle()
-      .then(({ data }) => !huy && setMacDinh(data?.gia_tri ?? null));
-    fetch("/api/drive-ve")
+    // link thư mục chỉ admin thấy (mục 12. Cài đặt): ở đây chỉ hỏi máy chủ đã đặt chưa
+    fetch(`/api/drive-ve?loai=${loai}`)
       .then((r) => r.json())
-      .then((v: Ve) => !huy && setDriveBat(!!v.bat))
+      .then((v: { bat?: boolean; coThuMuc?: boolean }) => {
+        if (huy) return;
+        setDriveBat(!!v.bat);
+        setCoThuMuc(!!v.coThuMuc);
+      })
       .catch(() => {});
     return () => {
       huy = true;
@@ -175,27 +171,9 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
     onClose();
   }, [onClose, onDoi]);
 
-  async function luuLink(): Promise<boolean> {
-    if (!don) return false;
-    const { error } =
-      loai === "catalogue"
-        ? await supabase().rpc("luu_link_catalogue", { p_san_pham_id: don.id, p_link: chuanLink(link) })
-        : await supabase().rpc("luu_link_ho_so", { p_don_hang_id: don.id, p_loai: loai, p_link: chuanLink(link) });
-    if (error) {
-      setLoi(loiDeHieu(error));
-      return false;
-    }
-    setLink(chuanLink(link));
-    setLinkDaLuu(chuanLink(link));
-    daDoi.current = true;
-    return true;
-  }
-
   async function taiLen(ds: File[]) {
     if (!don || !ds.length) return;
     setLoi(null);
-    // link vừa sửa mà chưa bấm Lưu thì lưu luôn, để file vào đúng thư mục
-    if (link.trim() !== linkDaLuu && !(await luuLink())) return;
     let ve: Ve;
     try {
       const r = await fetch("/api/drive-ve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: don.id, loai }) });
@@ -205,7 +183,7 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
     }
     if (ve.loi) return setLoi(ve.loi);
     if (!ve.bat) return setLoi("Chưa cài script Google Drive cho app nên chưa lưu file được. Admin xem mục 12. Cài đặt.");
-    if (!ve.thuMuc) return setLoi(`Chưa có thư mục Google Drive để lưu: dán link thư mục ở trên, hoặc admin đặt link ${ten} trong mục 12. Cài đặt.`);
+    if (!ve.thuMuc) return setLoi(`Chưa có thư mục Google Drive để lưu ${ten.toLowerCase()}: admin đặt link trong mục 12. Cài đặt.`);
     const db = supabase();
     for (const goc of ds) {
       // ảnh chụp màn hình dán vào thường tên "image.png": đặt lại tên dễ tìm
@@ -269,43 +247,58 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
   }
 
   async function xoa(t: TepDonHang) {
-    if (!confirm(`Bỏ file "${t.ten_file}" khỏi danh sách của app?${t.drive_url ? "\n\nFile trên Google Drive vẫn giữ nguyên (muốn xóa hẳn thì xóa trên Drive)." : ""}`)) return;
+    if (!confirm(`Xóa file "${t.ten_file}"?${t.drive_url ? "\n\nFile trên Google Drive sẽ vào Thùng rác của Drive (khôi phục được trong 30 ngày)." : ""}`)) return;
+    setLoi(null);
+    // xóa trên Drive trước (qua script, vé do server cấp); script bản cũ chưa có chức năng xóa thì vẫn bỏ khỏi app và báo
+    let canhBao: string | null = null;
+    if (t.drive_url) {
+      try {
+        const r = await fetch("/api/drive-ve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ xoa_tep: t.id, loai }) });
+        const v = (await r.json()) as { bat?: boolean; url?: string; idFile?: string | null; han?: number; ve?: string; loi?: string };
+        if (v.loi) return setLoi(v.loi);
+        if (v.bat && v.idFile && v.url) {
+          const kq = await fetch(v.url, { method: "POST", body: JSON.stringify({ xoa: v.idFile, han: v.han, ve: v.ve }) });
+          const j = (await kq.json().catch(() => null)) as { ok?: boolean; loi?: string } | null;
+          if (!j?.ok) canhBao = `Đã bỏ khỏi app nhưng chưa xóa được trên Drive (${j?.loi || "script không phản hồi"}). Hãy cập nhật script Google bản mới, hoặc xóa tay trên Drive.`;
+        }
+      } catch {
+        canhBao = "Đã bỏ khỏi app nhưng chưa xóa được trên Drive. Hãy xóa tay trên Drive.";
+      }
+    }
     const db = supabase();
     const { error } = await db.from(ch.bang).delete().eq("id", t.id);
     if (error) return setLoi(loiDeHieu(error));
     if (t.storage_path) void db.storage.from(KHO_CU).remove([t.storage_path]);
     daDoi.current = true;
-    if (xem?.id === t.id) setXem(null);
+    // đang xem file vừa xóa: chuyển sang file kế tiếp, hết file thì về phần thả file
+    if (xem?.id === t.id) setXem(teps?.find((x) => x.id !== t.id) ?? null);
+    if (canhBao) setLoi(canhBao);
     taiDs();
   }
 
-  const kieuLink = loaiLink(linkDaLuu);
-  const thuMucRieng = idThuMucDrive(linkDaLuu);
-  const thuMucChung = idThuMucDrive(macDinh);
-  let ghiChu: React.ReactNode = "";
-  let canhBao = false;
-  if (driveBat === false) {
-    canhBao = true;
-    ghiChu = <>Chưa cài script Google Drive nên chưa lưu file được. {laAdmin ? <Link href="/cai-dat" className="font-semibold underline">Mở Cài đặt</Link> : "Nhờ admin cài trong mục 12. Cài đặt."}</>;
-  } else if (thuMucRieng) {
-    ghiChu = "File thả vào sẽ lưu thẳng vào thư mục Drive ở link trên.";
-  } else if (thuMucChung) {
-    ghiChu =
-      (kieuLink ? "Link trên không phải thư mục Google Drive (bấm Mở vẫn xem được). " : "") +
-      (loai === "catalogue" ? "File thả vào sẽ lưu vào thư mục Catalogue chung (mục 12. Cài đặt)." : `File thả vào sẽ lưu vào thư mục ${ten} chung (mục 12. Cài đặt), trong thư mục con ${don?.ma ?? ""}.`);
-  } else if (driveBat) {
-    canhBao = true;
-    ghiChu = `Chưa có thư mục Google Drive để lưu: dán link thư mục ở trên, hoặc admin đặt link ${ten} trong mục 12. Cài đặt.`;
-  }
+  // link đã lưu trước đây (VD link hợp đồng, link catalogue của hãng): vẫn cho mở, trừ link thư mục Drive
+  const linkCu = don?.link && !idThuMucDrive(don.link) ? don.link : null;
+  const nhacAdmin = laAdmin ? <Link href="/cai-dat" className="font-semibold underline">Mở Cài đặt</Link> : "Nhờ admin kiểm tra mục 12. Cài đặt.";
+  const canhBao =
+    driveBat === false ? <>Chưa cài script Google Drive nên chưa lưu file được. {nhacAdmin}</>
+    : driveBat && coThuMuc === false ? <>Chưa có thư mục Google Drive để lưu {ten.toLowerCase()}. {nhacAdmin}</>
+    : null;
 
   return (
     <Modal open={!!don} onClose={dong} icon={loai === "giao_hang" ? Paperclip : FileText} title={ten} ma={don?.ma} wide={!!xem}
       footer={
         xem ? (
           <>
-            <Button variant="outline" className="mr-auto" onClick={() => setXem(null)}>
-              <Upload size={14} /> {duocThem ? "Thêm / quản lý file" : "Danh sách file"}
-            </Button>
+            <div className="mr-auto flex gap-2">
+              <Button variant="outline" onClick={() => setXem(null)}>
+                <Upload size={14} /> {duocThem ? "Thêm / quản lý file" : "Danh sách file"}
+              </Button>
+              {(xem.nguoi_tai_id === toi.id || co(ch.trang, "xoa")) && (
+                <Button variant="outline" className="border-red-200 text-red-600 hover:bg-red-50" onClick={() => xoa(xem)}>
+                  <Trash2 size={14} /> Xóa file này
+                </Button>
+              )}
+            </div>
             {xem.drive_url && (
               <a href={xem.drive_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                 <ExternalLink size={14} /> Mở trên Drive
@@ -354,34 +347,12 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
         <div className="space-y-4">
           <ErrorBox msg={loi} />
 
-          <div>
-            <div className="mb-1 text-sm font-semibold text-slate-700">
-              {loai === "catalogue" ? "Link catalogue hoặc thư mục Google Drive riêng" : "Link thư mục Google Drive riêng cho đơn này"}
-              {thuMucChung && <span className="ml-1 font-normal text-slate-400">(không bắt buộc)</span>}
-            </div>
-            <div className="flex gap-2">
-              <Input
-                value={link}
-                onChange={(e) => setLink(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && duocThem && luuLink()}
-                readOnly={!duocThem}
-                placeholder={thuMucChung ? "Bỏ trống: dùng thư mục chung trong Cài đặt" : "Dán link thư mục, VD: https://drive.google.com/drive/folders/..."}
-              />
-              {duocThem && <Button variant="navy" onClick={luuLink} disabled={link.trim() === linkDaLuu}>Lưu</Button>}
-              {(linkDaLuu || macDinh) && (
-                <a
-                  href={chuanLink(linkDaLuu || macDinh)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-700 hover:bg-blue-100"
-                  title={linkDaLuu ? "Mở link" : "Mở thư mục chung trong Cài đặt"}
-                >
-                  <ExternalLink size={14} /> Mở
-                </a>
-              )}
-            </div>
-            {duocThem && ghiChu && <p className={cx("mt-1 text-xs", canhBao ? "text-amber-700" : "text-slate-500")}>{ghiChu}</p>}
-          </div>
+          {duocThem && canhBao && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">{canhBao}</p>}
+          {linkCu && (
+            <a href={chuanLink(linkCu)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline">
+              <ExternalLink size={14} /> {loai === "catalogue" ? "Mở link catalogue" : `Mở link ${ten.toLowerCase()} đã lưu`}
+            </a>
+          )}
 
           {duocThem && (
             <div
