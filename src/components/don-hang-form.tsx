@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Image as ImageIcon, CalendarClock, CalendarDays, CheckCircle2, Copy, ExternalLink, FileSignature, FileText, HardHat, ListChecks, Package, Percent, Plus, Printer, Search, ShoppingCart, Store, Trash2, Truck, Warehouse, X, XCircle } from "lucide-react";
 import { chuanLink, MUC_CAN_HOP_DONG } from "@/lib/hop-dong";
 import { supabase } from "@/lib/supabase/client";
@@ -12,7 +12,7 @@ import { Combobox, optDoiTac as luaChonDoiTac } from "@/components/combobox";
 import { DoiTacForm, doiTacTuAnh, nhomTheoTen, SanPhamForm } from "@/components/forms";
 import { PhotoReader } from "@/components/photo-reader";
 import { thongBao } from "@/components/thong-bao";
-import { Button, cx, ErrorBox, Field, FormSection, Input, Loading, Modal, Pill, Select, Textarea, TrangThaiPill } from "@/components/ui";
+import { Button, cx, ErrorBox, Field, FormSection, Input, Loading, Modal, Pill, Select, TaiThem, Textarea, TrangThaiPill, useHienDan } from "@/components/ui";
 
 type Dong = {
   key: string;
@@ -202,20 +202,68 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
         .map((d) => luaChonDoiTac(d)),
     [dm.doiTac, laMua, dau?.doi_tac_id],
   );
+  // Bảng tra theo id (Map) dùng chung cho cả form: trước đây mỗi lần gõ 1 phím lại .find() trên cả danh mục
+  // cho từng dòng → form đơn hàng giật khi danh mục sản phẩm lớn.
+  const bang = useMemo(() => {
+    const spTheoId = new Map(dm.sanPham.map((s) => [s.id, s]));
+    const dvt = new Map(dm.dvt.map((d) => [d.id, d.ten]));
+    const hang = new Map(dm.nhomCon2.map((h) => [h.id, h.ten]));
+    const nhom = new Map(dm.nhomHang.map((n) => [n.id, n.ten]));
+    return { spTheoId, dvt, hang, nhom };
+  }, [dm.sanPham, dm.dvt, dm.nhomCon2, dm.nhomHang]);
+  // Chuỗi tìm (đã bỏ dấu) tính 1 lần cho mỗi sản phẩm, không tính lại mỗi lần gõ
+  const chuoiTim = useMemo(
+    () => new Map(dm.sanPham.map((s) => [s.id, boDau([s.ma_sp, s.ten_sp, s.ma_hang_ncc, s.thong_so, bang.hang.get(s.nhom_con2_id ?? -1)].filter(Boolean).join(" "))])),
+    [dm.sanPham, bang],
+  );
+  // Các sản phẩm đã tick: chỉ đổi khi tick / bỏ tick, KHÔNG đổi khi gõ số lượng / đơn giá
+  const khoaDaChon = dong.map((d) => d.san_pham_id ?? "").filter(Boolean).join(",");
+  const daChon = useMemo(() => new Set(khoaDaChon ? khoaDaChon.split(",").map(Number) : []), [khoaDaChon]);
+
   const optSp = useMemo(
     () =>
       dm.sanPham
-        .filter((s) => s.trang_thai === "Đang dùng" || dong.some((d) => d.san_pham_id === s.id))
+        .filter((s) => s.trang_thai === "Đang dùng" || daChon.has(s.id))
         .map((s) => ({
           value: s.id,
           label: `${s.ten_sp}${s.thong_so ? ` – ${s.thong_so}` : ""}`,
-          sub: [s.ma_sp, s.ma_hang_ncc, dm.nhomHang.find((n) => n.id === s.nhom_hang_id)?.ten].filter(Boolean).join(" · "),
+          sub: [s.ma_sp, s.ma_hang_ncc, bang.nhom.get(s.nhom_hang_id)].filter(Boolean).join(" · "),
         })),
-    [dm.sanPham, dm.nhomHang, dong],
+    [dm.sanPham, bang, daChon],
   );
 
-  const sp = (sid: number | null) => dm.sanPham.find((s) => s.id === sid);
-  const dvt = (sid: number | null) => dm.dvt.find((d) => d.id === sp(sid)?.dvt_id)?.ten ?? "";
+  const sp = (sid: number | null) => (sid == null ? undefined : bang.spTheoId.get(sid));
+  const dvt = (sid: number | null) => bang.dvt.get(sp(sid)?.dvt_id ?? -1) ?? "";
+
+  // ----- bảng chọn vật tư (lọc chạy ngầm sau khi gõ, ô tìm không bị khựng) -----
+  const timHoan = useDeferredValue(tim);
+  const tuKhoa = boDau(timHoan.trim());
+  const doiTacId = dau?.doi_tac_id ?? null;
+  const dsLoc = useMemo(
+    () =>
+      dm.sanPham
+        .filter(
+          (s) =>
+            s.trang_thai === "Đang dùng" &&
+            (!locNhom || (locNhom.startsWith("c") ? `c${s.nhom_con_id}` === locNhom : String(s.nhom_hang_id) === locNhom)) &&
+            (!laMua || !chiNcc || !doiTacId || s.ncc_mac_dinh_id === doiTacId) &&
+            (!tuKhoa || chuoiTim.get(s.id)!.includes(tuKhoa)),
+        )
+        .sort((a, b) => a.ma_sp.localeCompare(b.ma_sp, "vi", { numeric: true })),
+    [dm.sanPham, locNhom, laMua, chiNcc, doiTacId, tuKhoa, chuoiTim],
+  );
+  const dongMoi = useCallback(
+    (s: SanPham): Dong => ({ ...dongTrong(), vat_pct: vatChung, san_pham_id: s.id, don_gia: String((laMua ? s.gia_nhap_gan_nhat : s.gia_ban) ?? "") }),
+    [vatChung, laMua],
+  );
+  const tick = useCallback(
+    (s: SanPham) =>
+      setDong((ds) =>
+        ds.some((d) => d.san_pham_id === s.id) ? ds.filter((d) => d.san_pham_id !== s.id) : [...ds.filter((d) => d.san_pham_id || d.goi_y), dongMoi(s)],
+      ),
+    [dongMoi],
+  );
+  const dienThoai = useDienThoai();
 
   const tinh = dong.reduce(
     (t, d) => {
@@ -350,22 +398,7 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
       </div>
     );
 
-  // ----- bảng chọn vật tư -----
-  const daChon = new Set(dong.map((d) => d.san_pham_id).filter(Boolean) as number[]);
-  const giaTheoBang = (s: SanPham) => (laMua ? s.gia_nhap_gan_nhat : s.gia_ban);
-  const hang = (s: SanPham) => dm.nhomCon2.find((h) => h.id === s.nhom_con2_id)?.ten;
-  const tuKhoa = boDau(tim.trim());
-  const dsLoc = dm.sanPham
-    .filter((s) => s.trang_thai === "Đang dùng")
-    .filter((s) => !locNhom || (locNhom.startsWith("c") ? `c${s.nhom_con_id}` === locNhom : String(s.nhom_hang_id) === locNhom))
-    .filter((s) => !laMua || !chiNcc || !dau.doi_tac_id || s.ncc_mac_dinh_id === dau.doi_tac_id)
-    .filter((s) => !tuKhoa || [s.ma_sp, s.ten_sp, s.ma_hang_ncc, s.thong_so, hang(s)].some((v) => boDau(v).includes(tuKhoa)))
-    .sort((a, b) => a.ma_sp.localeCompare(b.ma_sp, "vi", { numeric: true }));
-  const dongMoi = (s: SanPham): Dong => ({ ...dongTrong(), vat_pct: vatChung, san_pham_id: s.id, don_gia: String(giaTheoBang(s) ?? "") });
-  function tick(s: SanPham) {
-    if (daChon.has(s.id)) setDong((ds) => ds.filter((d) => d.san_pham_id !== s.id));
-    else setDong((ds) => [...ds.filter((d) => d.san_pham_id || d.goi_y), dongMoi(s)]);
-  }
+  const hang = (s: SanPham) => bang.hang.get(s.nhom_con2_id ?? -1);
   function chonHetDangLoc() {
     const them = dsLoc.filter((s) => !daChon.has(s.id)).map(dongMoi);
     setDong((ds) => [...ds.filter((d) => d.san_pham_id || d.goi_y), ...them]);
@@ -645,80 +678,23 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
                   ])}
                 </Select>
               </div>
-              {/* Điện thoại: danh sách thẻ, chạm cả dòng để tick */}
-              <div className="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto border-t border-slate-200 md:hidden">
-                {dsLoc.slice(0, 300).map((s) => {
-                  const co = daChon.has(s.id);
-                  const g = giaTheoBang(s);
-                  const ton = tonKho[s.ma_sp] ?? 0;
-                  return (
-                    <button type="button" key={s.id} onClick={() => tick(s)} className={cx("flex w-full items-center gap-2.5 px-3 py-2.5 text-left", co ? "bg-green-50/80" : "active:bg-sky-50")}>
-                      <input type="checkbox" checked={co} readOnly tabIndex={-1} className="h-5 w-5 shrink-0 accent-green-600" />
-                      <AnhNho src={s.hinh_anh} alt={s.ten_sp} />
-                      <span className="min-w-0 flex-1">
-                        <span className="line-clamp-2 text-sm font-semibold leading-snug text-slate-800">{s.ten_sp}</span>
-                        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500">
-                          <span className="font-mono font-semibold text-sky-700">{s.ma_sp}</span>
-                          {hang(s) && <span>{hang(s)}</span>}
-                          <span>Tồn: <b className={ton > 0 ? "text-slate-700" : ""}>{fmtTien(ton)}</b> {dm.dvt.find((x) => x.id === s.dvt_id)?.ten}</span>
-                        </span>
-                      </span>
-                      {xemGia && <span className="shrink-0 text-right font-mono text-xs font-semibold text-green-700">{g != null ? `${fmtTien(g)} đ` : <span className="text-slate-300">—</span>}</span>}
-                    </button>
-                  );
-                })}
-                {dsLoc.length === 0 && <div className="px-4 py-6 text-center text-sm text-slate-400">Không có sản phẩm khớp bộ lọc{laMua && chiNcc && dau.doi_tac_id ? ". Bỏ tick \"Chỉ SP của NCC đã chọn\" để xem tất cả." : ""}</div>}
-                {dsLoc.length > 300 && <div className="px-4 py-2 text-center text-xs text-slate-400">Hiện 300 / {dsLoc.length} sản phẩm. Gõ tìm để lọc thêm.</div>}
-              </div>
-              <div className="hidden max-h-[420px] overflow-auto border-t border-slate-200 md:block">
-                <table className="w-full min-w-[760px] table-fixed text-sm">
-                  <colgroup>
-                    <col className="w-12" />
-                    <col className="w-16" />
-                    <col className="w-28" />
-                    <col />
-                    <col className="w-20" />
-                    {xemGia && <col className="w-36" />}
-                    <col className="w-24" />
-                  </colgroup>
-                  <thead className="sticky top-0 z-10 bg-slate-100 text-[11px] font-bold uppercase tracking-wide text-slate-600">
-                    <tr className="whitespace-nowrap">
-                      <th className="px-2 py-2.5 text-center">Tick</th>
-                      <th className="px-2 py-2.5 text-center">Ảnh</th>
-                      <th className="px-2 py-2.5 text-left">Mã VT</th>
-                      <th className="px-2 py-2.5 text-left">Tên sản phẩm / vật tư M&E</th>
-                      <th className="px-2 py-2.5 text-center">ĐVT</th>
-                      {xemGia && <th className="px-3 py-2.5 text-right">Đơn giá</th>}
-                      <th className="px-4 py-2.5 text-right">Tồn kho</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {dsLoc.slice(0, 300).map((s) => {
-                      const co = daChon.has(s.id);
-                      const g = giaTheoBang(s);
-                      const ton = tonKho[s.ma_sp] ?? 0;
-                      return (
-                        <tr key={s.id} onClick={() => tick(s)} className={cx("cursor-pointer align-middle", co ? "bg-green-50/80" : "hover:bg-sky-50/50")}>
-                          <td className="px-2 py-2 text-center"><input type="checkbox" checked={co} readOnly className="h-4 w-4 accent-green-600" /></td>
-                          <td className="px-2 py-2"><AnhNho src={s.hinh_anh} alt={s.ten_sp} /></td>
-                          <td className="truncate px-2 py-2 font-mono text-xs font-semibold text-sky-700">{s.ma_sp}</td>
-                          <td className="px-2 py-2">
-                            <div className="line-clamp-2 font-semibold leading-snug text-slate-800">{s.ten_sp}</div>
-                            {(hang(s) || s.ma_hang_ncc) && <div className="truncate text-[11px] text-slate-400">{[hang(s) && `Hãng: ${hang(s)}`, s.ma_hang_ncc].filter(Boolean).join(" · ")}</div>}
-                          </td>
-                          <td className="px-2 py-2 text-center text-slate-600">{dm.dvt.find((x) => x.id === s.dvt_id)?.ten}</td>
-                          {xemGia && <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-semibold text-green-700">{g != null ? `${fmtTien(g)} đ` : <span className="text-slate-300">—</span>}</td>}
-                          <td className={cx("px-4 py-2 text-right font-mono", ton > 0 ? "font-semibold text-slate-700" : "text-slate-400")}>{fmtTien(ton)}</td>
-                        </tr>
-                      );
-                    })}
-                    {dsLoc.length === 0 && (
-                      <tr><td colSpan={xemGia ? 7 : 6} className="px-4 py-6 text-center text-sm text-slate-400">{locNhom && !tuKhoa && !chiNcc ? "Nhóm này chưa có sản phẩm nào. Thêm sản phẩm vào nhóm ở trang Sản phẩm & Vật tư." : laMua && chiNcc && dau.doi_tac_id && !tuKhoa && !locNhom ? "NCC này chưa có sản phẩm nào (theo NCC mặc định của sản phẩm). Bỏ tick \"Chỉ SP của NCC đã chọn\" để xem tất cả." : "Không có sản phẩm khớp bộ lọc"}</td></tr>
-                    )}
-                  </tbody>
-                </table>
-                {dsLoc.length > 300 && <div className="px-4 py-2 text-center text-xs text-slate-400">Hiện 300 / {dsLoc.length} sản phẩm. Gõ tìm để lọc thêm.</div>}
-              </div>
+              <BangChon
+                ds={dsLoc}
+                daChon={daChon}
+                tonKho={tonKho}
+                laMua={laMua}
+                xemGia={xemGia}
+                dienThoai={dienThoai}
+                bang={bang}
+                onTick={tick}
+                rong={
+                  locNhom && !tuKhoa && !chiNcc
+                    ? "Nhóm này chưa có sản phẩm nào. Thêm sản phẩm vào nhóm ở trang Sản phẩm & Vật tư."
+                    : laMua && chiNcc && dau.doi_tac_id && !tuKhoa && !locNhom
+                      ? "NCC này chưa có sản phẩm nào (theo NCC mặc định của sản phẩm). Bỏ tick \"Chỉ SP của NCC đã chọn\" để xem tất cả."
+                      : `Không có sản phẩm khớp bộ lọc${laMua && chiNcc && dau.doi_tac_id ? ". Bỏ tick \"Chỉ SP của NCC đã chọn\" để xem tất cả." : ""}`
+                }
+              />
             </section>
           )}
 
@@ -1032,3 +1008,130 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
     </div>
   );
 }
+
+/** Điện thoại (màn hẹp) hay máy tính: chỉ vẽ 1 kiểu danh sách thay vì vẽ cả 2 rồi ẩn 1 bằng CSS */
+function useDienThoai() {
+  const [dt, setDt] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const doi = () => setDt(mq.matches);
+    doi();
+    mq.addEventListener("change", doi);
+    return () => mq.removeEventListener("change", doi);
+  }, []);
+  return dt;
+}
+
+type BangTra = { dvt: Map<number, string>; hang: Map<number, string> };
+
+/**
+ * Bảng tick chọn vật tư. Tách riêng + memo: gõ số lượng, đơn giá, ghi chú... ở phần dưới form
+ * không vẽ lại hàng trăm dòng sản phẩm này nữa (trước đây mỗi phím gõ vẽ lại ~600 dòng).
+ */
+const BangChon = memo(function BangChon({
+  ds,
+  daChon,
+  tonKho,
+  laMua,
+  xemGia,
+  dienThoai,
+  bang,
+  onTick,
+  rong,
+}: {
+  ds: SanPham[];
+  daChon: Set<number>;
+  tonKho: Record<string, number>;
+  laMua: boolean;
+  xemGia: boolean;
+  dienThoai: boolean;
+  bang: BangTra;
+  onTick: (s: SanPham) => void;
+  rong: string;
+}) {
+  const { so, con, them } = useHienDan(ds.length, `${ds.length}:${ds[0]?.id ?? ""}`, 60);
+  const hien = ds.slice(0, so);
+  const gia = (s: SanPham) => (laMua ? s.gia_nhap_gan_nhat : s.gia_ban);
+  const hang = (s: SanPham) => bang.hang.get(s.nhom_con2_id ?? -1);
+  const dvt = (s: SanPham) => bang.dvt.get(s.dvt_id);
+
+  if (dienThoai)
+    return (
+      <div className="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto border-t border-slate-200">
+        {hien.map((s) => {
+          const co = daChon.has(s.id);
+          const g = gia(s);
+          const ton = tonKho[s.ma_sp] ?? 0;
+          return (
+            <button type="button" key={s.id} onClick={() => onTick(s)} className={cx("flex w-full items-center gap-2.5 px-3 py-2.5 text-left", co ? "bg-green-50/80" : "active:bg-sky-50")}>
+              <input type="checkbox" checked={co} readOnly tabIndex={-1} className="h-5 w-5 shrink-0 accent-green-600" />
+              <AnhNho src={s.hinh_anh} alt={s.ten_sp} />
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 text-sm font-semibold leading-snug text-slate-800">{s.ten_sp}</span>
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500">
+                  <span className="font-mono font-semibold text-sky-700">{s.ma_sp}</span>
+                  {hang(s) && <span>{hang(s)}</span>}
+                  <span>Tồn: <b className={ton > 0 ? "text-slate-700" : ""}>{fmtTien(ton)}</b> {dvt(s)}</span>
+                </span>
+              </span>
+              {xemGia && <span className="shrink-0 text-right font-mono text-xs font-semibold text-green-700">{g != null ? `${fmtTien(g)} đ` : <span className="text-slate-300">—</span>}</span>}
+            </button>
+          );
+        })}
+        {ds.length === 0 && <div className="px-4 py-6 text-center text-sm text-slate-400">{rong}</div>}
+        <TaiThem con={con} onThem={them} />
+      </div>
+    );
+
+  return (
+    <div className="max-h-[420px] overflow-auto border-t border-slate-200">
+      <table className="w-full min-w-[760px] table-fixed text-sm">
+        <colgroup>
+          <col className="w-12" />
+          <col className="w-16" />
+          <col className="w-28" />
+          <col />
+          <col className="w-20" />
+          {xemGia && <col className="w-36" />}
+          <col className="w-24" />
+        </colgroup>
+        <thead className="sticky top-0 z-10 bg-slate-100 text-[11px] font-bold uppercase tracking-wide text-slate-600">
+          <tr className="whitespace-nowrap">
+            <th className="px-2 py-2.5 text-center">Tick</th>
+            <th className="px-2 py-2.5 text-center">Ảnh</th>
+            <th className="px-2 py-2.5 text-left">Mã VT</th>
+            <th className="px-2 py-2.5 text-left">Tên sản phẩm / vật tư M&amp;E</th>
+            <th className="px-2 py-2.5 text-center">ĐVT</th>
+            {xemGia && <th className="px-3 py-2.5 text-right">Đơn giá</th>}
+            <th className="px-4 py-2.5 text-right">Tồn kho</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {hien.map((s) => {
+            const co = daChon.has(s.id);
+            const g = gia(s);
+            const ton = tonKho[s.ma_sp] ?? 0;
+            return (
+              <tr key={s.id} onClick={() => onTick(s)} className={cx("cursor-pointer align-middle", co ? "bg-green-50/80" : "hover:bg-sky-50/50")}>
+                <td className="px-2 py-2 text-center"><input type="checkbox" checked={co} readOnly className="h-4 w-4 accent-green-600" /></td>
+                <td className="px-2 py-2"><AnhNho src={s.hinh_anh} alt={s.ten_sp} /></td>
+                <td className="truncate px-2 py-2 font-mono text-xs font-semibold text-sky-700">{s.ma_sp}</td>
+                <td className="px-2 py-2">
+                  <div className="line-clamp-2 font-semibold leading-snug text-slate-800">{s.ten_sp}</div>
+                  {(hang(s) || s.ma_hang_ncc) && <div className="truncate text-[11px] text-slate-400">{[hang(s) && `Hãng: ${hang(s)}`, s.ma_hang_ncc].filter(Boolean).join(" · ")}</div>}
+                </td>
+                <td className="px-2 py-2 text-center text-slate-600">{dvt(s)}</td>
+                {xemGia && <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-semibold text-green-700">{g != null ? `${fmtTien(g)} đ` : <span className="text-slate-300">—</span>}</td>}
+                <td className={cx("px-4 py-2 text-right font-mono", ton > 0 ? "font-semibold text-slate-700" : "text-slate-400")}>{fmtTien(ton)}</td>
+              </tr>
+            );
+          })}
+          {ds.length === 0 && (
+            <tr><td colSpan={xemGia ? 7 : 6} className="px-4 py-6 text-center text-sm text-slate-400">{rong}</td></tr>
+          )}
+        </tbody>
+      </table>
+      <TaiThem con={con} onThem={them} />
+    </div>
+  );
+});

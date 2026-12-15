@@ -1,7 +1,7 @@
 "use client";
 
 import { X, type LucideIcon } from "lucide-react";
-import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -399,6 +399,42 @@ export function TabBar<K extends string>({ items, value, onChange }: { items: Ta
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Danh sách dài: chỉ vẽ trước một phần, cuộn gần tới cuối thì tự vẽ thêm.
+ * Vẽ cả nghìn dòng (mỗi dòng nhiều nút, ảnh) một lúc làm trang giật mỗi lần bấm / gõ.
+ * `khoa` đổi (đổi bộ lọc, gõ tìm) thì quay về số dòng ban đầu.
+ */
+export function useHienDan(tong: number, khoa: string, buoc = 100) {
+  const [so, setSo] = useState(buoc);
+  const [khoaCu, setKhoaCu] = useState(khoa);
+  if (khoaCu !== khoa) {
+    setKhoaCu(khoa);
+    setSo(buoc);
+  }
+  const them = useCallback(() => setSo((n) => n + buoc), [buoc]);
+  return { so: Math.min(so, tong), con: Math.max(0, tong - so), them };
+}
+
+/** Đặt ở cuối danh sách: lọt vào màn hình thì gọi onThem (kèm nút bấm tay phòng khi trình duyệt cũ) */
+export function TaiThem({ con, onThem }: { con: number; onThem: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || con <= 0 || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && onThem(), { rootMargin: "400px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [con, onThem]);
+  if (con <= 0) return null;
+  return (
+    <div ref={ref} className="px-4 py-2 text-center">
+      <button type="button" onClick={onThem} className="text-xs font-semibold text-blue-600 hover:underline">
+        Hiện thêm ({con} dòng nữa)
+      </button>
     </div>
   );
 }
