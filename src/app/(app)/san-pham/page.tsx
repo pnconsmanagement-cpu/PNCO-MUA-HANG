@@ -1,5 +1,6 @@
 "use client";
 
+import { docNho, ghiNho, KHOA_TON, layTonKho } from "@/lib/bo-nho";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Copy, FileDown, ImageIcon, LayoutGrid, List, Package, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
@@ -15,6 +16,12 @@ import { idThuMucDrive } from "@/lib/ho-so";
 import { Combobox, optDoiTac } from "@/components/combobox";
 import { Button, Card, cx, Empty, ErrorBox, Input, Modal, Pill, Select, TaiThem, useHienDan } from "@/components/ui";
 
+function bangTon(ds: TonKho[] | undefined) {
+  const m: Record<string, Record<string, number>> = {};
+  for (const r of ds ?? []) (m[r.ma_sp] ??= {})[r.vi_tri] = Number(r.ton);
+  return m;
+}
+
 type DongAnh = KetQuaAi["san_pham"][number] & { chon: boolean; nhom_id: number | undefined };
 
 export default function SanPhamPage() {
@@ -24,7 +31,7 @@ export default function SanPhamPage() {
   const xemGia = co("gia", "xem");
   const [moAnh, setMoAnh] = useState<SanPham | null>(null);
   const [moCat, setMoCat] = useState<SanPham | null>(null); // cửa sổ Catalogue (link + file)
-  const [soTepCat, setSoTepCat] = useState<Map<number, number>>(new Map());
+  const [soTepCat, setSoTepCat] = useState<Map<number, number>>(() => docNho<Map<number, number>>("so_tep_cat") ?? new Map());
   const [tim, setTim] = useState("");
   const [nhom, setNhom] = useState("");
   const [nhomCon, setNhomCon] = useState("");
@@ -38,20 +45,14 @@ export default function SanPhamPage() {
   }, []);
   const [form, setForm] = useState<Partial<SanPham> | null>(null);
   const [mau, setMau] = useState<SanPham | null>(null); // sản phẩm đang chọn để copy
-  const [ton, setTon] = useState<Record<string, Record<string, number>>>({});
+  const [ton, setTon] = useState<Record<string, Record<string, number>>>(() => bangTon(docNho<TonKho[]>(KHOA_TON)));
   const [anh, setAnh] = useState<{ ds: DongAnh[]; ncc: number | null; anhId: number | null } | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   const [dang, setDang] = useState(false);
 
   useEffect(() => {
-    supabase()
-      .from("v_ton_kho")
-      .select("vi_tri,ma_sp,ton")
-      .then(({ data }) => {
-        const m: Record<string, Record<string, number>> = {};
-        for (const r of (data ?? []) as TonKho[]) (m[r.ma_sp] ??= {})[r.vi_tri] = Number(r.ton);
-        setTon(m);
-      });
+    // bảng tồn đọc chung với các trang khác (không đọc lại view nặng mỗi lần mở trang)
+    layTonKho().then((d) => setTon(bangTon(d)), () => {});
     taiSoTepCat();
     // Tồn kho chỉ đổi khi có đơn / điều chỉnh tồn, không đổi khi sửa thông tin sản phẩm:
     // tải 1 lần khi mở trang (trước đây tải lại cả bảng tồn sau MỖI lần lưu sản phẩm)
@@ -66,6 +67,7 @@ export default function SanPhamPage() {
       .then(({ data }) => {
         const m = new Map<number, number>();
         for (const r of (data ?? []) as { san_pham_id: number }[]) m.set(r.san_pham_id, (m.get(r.san_pham_id) ?? 0) + 1);
+        ghiNho("so_tep_cat", m);
         setSoTepCat(m);
       });
   }

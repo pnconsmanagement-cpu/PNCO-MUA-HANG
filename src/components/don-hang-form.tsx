@@ -1,5 +1,6 @@
 "use client";
 
+import { layTonKho } from "@/lib/bo-nho";
 import Link from "next/link";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Image as ImageIcon, CalendarClock, CalendarDays, CheckCircle2, Copy, ExternalLink, FileSignature, FileText, HardHat, ListChecks, Package, Percent, Plus, Printer, Search, ShoppingCart, Store, Trash2, Truck, Warehouse, X, XCircle } from "lucide-react";
@@ -110,14 +111,12 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
   const [tonKho, setTonKho] = useState<Record<string, number>>({});
 
   useEffect(() => {
-    supabase()
-      .from("v_ton_kho")
-      .select("ma_sp,ton")
-      .then(({ data }) => {
-        const m: Record<string, number> = {};
-        for (const r of (data ?? []) as { ma_sp: string; ton: number }[]) m[r.ma_sp] = (m[r.ma_sp] ?? 0) + Number(r.ton || 0);
-        setTonKho(m);
-      });
+    // bảng tồn đọc chung với các trang (mở form không phải đọc lại view nặng); lưu / duyệt xong thì đọc mới
+    layTonKho(lanTai > 0).then((data) => {
+      const m: Record<string, number> = {};
+      for (const r of data) m[r.ma_sp] = (m[r.ma_sp] ?? 0) + Number(r.ton || 0);
+      setTonKho(m);
+    }, () => {});
   }, [lanTai]);
 
   // Tải đơn

@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase/client";
 import { cuoiThang, dauThang, fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
 import { useQueryParams } from "@/lib/use-query";
+import { useNho } from "@/lib/bo-nho";
 import { noiDungDon, type DonHangView } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { HO_SO, idThuMucDrive, type LoaiHoSoDon } from "@/lib/ho-so";
@@ -33,7 +34,6 @@ export default function DonHangPage() {
   const [tim, setTim] = useState("");
   const [che, setChe] = useState<"the" | "bang">("bang");
   const [moLoc, setMoLoc] = useState(false); // điện thoại: bộ lọc thu gọn, bấm "Bộ lọc" mới mở
-  const [rows, setRows] = useState<DonHangView[] | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   const [tiepNhan, setTiepNhan] = useState<DonHangView | null>(null);
   const [ngayGiao, setNgayGiao] = useState(homNay());
@@ -54,17 +54,13 @@ export default function DonHangPage() {
     if (window.innerWidth < 768) setChe("the");
   }, [q]);
 
-  const [choDuyet, setChoDuyet] = useState<{ mua: number; ban: number }>({ mua: 0, ban: 0 });
-  useEffect(() => {
-    if (!rows) return; // chỉ đếm 1 lần sau mỗi lần tải xong danh sách
-    const db = supabase();
-    // đếm thẳng trên bảng don_hang (trạng thái "Mới" hiển thị = trạng thái gốc "Mới"), không qua view có cộng tiền
-    const dem = (hm: string) => db.from("don_hang").select("id", { count: "exact", head: true }).eq("hang_muc", hm).eq("trang_thai", "Mới");
-    Promise.all([dem("Mua hàng"), dem("Bán hàng")]).then(([a, b]) => setChoDuyet({ mua: a.count ?? 0, ban: b.count ?? 0 }));
-  }, [rows]);
 
-  const tai = useCallback(async () => {
-    setRows(null);
+  // Danh sách nhớ theo bộ lọc: chuyển trang rồi quay lại hiện ngay, tải mới ở nền.
+  // Lưu / duyệt / hủy đơn: tải lại nhưng vẫn giữ bảng cũ trên màn hình (không xóa trắng, không quay vòng chờ).
+  const [lanTai, setLanTai] = useState(0);
+  const tai = useCallback(() => setLanTai((n) => n + 1), []);
+  const khoaDs = q ? `don_hang:${[tab, tuNgay, denNgay, nv, tt, duAn, doiTac, thieuLink].join("|")}` : null;
+  const rows = useNho<DonHangView[]>(khoaDs, async () => {
     let r = supabase().from("v_don_hang").select("*").gte("ngay_dat", tuNgay).lte("ngay_dat", denNgay).order("ngay_dat", { ascending: false }).order("so_don", { ascending: false });
     if (tab) r = r.eq("hang_muc", tab);
     if (nv) r = r.eq("nguoi_lap_id", nv);
@@ -73,14 +69,18 @@ export default function DonHangPage() {
     if (doiTac) r = r.eq("doi_tac_id", doiTac);
     if (thieuLink) r = r.eq("co_hop_dong", true).is("link_hop_dong", null).neq("trang_thai", "Đã hủy");
     const { data, error } = await r.limit(2000);
-    if (error) setLoi(loiDeHieu(error));
-    setRows((data ?? []) as DonHangView[]);
-  }, [tab, tuNgay, denNgay, nv, tt, duAn, doiTac, thieuLink]);
+    if (error) throw error;
+    return (data ?? []) as DonHangView[];
+  }, { lan: lanTai + phienDon, onLoi: (e) => setLoi(loiDeHieu(e)) }) ?? null;
 
+  const [choDuyet, setChoDuyet] = useState<{ mua: number; ban: number }>({ mua: 0, ban: 0 });
   useEffect(() => {
-    if (!q) return;
-    tai();
-  }, [tai, q, phienDon]);
+    if (!rows) return; // chỉ đếm 1 lần sau mỗi lần tải xong danh sách
+    const db = supabase();
+    // đếm thẳng trên bảng don_hang (trạng thái "Mới" hiển thị = trạng thái gốc "Mới"), không qua view có cộng tiền
+    const dem = (hm: string) => db.from("don_hang").select("id", { count: "exact", head: true }).eq("hang_muc", hm).eq("trang_thai", "Mới");
+    Promise.all([dem("Mua hàng"), dem("Bán hàng")]).then(([a, b]) => setChoDuyet({ mua: a.count ?? 0, ban: b.count ?? 0 }));
+  }, [rows]);
 
   const timHoan = useDeferredValue(tim); // gõ tìm không làm giật ô nhập
   const loc = useMemo(() => {
