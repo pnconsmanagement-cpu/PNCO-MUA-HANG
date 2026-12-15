@@ -11,6 +11,7 @@ import { noiDungDon, type DonHangView } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { HO_SO, idThuMucDrive, type LoaiHoSoDon } from "@/lib/ho-so";
 import { HoSoModal, NutHoSo } from "@/components/ho-so-don";
+import { Combobox, optDoiTac } from "@/components/combobox";
 import { Button, Card, cx, Empty, TabBar, ErrorBox, Field, Input, Loading, Modal, SectionHeader, Select, Table, TaiThem, Td, Th, TrangThaiPill, tenTrangThai, useHienDan, ViewToggle } from "@/components/ui";
 
 type Tab = "Mua hàng" | "Bán hàng" | "";
@@ -28,6 +29,7 @@ export default function DonHangPage() {
   const [nv, setNv] = useState("");
   const [tt, setTt] = useState("");
   const [duAn, setDuAn] = useState("");
+  const [doiTac, setDoiTac] = useState(""); // lọc theo nhà cung cấp (đơn mua) / khách hàng (đơn bán)
   const [tim, setTim] = useState("");
   const [che, setChe] = useState<"the" | "bang">("bang");
   const [moLoc, setMoLoc] = useState(false); // điện thoại: bộ lọc thu gọn, bấm "Bộ lọc" mới mở
@@ -68,11 +70,12 @@ export default function DonHangPage() {
     if (nv) r = r.eq("nguoi_lap_id", nv);
     if (tt) r = r.eq("trang_thai_hien_thi", tt);
     if (duAn) r = r.eq("du_an_id", duAn);
+    if (doiTac) r = r.eq("doi_tac_id", doiTac);
     if (thieuLink) r = r.eq("co_hop_dong", true).is("link_hop_dong", null).neq("trang_thai", "Đã hủy");
     const { data, error } = await r.limit(2000);
     if (error) setLoi(loiDeHieu(error));
     setRows((data ?? []) as DonHangView[]);
-  }, [tab, tuNgay, denNgay, nv, tt, duAn, thieuLink]);
+  }, [tab, tuNgay, denNgay, nv, tt, duAn, doiTac, thieuLink]);
 
   useEffect(() => {
     if (!q) return;
@@ -97,7 +100,24 @@ export default function DonHangPage() {
 
   // Chỉ vẽ trước 100 đơn, cuộn xuống tự vẽ thêm (xem cả năm có thể hàng nghìn đơn)
   const { so: soHien, con: conLai, them: hienThem } = useHienDan(loc.length, [rows ? rows.length : -1, timHoan, che].join("|"));
-  const tong = loc.filter((x) => x.trang_thai !== "Đã hủy").reduce((s, x) => s + Number(x.tong_thanh_toan), 0);
+  // 4 ô thống kê: tính trên danh sách đang hiện (theo mọi bộ lọc + ô tìm)
+  const thongKe = useMemo(() => {
+    const nhom = (dk: (x: DonHangView) => boolean) => {
+      const d = loc.filter(dk);
+      return { so: d.length, tien: d.reduce((s, x) => s + Number(x.tong_thanh_toan), 0) };
+    };
+    return {
+      tong: nhom((x) => x.trang_thai !== "Đã hủy"),
+      trinh: nhom((x) => x.trang_thai_hien_thi === "Mới"),
+      duyet: nhom((x) => x.trang_thai_hien_thi === "Đang xử lý"),
+      giao: nhom((x) => x.trang_thai_hien_thi === "Đã giao"),
+    };
+  }, [loc]);
+  // NCC cho đơn mua, khách hàng cho đơn bán, tất cả khi xem mọi đơn
+  const dsDoiTac = useMemo(() => {
+    const hop = dm.doiTac.filter((d) => (tab === "Mua hàng" ? d.loai !== "Khách hàng" : tab === "Bán hàng" ? d.loai !== "Nhà cung cấp" : true));
+    return [{ value: "", label: tab === "Bán hàng" ? "Mọi khách hàng" : tab === "Mua hàng" ? "Mọi nhà cung cấp" : "Mọi đối tác" }, ...hop.map((d) => optDoiTac(d))];
+  }, [dm.doiTac, tab]);
   const bangDuAn = useMemo(() => new Map(dm.duAn.map((d) => [d.id, d.ten_du_an])), [dm.duAn]);
   const tenDuAn = (id: number | null) => (id == null ? "" : bangDuAn.get(id) ?? "");
 
@@ -323,7 +343,7 @@ export default function DonHangPage() {
     <div className="space-y-4">
       <TabBar<Tab>
         value={tab}
-        onChange={setTab}
+        onChange={(k) => { setTab(k); setDoiTac(""); }}
         items={[
           { key: "Mua hàng", label: "Đơn hàng mua vật tư (PO)", icon: ShoppingCart, count: choDuyet.mua },
           { key: "Bán hàng", label: "Đơn bán hàng", icon: Truck, count: choDuyet.ban },
@@ -337,6 +357,21 @@ export default function DonHangPage() {
           accent={kyXem}
           count={loc.length}
           donVi="đơn hàng"
+          trai={
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+              {([
+                ["Tổng giá trị", "trừ đơn hủy", thongKe.tong, "border-blue-200 bg-blue-50 text-blue-700"],
+                ["Đang trình", "chờ duyệt", thongKe.trinh, "border-orange-200 bg-orange-50 text-orange-700"],
+                ["Đã duyệt", "chờ giao", thongKe.duyet, "border-indigo-200 bg-indigo-50 text-indigo-700"],
+                ["Đã giao", "vào kho", thongKe.giao, "border-green-200 bg-green-50 text-green-700"],
+              ] as const).map(([nhan, phu, v, mau]) => (
+                <div key={nhan} className={cx("min-w-[132px] rounded-lg border px-2.5 py-1 leading-tight", mau)} title={`${nhan} (${phu}): ${v.so} đơn`}>
+                  <div className="text-[10px] font-semibold uppercase tracking-wide opacity-80">{nhan} · {v.so} đơn</div>
+                  <div className="so text-[15px] font-bold">{xemGia ? `${fmtTien(v.tien)} đ` : `${v.so} đơn`}</div>
+                </div>
+              ))}
+            </div>
+          }
         >
           <ViewToggle mode={che} onChange={setChe} />
           <Button variant="green" size="sm" onClick={xuat}><FileDown size={14} /> Xuất Excel</Button>
@@ -344,13 +379,13 @@ export default function DonHangPage() {
             <SlidersHorizontal size={14} /> {moLoc ? "Ẩn bộ lọc" : "Bộ lọc"}
           </Button>
           {duocLap && (
-            <Button variant="navy" size="sm" className={cx(tab !== "Bán hàng" && "max-md:hidden")} onClick={() => moDon({ id: "moi", loai: tab === "Bán hàng" ? "ban" : "mua" })}>
-              <Plus size={14} /> {tab === "Bán hàng" ? "Tạo đơn bán" : "Tạo đơn hàng mua (PO)"}
+            <Button variant="navy" className={cx("px-4 py-2.5 text-sm shadow-md", tab !== "Bán hàng" && "max-md:hidden")} onClick={() => moDon({ id: "moi", loai: tab === "Bán hàng" ? "ban" : "mua" })}>
+              <Plus size={18} strokeWidth={2.5} /> {tab === "Bán hàng" ? "Tạo đơn bán" : "Tạo đơn hàng mua (PO)"}
             </Button>
           )}
         </SectionHeader>
 
-        <div className="grid grid-cols-2 gap-2 border-b border-slate-200 p-3 md:grid-cols-4 xl:grid-cols-7">
+        <div className="grid grid-cols-2 gap-2 border-b border-slate-200 p-3 md:grid-cols-4 xl:grid-cols-8">
           <Input placeholder="Tìm số đơn, nội dung, tên hàng, đối tác..." value={tim} onChange={(e) => setTim(e.target.value)} className="col-span-2 md:col-span-4 xl:col-span-2" />
           <div className={cx("col-span-2 grid-cols-2 gap-2 md:contents", moLoc ? "grid" : "hidden")}>
           <Input type="date" value={tuNgay} onChange={(e) => setTuNgay(e.target.value)} title="Từ ngày" />
@@ -363,6 +398,7 @@ export default function DonHangPage() {
             <option value="">Mọi dự án</option>
             {dm.duAn.map((d) => <option key={d.id} value={d.id}>{d.ma_du_an} – {d.ten_du_an}</option>)}
           </Select>
+          <Combobox options={dsDoiTac} value={doiTac} onChange={(v) => setDoiTac(v == null ? "" : String(v))} placeholder={dsDoiTac[0].label} className={cx(doiTac && "rounded-lg ring-2 ring-blue-300")} />
           {xemHet && (
             <Select value={nv} onChange={(e) => setNv(e.target.value)}>
               <option value="">Mọi nhân viên</option>
@@ -390,11 +426,6 @@ export default function DonHangPage() {
             >
               Đang lọc: đơn có HĐ chưa có link ✕
             </button>
-          )}
-          {xemGia && (
-            <span className="ml-auto self-center text-slate-500 max-md:w-full max-md:text-right">
-              Tổng (trừ đơn hủy): <b className="so text-slate-800">{fmtTien(tong)} đ</b>
-            </span>
           )}
         </div>
         <div className="px-3"><ErrorBox msg={loi} /></div>
