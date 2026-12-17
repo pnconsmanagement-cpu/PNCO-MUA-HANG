@@ -71,7 +71,7 @@ td.so {
 /* Thanh cuộn của bảng danh sách: dày, dễ thấy, dễ nắm kéo ngang */
 .cuon-bang::-webkit-scrollbar {
   width: 10px;
-  height: 12px;
+  height: 14px;
 }
 .cuon-bang::-webkit-scrollbar-track {
   background: #f1f5f9;
