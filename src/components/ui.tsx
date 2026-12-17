@@ -267,16 +267,18 @@ export function SectionHeader({
   );
 }
 
+/** Bảng danh sách. Trên máy tính, khung bảng cao tối đa bằng màn hình: thanh kéo ngang luôn nằm ở đáy
+ *  màn hình (không phải kéo xuống cuối bảng mới thấy), dòng tiêu đề đứng yên khi cuộn dọc trong bảng. */
 export function Table({ children }: { children: ReactNode }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="cuon-bang overflow-x-auto md:max-h-[calc(100dvh-4rem)] md:overflow-y-auto print:max-h-none print:overflow-visible">
       <table className="w-full text-sm">{children}</table>
     </div>
   );
 }
 export function Th({ children, className }: { children?: ReactNode; className?: string }) {
   return (
-    <th className={cx("whitespace-nowrap bg-navy-800 px-3 py-3 text-left text-xs font-bold uppercase tracking-wide text-white", className)}>
+    <th className={cx("sticky top-0 z-10 whitespace-nowrap bg-navy-800 px-3 py-3 text-left text-xs font-bold uppercase tracking-wide text-white", className)}>
       {children}
     </th>
   );
