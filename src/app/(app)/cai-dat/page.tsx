@@ -13,6 +13,7 @@ const MUC: { loai: LoaiHoSo; ten: string; icon: LucideIcon; giaiThich: string }[
   { loai: "bao_gia", ten: "Đường link Báo giá", icon: FileText, giaiThich: "Mỗi đơn tự có 1 thư mục con theo số đơn" },
   { loai: "hop_dong", ten: "Đường link Hợp đồng", icon: FileSignature, giaiThich: "Mỗi đơn tự có 1 thư mục con theo số đơn" },
   { loai: "giao_hang", ten: "Đường link Biên bản giao nhận hàng", icon: Paperclip, giaiThich: "Mỗi đơn tự có 1 thư mục con theo số đơn" },
+  { loai: "ho_so", ten: "Đường link Hồ sơ đính kèm (CO/CQ, kiểm định...)", icon: FolderOpen, giaiThich: "Mỗi đơn tự có 1 thư mục con theo số đơn" },
   { loai: "catalogue", ten: "Đường link Catalogue", icon: FolderOpen, giaiThich: "File catalogue sản phẩm, tên file có mã SKU ở đầu" },
 ];
 
@@ -79,7 +80,7 @@ export default function CaiDatPage() {
           <div className="min-w-0 flex-1">
             <h2 className="text-[15px] font-bold uppercase text-slate-900">Cài đặt: thư mục lưu hồ sơ</h2>
             <p className="text-xs text-slate-500">
-              File Báo giá, Hợp đồng, Biên bản giao nhận, Catalogue thả vào app được lưu thẳng vào các thư mục Google Drive dưới đây. App không lưu file trên Supabase.
+              File Báo giá, Hợp đồng, Biên bản giao nhận, Hồ sơ đính kèm, Catalogue thả vào app được lưu thẳng vào các thư mục Google Drive dưới đây. App không lưu file trên Supabase.
             </p>
           </div>
         </div>
