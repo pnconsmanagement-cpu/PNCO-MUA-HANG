@@ -267,18 +267,53 @@ export function SectionHeader({
   );
 }
 
-/** Bảng danh sách. Trên máy tính, khung bảng cao tối đa bằng màn hình: thanh kéo ngang luôn nằm ở đáy
- *  màn hình (không phải kéo xuống cuối bảng mới thấy), dòng tiêu đề đứng yên khi cuộn dọc trong bảng. */
+/** Bảng danh sách. Trên máy tính, bảng rộng hơn màn hình có thêm một thanh kéo ngang dính ở đáy màn hình
+ *  (luôn thấy, không phải cuộn xuống cuối bảng mới kéo sang được). Thanh này chạy đồng bộ với bảng. */
 export function Table({ children }: { children: ReactNode }) {
+  const bang = useRef<HTMLDivElement>(null);
+  const thanh = useRef<HTMLDivElement>(null);
+  const [rong, setRong] = useState({ noiDung: 0, khung: 0 });
+
+  useEffect(() => {
+    const b = bang.current;
+    if (!b) return;
+    const doRong = () => setRong({ noiDung: b.scrollWidth, khung: b.clientWidth });
+    doRong();
+    const ro = new ResizeObserver(doRong);
+    ro.observe(b);
+    if (b.firstElementChild) ro.observe(b.firstElementChild);
+    return () => ro.disconnect();
+  }, []);
+
+  // Kéo bảng (lăn chuột ngang, kéo trên điện thoại) thì thanh đáy chạy theo, và ngược lại
+  const dongBo = (tu: HTMLDivElement | null, den: HTMLDivElement | null) => {
+    if (tu && den && den.scrollLeft !== tu.scrollLeft) den.scrollLeft = tu.scrollLeft;
+  };
+  const theoBang = () => dongBo(bang.current, thanh.current);
+  const theoThanh = () => dongBo(thanh.current, bang.current);
+
+  const tran = rong.noiDung > rong.khung + 1;
   return (
-    <div className="cuon-bang overflow-x-auto md:max-h-[calc(100dvh-4rem)] md:overflow-y-auto print:max-h-none print:overflow-visible">
-      <table className="w-full text-sm">{children}</table>
+    <div>
+      <div ref={bang} onScroll={theoBang} className={cx("cuon-bang overflow-x-auto", tran && "md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden")}>
+        <table className="w-full text-sm">{children}</table>
+      </div>
+      {tran && (
+        <div
+          ref={thanh}
+          onScroll={theoThanh}
+          className="cuon-bang sticky bottom-0 z-20 hidden overflow-x-auto overflow-y-hidden border-t border-slate-200 bg-slate-100 md:block print:hidden"
+          title="Kéo qua để xem thêm cột"
+        >
+          <div style={{ width: rong.noiDung, height: 1 }} />
+        </div>
+      )}
     </div>
   );
 }
 export function Th({ children, className }: { children?: ReactNode; className?: string }) {
   return (
-    <th className={cx("sticky top-0 z-10 whitespace-nowrap bg-navy-800 px-3 py-3 text-left text-xs font-bold uppercase tracking-wide text-white", className)}>
+    <th className={cx("whitespace-nowrap bg-navy-800 px-3 py-3 text-left text-xs font-bold uppercase tracking-wide text-white", className)}>
       {children}
     </th>
   );
