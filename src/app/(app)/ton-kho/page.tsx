@@ -1,5 +1,6 @@
 "use client";
 
+import { docNho, KHOA_TON, lamCu, layTonKho } from "@/lib/bo-nho";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileDown, ImageIcon, Lock, PackageMinus, Pencil, Truck } from "lucide-react";
@@ -28,7 +29,8 @@ export default function TonKhoPage() {
   const duocSua = duocTang || duocGiam || duocVe0;
   const [loi, setLoi] = useState<string | null>(null);
   const q = useQueryParams();
-  const [rows, setRows] = useState<TonKho[] | null>(null);
+  // hiện ngay bảng tồn đã đọc lần trước (chuyển trang không phải chờ), đọc mới ở nền
+  const [rows, setRows] = useState<TonKho[] | null>(() => docNho<TonKho[]>(KHOA_TON) ?? null);
   const [tim, setTim] = useState("");
   const [nhom, setNhom] = useState("");
   const [cheDo, setCheDoState] = useState<CheDo>("tat_ca");
@@ -55,7 +57,7 @@ export default function TonKhoPage() {
   }, [q]);
 
   useEffect(() => {
-    supabase().from("v_ton_kho").select("*").order("ma_sp").then(({ data }) => setRows((data ?? []) as TonKho[]));
+    layTonKho(true).then(setRows, (e) => setLoi(loiDeHieu(e)));
   }, []);
 
   /** Gõ số tồn mới cho 1 vật tư tại 1 kho → lưu ngay, cập nhật bảng tại chỗ (không tải lại cả trang) */
@@ -83,6 +85,7 @@ export default function TonKhoPage() {
       return false;
     }
     setRows((rs) => (rs ?? []).map((r) => (r.ma_sp === x.ma_sp && r.vi_tri === khoMaSo ? { ...r, ton: tonMoi } : r)));
+    lamCu(KHOA_TON);
     thongBao(`Đã cập nhật tồn ${x.ma_sp} · ${kho.ten}: ${fmtSo(tonMoi)}`);
     return true;
   }
@@ -348,18 +351,20 @@ function OTon({ gt, cot, onLuu }: { gt: number; cot: string; onLuu: (v: number) 
 /** Ảnh nhỏ của vật tư (giống bảng Sản phẩm & Vật tư); rê chuột để xem ảnh lớn */
 function AnhNho({ src, alt }: { src?: string | null; alt: string }) {
   const co = !!src && /^https?:/.test(src);
+  // ảnh lớn chỉ gắn vào khi rê chuột: trước đây ảnh ẩn vẫn bị tải → mở trang Tồn kho tải ảnh gốc của mọi vật tư
+  const [xem, setXem] = useState(false);
   return (
-    <span className="group relative flex h-10 w-10 items-center justify-center rounded-md border border-slate-200 bg-slate-50">
+    <span onMouseEnter={() => setXem(true)} className="group relative flex h-10 w-10 items-center justify-center rounded-md border border-slate-200 bg-slate-50">
       {co ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={src!} alt={alt} loading="lazy" className="h-full w-full rounded-md object-cover" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          {xem && <img
             src={src!}
             alt=""
             className="pointer-events-none absolute left-12 top-1/2 z-20 hidden h-48 w-48 -translate-y-1/2 rounded-lg border border-slate-200 bg-white object-contain p-1 shadow-xl group-hover:block"
-          />
+          />}
         </>
       ) : (
         <ImageIcon size={18} className="text-slate-300" />

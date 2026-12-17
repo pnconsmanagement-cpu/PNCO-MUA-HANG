@@ -2,15 +2,18 @@
 
 import Link from "next/link";
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ClipboardList, Eye, EyeOff, FileDown, FileSignature, Pencil, Plus, Printer, ShoppingCart, SlidersHorizontal, Trash2, Truck, XCircle } from "lucide-react";
+import { CheckCircle2, ClipboardList, DollarSign, Building2, PackageCheck, Eye, EyeOff, FileDown, Pencil, Plus, Printer, ShoppingCart, SlidersHorizontal, Trash2, Truck, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
 import { cuoiThang, dauThang, fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
 import { xuatExcel } from "@/lib/csv";
 import { useQueryParams } from "@/lib/use-query";
+import { useNho } from "@/lib/bo-nho";
 import { noiDungDon, type DonHangView } from "@/lib/types";
 import { useApp } from "@/components/app-context";
-import { chuanLink } from "@/lib/hop-dong";
-import { Button, Card, cx, Empty, TabBar, ErrorBox, Field, Input, Loading, Modal, SectionHeader, Select, Table, Td, Th, TrangThaiPill, tenTrangThai, ViewToggle } from "@/components/ui";
+import { HO_SO, idThuMucDrive, type LoaiHoSoDon } from "@/lib/ho-so";
+import { HoSoModal, NutHoSo } from "@/components/ho-so-don";
+import { Combobox, optDoiTac } from "@/components/combobox";
+import { Button, Card, cx, nenKpi, Empty, TabBar, ErrorBox, Field, Input, Loading, Modal, SectionHeader, Select, Table, TaiThem, Td, Th, TrangThaiPill, tenTrangThai, useHienDan, ViewToggle } from "@/components/ui";
 
 type Tab = "Mua hàng" | "Bán hàng" | "";
 
@@ -27,13 +30,14 @@ export default function DonHangPage() {
   const [nv, setNv] = useState("");
   const [tt, setTt] = useState("");
   const [duAn, setDuAn] = useState("");
+  const [doiTac, setDoiTac] = useState(""); // lọc theo nhà cung cấp (đơn mua) / khách hàng (đơn bán)
   const [tim, setTim] = useState("");
   const [che, setChe] = useState<"the" | "bang">("bang");
   const [moLoc, setMoLoc] = useState(false); // điện thoại: bộ lọc thu gọn, bấm "Bộ lọc" mới mở
-  const [rows, setRows] = useState<DonHangView[] | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   const [tiepNhan, setTiepNhan] = useState<DonHangView | null>(null);
   const [ngayGiao, setNgayGiao] = useState(homNay());
+  const [hoSo, setHoSo] = useState<{ x: DonHangView; loai: LoaiHoSoDon } | null>(null); // cửa sổ Báo giá / Phiếu giao hàng
   const [thieuLink, setThieuLink] = useState(false); // lọc đơn có hợp đồng nhưng chưa dán link (từ trang Tổng quan)
 
   useEffect(() => {
@@ -50,6 +54,25 @@ export default function DonHangPage() {
     if (window.innerWidth < 768) setChe("the");
   }, [q]);
 
+
+  // Danh sách nhớ theo bộ lọc: chuyển trang rồi quay lại hiện ngay, tải mới ở nền.
+  // Lưu / duyệt / hủy đơn: tải lại nhưng vẫn giữ bảng cũ trên màn hình (không xóa trắng, không quay vòng chờ).
+  const [lanTai, setLanTai] = useState(0);
+  const tai = useCallback(() => setLanTai((n) => n + 1), []);
+  const khoaDs = q ? `don_hang:${[tab, tuNgay, denNgay, nv, tt, duAn, doiTac, thieuLink].join("|")}` : null;
+  const rows = useNho<DonHangView[]>(khoaDs, async () => {
+    let r = supabase().from("v_don_hang").select("*").gte("ngay_dat", tuNgay).lte("ngay_dat", denNgay).order("ngay_dat", { ascending: false }).order("so_don", { ascending: false });
+    if (tab) r = r.eq("hang_muc", tab);
+    if (nv) r = r.eq("nguoi_lap_id", nv);
+    if (tt) r = r.eq("trang_thai_hien_thi", tt);
+    if (duAn) r = r.eq("du_an_id", duAn);
+    if (doiTac) r = r.eq("doi_tac_id", doiTac);
+    if (thieuLink) r = r.eq("co_hop_dong", true).is("link_hop_dong", null).neq("trang_thai", "Đã hủy");
+    const { data, error } = await r.limit(2000);
+    if (error) throw error;
+    return (data ?? []) as DonHangView[];
+  }, { lan: lanTai + phienDon, onLoi: (e) => setLoi(loiDeHieu(e)) }) ?? null;
+
   const [choDuyet, setChoDuyet] = useState<{ mua: number; ban: number }>({ mua: 0, ban: 0 });
   useEffect(() => {
     if (!rows) return; // chỉ đếm 1 lần sau mỗi lần tải xong danh sách
@@ -58,24 +81,6 @@ export default function DonHangPage() {
     const dem = (hm: string) => db.from("don_hang").select("id", { count: "exact", head: true }).eq("hang_muc", hm).eq("trang_thai", "Mới");
     Promise.all([dem("Mua hàng"), dem("Bán hàng")]).then(([a, b]) => setChoDuyet({ mua: a.count ?? 0, ban: b.count ?? 0 }));
   }, [rows]);
-
-  const tai = useCallback(async () => {
-    setRows(null);
-    let r = supabase().from("v_don_hang").select("*").gte("ngay_dat", tuNgay).lte("ngay_dat", denNgay).order("ngay_dat", { ascending: false }).order("so_don", { ascending: false });
-    if (tab) r = r.eq("hang_muc", tab);
-    if (nv) r = r.eq("nguoi_lap_id", nv);
-    if (tt) r = r.eq("trang_thai_hien_thi", tt);
-    if (duAn) r = r.eq("du_an_id", duAn);
-    if (thieuLink) r = r.eq("co_hop_dong", true).is("link_hop_dong", null).neq("trang_thai", "Đã hủy");
-    const { data, error } = await r.limit(2000);
-    if (error) setLoi(loiDeHieu(error));
-    setRows((data ?? []) as DonHangView[]);
-  }, [tab, tuNgay, denNgay, nv, tt, duAn, thieuLink]);
-
-  useEffect(() => {
-    if (!q) return;
-    tai();
-  }, [tai, q, phienDon]);
 
   const timHoan = useDeferredValue(tim); // gõ tìm không làm giật ô nhập
   const loc = useMemo(() => {
@@ -93,7 +98,42 @@ export default function DonHangPage() {
     return `${fmtNgay(tuNgay)} – ${fmtNgay(denNgay)}`;
   })();
 
-  const tong = loc.filter((x) => x.trang_thai !== "Đã hủy").reduce((s, x) => s + Number(x.tong_thanh_toan), 0);
+  // Chỉ vẽ trước 100 đơn, cuộn xuống tự vẽ thêm (xem cả năm có thể hàng nghìn đơn)
+  const { so: soHien, con: conLai, them: hienThem } = useHienDan(loc.length, [rows ? rows.length : -1, timHoan, che].join("|"));
+  // 4 ô thống kê: tính trên danh sách đang hiện (theo mọi bộ lọc + ô tìm)
+  const thongKe = useMemo(() => {
+    const nhom = (dk: (x: DonHangView) => boolean) => {
+      const d = loc.filter(dk);
+      return { so: d.length, tien: d.reduce((s, x) => s + Number(x.tong_thanh_toan), 0) };
+    };
+    const conHieuLuc = loc.filter((x) => x.trang_thai !== "Đã hủy");
+    // gom theo đối tác: bao nhiêu đơn, bao nhiêu tiền
+    const theoDt = new Map<number, { id: number; ten: string; so: number; tien: number }>();
+    for (const x of conHieuLuc) {
+      const g = theoDt.get(x.doi_tac_id) ?? { id: x.doi_tac_id, ten: x.ten_doi_tac, so: 0, tien: 0 };
+      g.so += 1;
+      g.tien += Number(x.tong_thanh_toan);
+      theoDt.set(x.doi_tac_id, g);
+    }
+    const dsDt = [...theoDt.values()].sort((a, b) => b.tien - a.tien || b.so - a.so);
+    return {
+      tong: nhom((x) => x.trang_thai !== "Đã hủy"),
+      trinh: nhom((x) => x.trang_thai_hien_thi === "Mới"),
+      duyet: nhom((x) => x.trang_thai_hien_thi === "Đang xử lý"),
+      giao: nhom((x) => x.trang_thai_hien_thi === "Đã giao"),
+      tienHang: conHieuLuc.reduce((s, x) => s + Number(x.tien_hang), 0),
+      vat: conHieuLuc.reduce((s, x) => s + Number(x.tien_vat), 0),
+      soDt: dsDt.length,
+      dauBang: dsDt[0] ?? null,
+    };
+  }, [loc]);
+  // NCC cho đơn mua, khách hàng cho đơn bán, tất cả khi xem mọi đơn
+  const dsDoiTac = useMemo(() => {
+    const hop = dm.doiTac.filter((d) => (tab === "Mua hàng" ? d.loai !== "Khách hàng" : tab === "Bán hàng" ? d.loai !== "Nhà cung cấp" : true));
+    return [{ value: "", label: tab === "Bán hàng" ? "Mọi khách hàng" : tab === "Mua hàng" ? "Mọi nhà cung cấp" : "Mọi đối tác" }, ...hop.map((d) => optDoiTac(d))];
+  }, [dm.doiTac, tab]);
+  const tenDt = doiTac ? dm.doiTac.find((d) => String(d.id) === doiTac)?.ten ?? "" : "";
+  const nhanDt = tab === "Bán hàng" ? "Khách hàng" : tab === "Mua hàng" ? "Nhà cung cấp" : "Đối tác";
   const bangDuAn = useMemo(() => new Map(dm.duAn.map((d) => [d.id, d.ten_du_an])), [dm.duAn]);
   const tenDuAn = (id: number | null) => (id == null ? "" : bangDuAn.get(id) ?? "");
 
@@ -142,6 +182,11 @@ export default function DonHangPage() {
       ] : []),
       { tieu_de: "Có hợp đồng", gia_tri: (r: DonHangView) => (r.co_hop_dong ? "Có" : "") },
       { tieu_de: "Link hợp đồng", gia_tri: (r: DonHangView) => r.link_hop_dong ?? "" },
+      { tieu_de: "Số file báo giá", gia_tri: (r: DonHangView) => r.so_tep_bao_gia ?? 0 },
+      { tieu_de: "Link báo giá", gia_tri: (r: DonHangView) => r.link_bao_gia ?? "" },
+      { tieu_de: "Số file hợp đồng", gia_tri: (r: DonHangView) => r.so_tep_hop_dong ?? 0 },
+      { tieu_de: "Số file biên bản giao nhận", gia_tri: (r: DonHangView) => r.so_tep_giao_hang ?? 0 },
+      { tieu_de: "Link biên bản giao nhận", gia_tri: (r: DonHangView) => r.link_giao_hang ?? "" },
     ], loc);
   }
 
@@ -156,22 +201,16 @@ export default function DonHangPage() {
     );
   };
 
-  const hopDong = (x: DonHangView) =>
-    x.link_hop_dong ? (
-      <a
-        href={chuanLink(x.link_hop_dong)}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
-        title={x.link_hop_dong}
-      >
-        <FileSignature size={13} /> Mở HĐ
-      </a>
-    ) : x.co_hop_dong ? (
-      <span className="whitespace-nowrap text-xs text-amber-600" title="Đã tick Có hợp đồng nhưng chưa dán link">Chưa có link</span>
-    ) : (
-      <span className="text-slate-300">—</span>
-    );
+  const donHoSo = useMemo(() => (hoSo ? { id: hoSo.x.id, ma: hoSo.x.so_don, link: hoSo.x[HO_SO[hoSo.loai].cotLink] ?? null } : null), [hoSo]);
+  const nutHoSo = (x: DonHangView, loai: LoaiHoSoDon) => (
+    <NutHoSo
+      ten={HO_SO[loai].ten}
+      soTep={Number(x[HO_SO[loai].cotSo] ?? 0)}
+      coLink={!!x[HO_SO[loai].cotLink] && !idThuMucDrive(x[HO_SO[loai].cotLink])}
+      nhacThieu={loai === "hop_dong" && !!x.co_hop_dong && x.trang_thai !== "Đã hủy"}
+      onClick={() => setHoSo({ x, loai })}
+    />
+  );
 
   const thaoTac = (x: DonHangView) => (
     <div className="flex items-center gap-1.5 md:gap-1">
@@ -221,17 +260,160 @@ export default function DonHangPage() {
     </div>
   );
 
+  // Danh sách vẽ sẵn: mở / đóng cửa sổ đơn, Báo giá, Duyệt... không vẽ lại cả bảng nữa (trước đây mỗi lần bấm
+  // mở 1 đơn là vẽ lại toàn bộ các dòng). Chỉ vẽ lại khi dữ liệu, bộ lọc hoặc quyền thay đổi.
+  const danhSach = useMemo(
+    () => (
+      <>
+        {!rows ? (
+          <Loading />
+        ) : loc.length === 0 ? (
+          <Empty>Không có đơn nào trong khoảng thời gian này.</Empty>
+        ) : che === "bang" ? (
+          <Table>
+            <thead>
+              <tr>
+                <Th>Số đơn</Th>
+                <Th>Nội dung</Th>
+                <Th>Đối tác</Th>
+                <Th>Ngày đặt</Th>
+                <Th>Ngày giao</Th>
+                <Th>Kho</Th>
+                <Th>Dự án</Th>
+                <Th>Người lập</Th>
+                {xemGia && <>
+                  <Th className="text-right">Tiền hàng</Th>
+                  <Th className="text-right">Thuế VAT</Th>
+                  <Th className="text-right">Tổng tiền</Th>
+                </>}
+                <Th>Trạng thái</Th>
+                <Th>Hợp đồng</Th>
+                <Th>Báo giá</Th>
+                <Th>BB giao nhận</Th>
+                <Th>Thao tác</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {loc.slice(0, soHien).map((x) => (
+                <tr key={x.id} className="hover:bg-slate-50">
+                  <Td className="whitespace-nowrap">
+                    <button onClick={() => moDon({ id: x.id })} className="so font-semibold text-blue-700 hover:underline">{x.so_don}</button>
+                    {!tab && <div className="text-xs text-slate-400">{x.hang_muc}</div>}
+                  </Td>
+                  <Td className="max-w-[260px] truncate">{noiDung(x)}</Td>
+                  <Td className="max-w-[220px] truncate">{x.ten_doi_tac}</Td>
+                  <Td className="so whitespace-nowrap text-slate-600">{fmtNgay(x.ngay_dat)}</Td>
+                  <Td className="so whitespace-nowrap text-slate-600">{fmtNgay(x.han_giao)}</Td>
+                  <Td className="whitespace-nowrap">{x.vi_tri_kho}</Td>
+                  <Td className="max-w-[160px] truncate">{tenDuAn(x.du_an_id)}</Td>
+                  <Td className="whitespace-nowrap font-medium">{x.nguoi_lap}</Td>
+                  {xemGia && <>
+                    <Td className="so text-right">{fmtTien(x.tien_hang)}</Td>
+                    <Td className="so text-right text-red-600">{fmtTien(x.tien_vat)}</Td>
+                    <Td className="so text-right font-bold">{fmtTien(x.tong_thanh_toan)}</Td>
+                  </>}
+                  <Td><TrangThaiPill t={x.trang_thai_hien_thi} /></Td>
+                  <Td>{nutHoSo(x, "hop_dong")}</Td>
+                  <Td>{nutHoSo(x, "bao_gia")}</Td>
+                  <Td>{nutHoSo(x, "giao_hang")}</Td>
+                  <Td>{thaoTac(x)}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        ) : (
+          <div className="grid grid-cols-1 gap-2.5 p-2.5 md:grid-cols-2 md:gap-3 md:p-3 xl:grid-cols-3">
+            {loc.slice(0, soHien).map((x) => (
+              <div key={x.id} className="rounded-xl border border-slate-200 p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <button onClick={() => moDon({ id: x.id })} className="so font-bold text-blue-700">{x.so_don}</button>
+                  <TrangThaiPill t={x.trang_thai_hien_thi} />
+                </div>
+                <div className="mt-1 truncate text-sm font-medium">{noiDung(x)}</div>
+                <div className="truncate text-sm font-medium">{x.ten_doi_tac}</div>
+                <div className="mt-1 text-xs text-slate-500">
+                  Đặt {fmtNgay(x.ngay_dat)}{x.han_giao && ` · Giao ${fmtNgay(x.han_giao)}`} · {x.vi_tri_kho}
+                </div>
+                <div className="text-xs text-slate-500">{x.nguoi_lap}{x.du_an_id && ` · ${tenDuAn(x.du_an_id)}`}</div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                  <span>Hợp đồng</span> {nutHoSo(x, "hop_dong")}
+                  <span className="ml-1">Báo giá</span> {nutHoSo(x, "bao_gia")}
+                  <span className="ml-1">BB giao nhận</span> {nutHoSo(x, "giao_hang")}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-slate-100 pt-2">
+                  {xemGia ? <span className="so font-bold">{fmtTien(x.tong_thanh_toan)} đ</span> : <span />}
+                  {thaoTac(x)}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {rows && <TaiThem con={conLai} onThem={hienThem} />}
+      </>
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, loc, soHien, conLai, hienThem, che, tab, xemGia, laAdmin, laPhuTrach, duocLap, toi.id, bangDuAn, tai, taiLaiDem, moDon],
+  );
+
   return (
     <div className="space-y-4">
       <TabBar<Tab>
         value={tab}
-        onChange={setTab}
+        onChange={(k) => { setTab(k); setDoiTac(""); }}
         items={[
           { key: "Mua hàng", label: "Đơn hàng mua vật tư (PO)", icon: ShoppingCart, count: choDuyet.mua },
           { key: "Bán hàng", label: "Đơn bán hàng", icon: Truck, count: choDuyet.ban },
           { key: "", label: "Tất cả đơn", icon: ClipboardList },
         ]}
       />
+
+      {/* 4 ô số liệu nhỏ (kiểu trang Tổng quan): đi theo mọi bộ lọc, nhất là bộ lọc nhà cung cấp */}
+      <div className="grid grid-cols-2 gap-2 md:gap-3 xl:grid-cols-4">
+        <OSo
+          nen="blue"
+          icon={ClipboardList}
+          title={`Số đơn ${tenDt ? "từ " + tenDt : ""}`}
+          value={<>{thongKe.tong.so}<span className="ml-1 font-sans text-sm font-medium text-white/80">đơn</span></>}
+          left={`${thongKe.trinh.so} đang trình · ${thongKe.duyet.so} đã duyệt`}
+          right={`${thongKe.giao.so} đã giao`}
+        />
+        <OSo
+          nen="red"
+          icon={DollarSign}
+          title={`Tổng tiền ${tenDt ? "từ " + tenDt : "đơn hàng"}`}
+          value={xemGia ? `${fmtTien(thongKe.tong.tien)} đ` : "—"}
+          left={xemGia ? <span className="so">Hàng: {fmtTien(thongKe.tienHang)} | VAT: {fmtTien(thongKe.vat)}</span> : "Không có quyền xem giá"}
+          right="trừ đơn hủy"
+        />
+        <OSo
+          nen="green"
+          icon={Building2}
+          title={nhanDt}
+          value={doiTac ? <span className="block truncate font-sans text-base" title={tenDt}>{tenDt}</span> : <>{thongKe.soDt}<span className="ml-1 font-sans text-sm font-medium text-white/80">{tab === "Bán hàng" ? "khách hàng" : "nhà cung cấp"}</span></>}
+          left={
+            doiTac ? (
+              <span>{thongKe.tong.so} đơn{xemGia && <> · <span className="so">{fmtTien(thongKe.tong.tien)} đ</span></>}</span>
+            ) : thongKe.dauBang ? (
+              <button onClick={() => setDoiTac(String(thongKe.dauBang!.id))} className="block max-w-full truncate text-left hover:underline" title={`Bấm để lọc: ${thongKe.dauBang.ten}`}>
+                Nhiều nhất: {thongKe.dauBang.ten} ({thongKe.dauBang.so} đơn{xemGia && <>, <span className="so">{fmtTien(thongKe.dauBang.tien)}</span></>}) →
+              </button>
+            ) : "Chưa có đơn"
+          }
+          right={
+            doiTac ? (
+              <button onClick={() => setDoiTac("")} className="font-semibold hover:underline">Bỏ lọc ✕</button>
+            ) : undefined
+          }
+        />
+        <OSo
+          nen="orange"
+          icon={PackageCheck}
+          title="Đã giao"
+          value={xemGia ? `${fmtTien(thongKe.giao.tien)} đ` : <>{thongKe.giao.so}<span className="ml-1 font-sans text-sm font-medium text-white/80">đơn</span></>}
+          left={`${thongKe.giao.so} đơn đã giao`}
+          right={xemGia ? <span className="so">Chờ giao: {fmtTien(thongKe.duyet.tien)}</span> : `${thongKe.duyet.so} chờ giao`}
+        />
+      </div>
 
       <Card>
         <SectionHeader
@@ -246,13 +428,13 @@ export default function DonHangPage() {
             <SlidersHorizontal size={14} /> {moLoc ? "Ẩn bộ lọc" : "Bộ lọc"}
           </Button>
           {duocLap && (
-            <Button variant="navy" size="sm" className={cx(tab !== "Bán hàng" && "max-md:hidden")} onClick={() => moDon({ id: "moi", loai: tab === "Bán hàng" ? "ban" : "mua" })}>
-              <Plus size={14} /> {tab === "Bán hàng" ? "Tạo đơn bán" : "Tạo đơn hàng mua (PO)"}
+            <Button variant="navy" className={cx("px-4 py-2.5 text-sm shadow-md", tab !== "Bán hàng" && "max-md:hidden")} onClick={() => moDon({ id: "moi", loai: tab === "Bán hàng" ? "ban" : "mua" })}>
+              <Plus size={18} strokeWidth={2.5} /> {tab === "Bán hàng" ? "Tạo đơn bán" : "Tạo đơn hàng mua (PO)"}
             </Button>
           )}
         </SectionHeader>
 
-        <div className="grid grid-cols-2 gap-2 border-b border-slate-200 p-3 md:grid-cols-4 xl:grid-cols-7">
+        <div className="grid grid-cols-2 gap-2 border-b border-slate-200 p-3 md:grid-cols-4 xl:grid-cols-8">
           <Input placeholder="Tìm số đơn, nội dung, tên hàng, đối tác..." value={tim} onChange={(e) => setTim(e.target.value)} className="col-span-2 md:col-span-4 xl:col-span-2" />
           <div className={cx("col-span-2 grid-cols-2 gap-2 md:contents", moLoc ? "grid" : "hidden")}>
           <Input type="date" value={tuNgay} onChange={(e) => setTuNgay(e.target.value)} title="Từ ngày" />
@@ -265,6 +447,7 @@ export default function DonHangPage() {
             <option value="">Mọi dự án</option>
             {dm.duAn.map((d) => <option key={d.id} value={d.id}>{d.ma_du_an} – {d.ten_du_an}</option>)}
           </Select>
+          <Combobox options={dsDoiTac} value={doiTac} onChange={(v) => setDoiTac(v == null ? "" : String(v))} placeholder={dsDoiTac[0].label} className={cx(doiTac && "rounded-lg ring-2 ring-blue-300")} />
           {xemHet && (
             <Select value={nv} onChange={(e) => setNv(e.target.value)}>
               <option value="">Mọi nhân viên</option>
@@ -293,90 +476,19 @@ export default function DonHangPage() {
               Đang lọc: đơn có HĐ chưa có link ✕
             </button>
           )}
-          {xemGia && (
-            <span className="ml-auto self-center text-slate-500 max-md:w-full max-md:text-right">
-              Tổng (trừ đơn hủy): <b className="so text-slate-800">{fmtTien(tong)} đ</b>
-            </span>
-          )}
         </div>
         <div className="px-3"><ErrorBox msg={loi} /></div>
 
-        {!rows ? (
-          <Loading />
-        ) : loc.length === 0 ? (
-          <Empty>Không có đơn nào trong khoảng thời gian này.</Empty>
-        ) : che === "bang" ? (
-          <Table>
-            <thead>
-              <tr>
-                <Th>Số đơn</Th>
-                <Th>Nội dung</Th>
-                <Th>Đối tác</Th>
-                <Th>Ngày đặt</Th>
-                <Th>Ngày giao</Th>
-                <Th>Kho</Th>
-                <Th>Dự án</Th>
-                <Th>Người lập</Th>
-                {xemGia && <>
-                  <Th className="text-right">Tiền hàng</Th>
-                  <Th className="text-right">Thuế VAT</Th>
-                  <Th className="text-right">Tổng tiền</Th>
-                </>}
-                <Th>Trạng thái</Th>
-                <Th>Hợp đồng</Th>
-                <Th>Thao tác</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {loc.map((x) => (
-                <tr key={x.id} className="hover:bg-slate-50">
-                  <Td className="whitespace-nowrap">
-                    <button onClick={() => moDon({ id: x.id })} className="so font-semibold text-blue-700 hover:underline">{x.so_don}</button>
-                    {!tab && <div className="text-xs text-slate-400">{x.hang_muc}</div>}
-                  </Td>
-                  <Td className="max-w-[260px] truncate">{noiDung(x)}</Td>
-                  <Td className="max-w-[220px] truncate">{x.ten_doi_tac}</Td>
-                  <Td className="so whitespace-nowrap text-slate-600">{fmtNgay(x.ngay_dat)}</Td>
-                  <Td className="so whitespace-nowrap text-slate-600">{fmtNgay(x.han_giao)}</Td>
-                  <Td className="whitespace-nowrap">{x.vi_tri_kho}</Td>
-                  <Td className="max-w-[160px] truncate">{tenDuAn(x.du_an_id)}</Td>
-                  <Td className="whitespace-nowrap font-medium">{x.nguoi_lap}</Td>
-                  {xemGia && <>
-                    <Td className="so text-right">{fmtTien(x.tien_hang)}</Td>
-                    <Td className="so text-right text-red-600">{fmtTien(x.tien_vat)}</Td>
-                    <Td className="so text-right font-bold">{fmtTien(x.tong_thanh_toan)}</Td>
-                  </>}
-                  <Td><TrangThaiPill t={x.trang_thai_hien_thi} /></Td>
-                  <Td>{hopDong(x)}</Td>
-                  <Td>{thaoTac(x)}</Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        ) : (
-          <div className="grid grid-cols-1 gap-2.5 p-2.5 md:grid-cols-2 md:gap-3 md:p-3 xl:grid-cols-3">
-            {loc.map((x) => (
-              <div key={x.id} className="rounded-xl border border-slate-200 p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <button onClick={() => moDon({ id: x.id })} className="so font-bold text-blue-700">{x.so_don}</button>
-                  <TrangThaiPill t={x.trang_thai_hien_thi} />
-                </div>
-                <div className="mt-1 truncate text-sm font-medium">{noiDung(x)}</div>
-                <div className="truncate text-sm font-medium">{x.ten_doi_tac}</div>
-                <div className="mt-1 text-xs text-slate-500">
-                  Đặt {fmtNgay(x.ngay_dat)}{x.han_giao && ` · Giao ${fmtNgay(x.han_giao)}`} · {x.vi_tri_kho}
-                </div>
-                <div className="text-xs text-slate-500">{x.nguoi_lap}{x.du_an_id && ` · ${tenDuAn(x.du_an_id)}`}</div>
-                {(x.co_hop_dong || x.link_hop_dong) && <div className="mt-1.5">{hopDong(x)}</div>}
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-slate-100 pt-2">
-                  {xemGia ? <span className="so font-bold">{fmtTien(x.tong_thanh_toan)} đ</span> : <span />}
-                  {thaoTac(x)}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        {danhSach}
       </Card>
+
+      <HoSoModal
+        doiTuong={donHoSo}
+        loai={hoSo?.loai ?? "bao_gia"}
+        xemNgay={!!hoSo && Number(hoSo.x[HO_SO[hoSo.loai].cotSo] ?? 0) > 0}
+        onClose={() => setHoSo(null)}
+        onDoi={tai}
+      />
 
       <Modal
         open={!!tiepNhan}
@@ -400,6 +512,23 @@ export default function DonHangPage() {
           </Field>
         </div>
       </Modal>
+    </div>
+  );
+}
+
+/** Ô số liệu nhỏ, cùng màu nền với các ô trên trang Tổng quan */
+function OSo({ nen, icon: Icon, title, value, left, right }: { nen: keyof typeof nenKpi; icon: typeof DollarSign; title: string; value: React.ReactNode; left?: React.ReactNode; right?: React.ReactNode }) {
+  return (
+    <div className={cx("flex min-w-0 flex-col p-3", nenKpi[nen])}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="truncate text-[11px] font-semibold uppercase tracking-wide text-white/90" title={title}>{title}</div>
+        <Icon size={15} className="shrink-0 text-white/90" />
+      </div>
+      <div className="so mt-1 min-w-0 text-[17px] font-bold md:text-[20px] leading-tight text-white">{value}</div>
+      <div className="mt-auto flex flex-wrap items-end justify-between gap-x-2 gap-y-0.5 pt-2 text-[11px] text-white/90">
+        <span className="min-w-0 max-w-full">{left}</span>
+        {right && <span className="ml-auto shrink-0 text-right">{right}</span>}
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { X, type LucideIcon } from "lucide-react";
-import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -267,10 +267,47 @@ export function SectionHeader({
   );
 }
 
+/** Bảng danh sách. Trên máy tính, bảng rộng hơn màn hình có thêm một thanh kéo ngang dính ở đáy màn hình
+ *  (luôn thấy, không phải cuộn xuống cuối bảng mới kéo sang được). Thanh này chạy đồng bộ với bảng. */
 export function Table({ children }: { children: ReactNode }) {
+  const bang = useRef<HTMLDivElement>(null);
+  const thanh = useRef<HTMLDivElement>(null);
+  const [rong, setRong] = useState({ noiDung: 0, khung: 0 });
+
+  useEffect(() => {
+    const b = bang.current;
+    if (!b) return;
+    const doRong = () => setRong({ noiDung: b.scrollWidth, khung: b.clientWidth });
+    doRong();
+    const ro = new ResizeObserver(doRong);
+    ro.observe(b);
+    if (b.firstElementChild) ro.observe(b.firstElementChild);
+    return () => ro.disconnect();
+  }, []);
+
+  // Kéo bảng (lăn chuột ngang, kéo trên điện thoại) thì thanh đáy chạy theo, và ngược lại
+  const dongBo = (tu: HTMLDivElement | null, den: HTMLDivElement | null) => {
+    if (tu && den && den.scrollLeft !== tu.scrollLeft) den.scrollLeft = tu.scrollLeft;
+  };
+  const theoBang = () => dongBo(bang.current, thanh.current);
+  const theoThanh = () => dongBo(thanh.current, bang.current);
+
+  const tran = rong.noiDung > rong.khung + 1;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">{children}</table>
+    <div>
+      <div ref={bang} onScroll={theoBang} className={cx("cuon-bang overflow-x-auto", tran && "md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden")}>
+        <table className="w-full text-sm">{children}</table>
+      </div>
+      {tran && (
+        <div
+          ref={thanh}
+          onScroll={theoThanh}
+          className="cuon-bang sticky bottom-0 z-20 hidden overflow-x-auto overflow-y-hidden border-t border-slate-200 bg-slate-100 md:block print:hidden"
+          title="Kéo qua để xem thêm cột"
+        >
+          <div style={{ width: rong.noiDung, height: 1 }} />
+        </div>
+      )}
     </div>
   );
 }
@@ -399,6 +436,42 @@ export function TabBar<K extends string>({ items, value, onChange }: { items: Ta
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Danh sách dài: chỉ vẽ trước một phần, cuộn gần tới cuối thì tự vẽ thêm.
+ * Vẽ cả nghìn dòng (mỗi dòng nhiều nút, ảnh) một lúc làm trang giật mỗi lần bấm / gõ.
+ * `khoa` đổi (đổi bộ lọc, gõ tìm) thì quay về số dòng ban đầu.
+ */
+export function useHienDan(tong: number, khoa: string, buoc = 100) {
+  const [so, setSo] = useState(buoc);
+  const [khoaCu, setKhoaCu] = useState(khoa);
+  if (khoaCu !== khoa) {
+    setKhoaCu(khoa);
+    setSo(buoc);
+  }
+  const them = useCallback(() => setSo((n) => n + buoc), [buoc]);
+  return { so: Math.min(so, tong), con: Math.max(0, tong - so), them };
+}
+
+/** Đặt ở cuối danh sách: lọt vào màn hình thì gọi onThem (kèm nút bấm tay phòng khi trình duyệt cũ) */
+export function TaiThem({ con, onThem }: { con: number; onThem: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || con <= 0 || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && onThem(), { rootMargin: "400px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [con, onThem]);
+  if (con <= 0) return null;
+  return (
+    <div ref={ref} className="px-4 py-2 text-center">
+      <button type="button" onClick={onThem} className="text-xs font-semibold text-blue-600 hover:underline">
+        Hiện thêm ({con} dòng nữa)
+      </button>
     </div>
   );
 }

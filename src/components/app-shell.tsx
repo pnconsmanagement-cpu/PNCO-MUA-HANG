@@ -1,5 +1,6 @@
 "use client";
 
+import { xoaHetNho } from "@/lib/bo-nho";
 import { KhungThongBao } from "./thong-bao";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -24,6 +25,7 @@ import {
   Package,
   PlusCircle,
   Receipt,
+  Settings,
   Settings2,
   ShieldCheck,
   ShoppingCart,
@@ -147,6 +149,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     { href: "/nhan-vien", icon: Users, title: "Nhân Viên", desc: "Tài khoản & phân quyền", admin: true, count: dm.nhanVien.length },
     { href: "/danh-muc", icon: Settings2, title: "Danh Mục", desc: "Nhóm hàng, kho, hạng mục chi", quyen: "danh_muc" },
     { href: "/tai-lieu", icon: BookOpen, title: "Tài Liệu Kỹ Thuật", desc: "Catalogue & link nhà sản xuất", quyen: "tai_lieu" },
+    { href: "/cai-dat", icon: Settings, title: "Cài Đặt", desc: "Link thư mục Google Drive hồ sơ", admin: true },
   ];
 
   const dangXem = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
@@ -155,6 +158,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   async function dangXuat() {
     xoaCache();
+    xoaHetNho(); // người khác đăng nhập trên máy này không thấy dữ liệu của người trước
     await supabase().auth.signOut();
     router.replace("/dang-nhap");
     router.refresh();

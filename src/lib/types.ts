@@ -102,6 +102,11 @@ export type DonHangView = {
   so_mat_hang?: number | null;
   co_hop_dong?: boolean | null;
   link_hop_dong?: string | null;
+  link_bao_gia?: string | null;
+  link_giao_hang?: string | null;
+  so_tep_bao_gia?: number | null;
+  so_tep_giao_hang?: number | null;
+  so_tep_hop_dong?: number | null;
   so_phieu_in: string;
   ten_doi_tac: string;
   vi_tri_kho: string;
