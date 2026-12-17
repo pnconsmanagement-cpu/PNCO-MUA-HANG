@@ -104,6 +104,10 @@ export type DonHangView = {
   link_hop_dong?: string | null;
   link_bao_gia?: string | null;
   link_giao_hang?: string | null;
+  link_ho_so?: string | null;
+  so_tep_ho_so?: number | null;
+  trang_thai_thanh_toan?: string | null;
+  ngay_thanh_toan?: string | null;
   so_tep_bao_gia?: number | null;
   so_tep_giao_hang?: number | null;
   so_tep_hop_dong?: number | null;

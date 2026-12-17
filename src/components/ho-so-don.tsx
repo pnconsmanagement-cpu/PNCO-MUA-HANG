@@ -37,6 +37,43 @@ function docBase64(f: Blob): Promise<string> {
   });
 }
 
+/** Đường dẫn trong thư mục của file thả / chọn cả thư mục (VD "CO-CQ/Kiem dinh/abc.pdf") */
+const duongTrongThuMuc = new WeakMap<File, string>();
+const BO_QUA = /^(\.ds_store|thumbs\.db|desktop\.ini)$|^\._/i; // file ẩn của hệ điều hành
+
+function duongCua(f: File) {
+  return duongTrongThuMuc.get(f) || (f as File & { webkitRelativePath?: string }).webkitRelativePath || "";
+}
+
+/** Đọc hết file trong thư mục kéo thả (kể cả thư mục con) */
+async function docThuMuc(entry: FileSystemEntry, ra: File[]): Promise<void> {
+  if (entry.isFile) {
+    const f = await new Promise<File>((ok, loi) => (entry as FileSystemFileEntry).file(ok, loi));
+    duongTrongThuMuc.set(f, entry.fullPath.replace(/^\//, ""));
+    ra.push(f);
+    return;
+  }
+  if (!entry.isDirectory) return;
+  const doc = (entry as FileSystemDirectoryEntry).createReader();
+  // readEntries trả từng đợt (~100 mục), đọc tới khi hết
+  for (;;) {
+    const dot = await new Promise<FileSystemEntry[]>((ok, loi) => doc.readEntries(ok, loi));
+    if (!dot.length) break;
+    for (const con of dot) await docThuMuc(con, ra);
+  }
+}
+
+/** File từ lần kéo thả: có thư mục thì lấy hết file bên trong */
+async function fileKeoTha(dt: DataTransfer): Promise<File[]> {
+  const entries = Array.from(dt.items ?? [])
+    .filter((i) => i.kind === "file")
+    .map((i) => i.webkitGetAsEntry?.() ?? null);
+  if (!entries.length || entries.some((e) => !e) || !entries.some((e) => e!.isDirectory)) return Array.from(dt.files);
+  const ra: File[] = [];
+  for (const e of entries) await docThuMuc(e!, ra);
+  return ra;
+}
+
 /** Gửi file thẳng tới script Google Drive của công ty (vé do server cấp). Trả link file trên Drive. */
 async function guiLenDrive(ve: Ve, ten: string, f: File): Promise<string> {
   const data = await docBase64(f);
@@ -99,6 +136,7 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
   const [xem, setXem] = useState<TepDonHang | null>(null); // file đang xem trước
   const [xemUrl, setXemUrl] = useState<string | null>(null);
   const chon = useRef<HTMLInputElement>(null);
+  const chonThuMuc = useRef<HTMLInputElement>(null);
   const daDoi = useRef(false);
   const daMoNgay = useRef(false);
 
@@ -210,10 +248,15 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
       (ve ??= fetch("/api/drive-ve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: don.id, loai }) }).then((r) => r.json() as Promise<Ve>));
     const db = supabase();
     for (const goc of ds) {
+      if (BO_QUA.test(goc.name)) continue;
+      // file trong thư mục: giữ tên thư mục ở đầu (VD "CO-CQ - abc.pdf") để biết file thuộc hồ sơ nào
+      const duong = duongCua(goc);
       // ảnh chụp màn hình dán vào thường tên "image.png": đặt lại tên dễ tìm
-      const tenF = /^image\.(png|jpe?g|gif|webp)$/i.test(goc.name)
-        ? `${ten} ${new Date().toLocaleString("sv-SE").replace(/[: ]/g, "-")}.${goc.name.split(".").pop()}`
-        : goc.name;
+      const tenF = duong.includes("/")
+        ? duong.split("/").filter(Boolean).join(" - ")
+        : /^image\.(png|jpe?g|gif|webp)$/i.test(goc.name)
+          ? `${ten} ${new Date().toLocaleString("sv-SE").replace(/[: ]/g, "-")}.${goc.name.split(".").pop()}`
+          : goc.name;
       const capNhat = (p: Partial<DangTai>) => setDangTai((cu) => cu.map((x) => (x.ten === tenF ? { ...x, ...p } : x)));
       setDangTai((cu) => [...cu.filter((x) => x.ten !== tenF), { ten: tenF, trangThai: "dang" }]);
       if (goc.size > TOI_DA) {
@@ -307,7 +350,7 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
     : null;
 
   return (
-    <Modal open={!!don} onClose={dong} icon={loai === "giao_hang" ? Paperclip : FileText} title={ten} ma={don?.ma} wide={!!xem}
+    <Modal open={!!don} onClose={dong} icon={loai === "giao_hang" ? Paperclip : loai === "ho_so" ? FolderOpen : FileText} title={ten} ma={don?.ma} wide={!!xem}
       footer={
         xem ? (
           <>
@@ -386,7 +429,9 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
               onDrop={(e) => {
                 e.preventDefault();
                 setKeo(false);
-                taiLen(Array.from(e.dataTransfer.files));
+                fileKeoTha(e.dataTransfer)
+                  .then(taiLen)
+                  .catch(() => setLoi("Không đọc được thư mục vừa thả. Hãy bấm Chọn cả thư mục."));
               }}
               onClick={() => chon.current?.click()}
               className={cx(
@@ -395,8 +440,29 @@ export function HoSoModal({ doiTuong: don, loai, onClose, onDoi, xemNgay }: { do
               )}
             >
               <Upload size={28} className={keo ? "text-blue-600" : "text-slate-400"} />
-              <div className="text-sm font-semibold text-slate-700">Kéo thả file vào đây, hoặc bấm để chọn file</div>
+              <div className="text-sm font-semibold text-slate-700">Kéo thả file hoặc cả thư mục vào đây, hoặc bấm để chọn file</div>
               <div className="text-xs text-slate-500">Có thể dán (Ctrl+V) ảnh chụp màn hình hoặc file đã copy · File lưu trên Google Drive, tối đa 45 MB/file</div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  chonThuMuc.current?.click();
+                }}
+                className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+              >
+                <FolderOpen size={14} /> Chọn cả thư mục
+              </button>
+              <input
+                ref={chonThuMuc}
+                type="file"
+                multiple
+                hidden
+                {...{ webkitdirectory: "", directory: "" }}
+                onChange={(e) => {
+                  taiLen(Array.from(e.target.files ?? []));
+                  e.target.value = "";
+                }}
+              />
               <input
                 ref={chon}
                 type="file"

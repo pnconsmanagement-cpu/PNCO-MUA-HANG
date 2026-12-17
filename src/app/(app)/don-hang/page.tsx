@@ -10,7 +10,7 @@ import { useQueryParams } from "@/lib/use-query";
 import { useNho } from "@/lib/bo-nho";
 import { noiDungDon, type DonHangView } from "@/lib/types";
 import { useApp } from "@/components/app-context";
-import { HO_SO, idThuMucDrive, type LoaiHoSoDon } from "@/lib/ho-so";
+import { HO_SO, idThuMucDrive, TRANG_THAI_THANH_TOAN, type LoaiHoSoDon } from "@/lib/ho-so";
 import { HoSoModal, NutHoSo } from "@/components/ho-so-don";
 import { Combobox, optDoiTac } from "@/components/combobox";
 import { Button, Card, cx, nenKpi, Empty, TabBar, ErrorBox, Field, Input, Loading, Modal, SectionHeader, Select, Table, TaiThem, Td, Th, TrangThaiPill, tenTrangThai, useHienDan, ViewToggle } from "@/components/ui";
@@ -170,6 +170,8 @@ export default function DonHangPage() {
       { tieu_de: "Đối tác", gia_tri: (r: DonHangView) => r.ten_doi_tac },
       { tieu_de: "Ngày đặt", gia_tri: (r: DonHangView) => fmtNgay(r.ngay_dat) },
       { tieu_de: "Ngày giao", gia_tri: (r: DonHangView) => fmtNgay(r.han_giao) },
+      { tieu_de: "Thanh toán", gia_tri: (r: DonHangView) => r.trang_thai_thanh_toan ?? "Chưa thanh toán" },
+      { tieu_de: "Ngày thanh toán", gia_tri: (r: DonHangView) => fmtNgay(r.ngay_thanh_toan ?? null) },
       { tieu_de: "Trạng thái", gia_tri: (r: DonHangView) => r.trang_thai_hien_thi },
       { tieu_de: "Kho", gia_tri: (r: DonHangView) => r.vi_tri_kho },
       { tieu_de: "Dự án", gia_tri: (r: DonHangView) => tenDuAn(r.du_an_id) },
@@ -187,6 +189,7 @@ export default function DonHangPage() {
       { tieu_de: "Số file hợp đồng", gia_tri: (r: DonHangView) => r.so_tep_hop_dong ?? 0 },
       { tieu_de: "Số file biên bản giao nhận", gia_tri: (r: DonHangView) => r.so_tep_giao_hang ?? 0 },
       { tieu_de: "Link biên bản giao nhận", gia_tri: (r: DonHangView) => r.link_giao_hang ?? "" },
+      { tieu_de: "Số file hồ sơ đính kèm", gia_tri: (r: DonHangView) => r.so_tep_ho_so ?? 0 },
     ], loc);
   }
 
@@ -210,6 +213,16 @@ export default function DonHangPage() {
       nhacThieu={loai === "hop_dong" && !!x.co_hop_dong && x.trang_thai !== "Đã hủy"}
       onClick={() => setHoSo({ x, loai })}
     />
+  );
+
+  async function doiThanhToan(x: DonHangView, gt: string) {
+    setLoi(null);
+    const { error } = await supabase().rpc("doi_thanh_toan", { p_don_hang_id: x.id, p_trang_thai: gt });
+    if (error) return setLoi(/doi_thanh_toan|schema cache/i.test(error.message) ? "Chưa cập nhật database. Hãy chạy file nâng cấp 28-thanh-toan-ho-so-kem.sql trong Supabase." : loiDeHieu(error));
+    tai();
+  }
+  const thanhToan = (x: DonHangView) => (
+    <ThanhToanO x={x} sua={laPhuTrach && x.trang_thai !== "Đã hủy"} onDoi={(gt) => doiThanhToan(x, gt)} />
   );
 
   const thaoTac = (x: DonHangView) => (
@@ -286,10 +299,12 @@ export default function DonHangPage() {
                   <Th className="text-right">Thuế VAT</Th>
                   <Th className="text-right">Tổng tiền</Th>
                 </>}
+                <Th>Thanh toán</Th>
                 <Th>Trạng thái</Th>
                 <Th>Hợp đồng</Th>
                 <Th>Báo giá</Th>
                 <Th>BB giao nhận</Th>
+                <Th>Hồ sơ đính kèm</Th>
                 <Th>Thao tác</Th>
               </tr>
             </thead>
@@ -312,10 +327,12 @@ export default function DonHangPage() {
                     <Td className="so text-right text-red-600">{fmtTien(x.tien_vat)}</Td>
                     <Td className="so text-right font-bold">{fmtTien(x.tong_thanh_toan)}</Td>
                   </>}
+                  <Td>{thanhToan(x)}</Td>
                   <Td><TrangThaiPill t={x.trang_thai_hien_thi} /></Td>
                   <Td>{nutHoSo(x, "hop_dong")}</Td>
                   <Td>{nutHoSo(x, "bao_gia")}</Td>
                   <Td>{nutHoSo(x, "giao_hang")}</Td>
+                  <Td>{nutHoSo(x, "ho_so")}</Td>
                   <Td>{thaoTac(x)}</Td>
                 </tr>
               ))}
@@ -327,7 +344,10 @@ export default function DonHangPage() {
               <div key={x.id} className="rounded-xl border border-slate-200 p-3">
                 <div className="flex items-start justify-between gap-2">
                   <button onClick={() => moDon({ id: x.id })} className="so font-bold text-blue-700">{x.so_don}</button>
-                  <TrangThaiPill t={x.trang_thai_hien_thi} />
+                  <div className="flex items-center gap-1.5">
+                    {thanhToan(x)}
+                    <TrangThaiPill t={x.trang_thai_hien_thi} />
+                  </div>
                 </div>
                 <div className="mt-1 truncate text-sm font-medium">{noiDung(x)}</div>
                 <div className="truncate text-sm font-medium">{x.ten_doi_tac}</div>
@@ -339,6 +359,7 @@ export default function DonHangPage() {
                   <span>Hợp đồng</span> {nutHoSo(x, "hop_dong")}
                   <span className="ml-1">Báo giá</span> {nutHoSo(x, "bao_gia")}
                   <span className="ml-1">BB giao nhận</span> {nutHoSo(x, "giao_hang")}
+                  <span className="ml-1">Hồ sơ</span> {nutHoSo(x, "ho_so")}
                 </div>
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-slate-100 pt-2">
                   {xemGia ? <span className="so font-bold">{fmtTien(x.tong_thanh_toan)} đ</span> : <span />}
@@ -530,5 +551,31 @@ function OSo({ nen, icon: Icon, title, value, left, right }: { nen: keyof typeof
         {right && <span className="ml-auto shrink-0 text-right">{right}</span>}
       </div>
     </div>
+  );
+}
+
+const MAU_THANH_TOAN: Record<string, string> = {
+  "Chưa thanh toán": "border-slate-200 bg-slate-50 text-slate-600",
+  "Tạm ứng": "border-amber-200 bg-amber-50 text-amber-700",
+  "Đã thanh toán": "border-emerald-200 bg-emerald-50 text-emerald-700",
+};
+
+/** Ô trạng thái thanh toán: người duyệt đơn (quyền Sửa đơn hàng) chọn đổi ngay trong bảng, người khác chỉ xem */
+function ThanhToanO({ x, sua, onDoi }: { x: DonHangView; sua: boolean; onDoi: (gt: string) => void }) {
+  const gt = x.trang_thai_thanh_toan ?? "Chưa thanh toán";
+  const mau = MAU_THANH_TOAN[gt] ?? MAU_THANH_TOAN["Chưa thanh toán"];
+  const goiY = x.ngay_thanh_toan ? `${gt} (${fmtNgay(x.ngay_thanh_toan)})` : gt;
+  if (!sua) {
+    return <span title={goiY} className={cx("inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold", mau)}>{gt}</span>;
+  }
+  return (
+    <select
+      value={gt}
+      onChange={(e) => onDoi(e.target.value)}
+      title={`${goiY} · bấm để đổi`}
+      className={cx("cursor-pointer whitespace-nowrap rounded-full border py-0.5 pl-2 pr-1 text-xs font-semibold outline-none focus:ring-2 focus:ring-blue-300", mau)}
+    >
+      {TRANG_THAI_THANH_TOAN.map((t) => <option key={t} value={t}>{t}</option>)}
+    </select>
   );
 }
