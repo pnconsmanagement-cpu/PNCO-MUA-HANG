@@ -3,7 +3,7 @@
 import { docNho, KHOA_TON, lamCu, layTonKho } from "@/lib/bo-nho";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileDown, ImageIcon, Lock, PackageMinus, Pencil, Truck } from "lucide-react";
+import { FileDown, ImageIcon, Lock, PackageMinus, Pencil, Plus, Truck } from "lucide-react";
 import { thongBao } from "@/components/thong-bao";
 import { supabase } from "@/lib/supabase/client";
 import { boDau, fmtSo, loiDeHieu } from "@/lib/format";
@@ -391,9 +391,20 @@ function ChonPhieuXuat({ onDong }: { onDong: () => void }) {
   const s = boDau(tim.trim());
   const loc = (ds ?? []).filter((x) => !s || boDau(`${x.so_don} ${x.ten_doi_tac} ${noiDungDon(x).text}`).includes(s));
   return (
-    <Modal open onClose={onDong} title="Phiếu giao hàng: chọn phiếu xuất" icon={Truck}>
-      <Input autoFocus placeholder="Tìm số phiếu, khách hàng, nội dung..." value={tim} onChange={(e) => setTim(e.target.value)} />
-      <p className="mt-2 text-xs text-slate-500">Phiếu giao hàng lấy khách hàng, dự án và danh sách vật tư từ phiếu xuất. Chưa có phiếu xuất thì bấm “Xuất kho” để lập trước.</p>
+    <Modal open onClose={onDong} title="Phiếu giao hàng" icon={Truck}>
+      <button
+        type="button"
+        onClick={() => router.push("/ton-kho/phieu-giao-hang")}
+        className="flex w-full items-center gap-3 rounded-lg border-2 border-dashed border-blue-300 bg-blue-50/60 px-3 py-3 text-left hover:border-blue-500 hover:bg-blue-50"
+      >
+        <Plus size={20} className="shrink-0 text-blue-600" />
+        <span>
+          <span className="block text-sm font-bold text-blue-800">Tạo phiếu giao hàng mới</span>
+          <span className="block text-xs text-slate-500">Nhập tên khách hàng, chọn vật tư giao rồi xuất file PDF</span>
+        </span>
+      </button>
+      <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Hoặc in từ phiếu xuất đã lập</p>
+      <Input placeholder="Tìm số phiếu, khách hàng, nội dung..." value={tim} onChange={(e) => setTim(e.target.value)} />
       {!ds ? (
         <Loading />
       ) : loc.length === 0 ? (
