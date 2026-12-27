@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, loiDeHieu } from "@/lib/format";
 import { useQueryParams } from "@/lib/use-query";
 import type { NhanVien } from "@/lib/types";
-import { CAC_TRANG, HANH_DONG, MAU_QUYEN, quyenCu, type HanhDong, type Quyen, type TrangQuyen } from "@/lib/quyen";
+import { CAC_TRANG, HANH_DONG, MAU_QUYEN, boSungGiaSp, quyenCu, type HanhDong, type Quyen, type TrangQuyen } from "@/lib/quyen";
 import { useApp } from "@/components/app-context";
 import { Button, Card, cx, ErrorBox, Field, FormSection, Input, Modal, Pill, SectionHeader, Select, Table, Td, Th } from "@/components/ui";
 
@@ -19,7 +19,7 @@ function tenMau(q: Quyen) {
   const chuan = (x: Quyen) => JSON.stringify(CAC_TRANG.map((t) => t.co.map((h) => !!x[t.ma]?.[h])));
   return MAU_QUYEN.find((m) => chuan(m.quyen) === chuan(q))?.ten ?? "Tùy chỉnh";
 }
-const quyenCua = (n: Partial<NhanVien>) => n.quyen ?? quyenCu(!!n.phu_trach_don);
+const quyenCua = (n: Partial<NhanVien>) => boSungGiaSp(n.quyen ?? quyenCu(!!n.phu_trach_don));
 
 function BangQuyen({ quyen, onChange }: { quyen: Quyen; onChange: (q: Quyen) => void }) {
   function doi(trang: TrangQuyen, hd: HanhDong, bat: boolean) {

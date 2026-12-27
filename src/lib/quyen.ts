@@ -2,7 +2,7 @@
 // Phải khớp với supabase/nang-cap/05-phan-quyen.sql (database mới là nơi chặn thật sự).
 
 export type HanhDong = "xem" | "them" | "sua" | "xoa";
-export type TrangQuyen = "don_hang" | "chi_tieu" | "san_pham" | "doi_tac" | "du_an" | "danh_muc" | "ton_kho" | "bao_cao" | "tai_lieu" | "gia";
+export type TrangQuyen = "don_hang" | "chi_tieu" | "san_pham" | "doi_tac" | "du_an" | "danh_muc" | "ton_kho" | "bao_cao" | "tai_lieu" | "gia_sp" | "gia";
 export type Quyen = Partial<Record<TrangQuyen, Partial<Record<HanhDong, boolean>>>>;
 
 export const HANH_DONG: { ma: HanhDong; ten: string }[] = [
@@ -32,6 +32,15 @@ export const CAC_TRANG: { ma: TrangQuyen; ten: string; co: HanhDong[]; giaiThich
     giaiThich: { them: "Nhập chi tiêu của mình (chỉ thấy chi tiêu của mình; chỉ Admin thấy của mọi người)" },
   },
   { ma: "san_pham", ten: "Sản phẩm & vật tư", co: ["xem", "them", "sua", "xoa"], giaiThich: {} },
+  {
+    ma: "gia_sp",
+    ten: "Đơn giá sản phẩm & vật tư",
+    co: ["xem", "sua"],
+    giaiThich: {
+      xem: "Thấy giá nhập, giá bán ở trang Sản phẩm",
+      sua: "Nhập, sửa đơn giá (cần thêm ô Thêm hoặc Sửa ở dòng Sản phẩm & vật tư)",
+    },
+  },
   { ma: "doi_tac", ten: "NCC / Khách hàng", co: ["xem", "them", "sua", "xoa"], giaiThich: {} },
   { ma: "du_an", ten: "Dự án", co: ["xem", "them", "sua", "xoa"], giaiThich: {} },
   { ma: "danh_muc", ten: "Danh mục", co: ["xem", "them", "sua"], giaiThich: { xem: "Nhóm hàng, kho, đơn vị, hạng mục chi" } },
@@ -53,7 +62,7 @@ export const CAC_TRANG: { ma: TrangQuyen; ten: string; co: HanhDong[]; giaiThich
     co: ["xem", "them", "sua", "xoa"],
     giaiThich: { xem: "Xem, mở link catalogue / datasheet nhà sản xuất", them: "Thêm link mới" },
   },
-  { ma: "gia", ten: "Giá", co: ["xem"], giaiThich: { xem: "Thấy giá vật tư và giá, tiền trên đơn hàng" } },
+  { ma: "gia", ten: "Giá trên đơn hàng", co: ["xem"], giaiThich: { xem: "Thấy đơn giá, thành tiền, tổng tiền khi lập và xem đơn" } },
 ];
 
 function tao(bang: Partial<Record<TrangQuyen, HanhDong[]>>): Quyen {
@@ -110,6 +119,7 @@ export const MAU_QUYEN: { ten: string; moTa: string; quyen: Quyen }[] = [
       ton_kho: ["xem"],
       bao_cao: ["xem"],
       tai_lieu: ["xem"],
+      gia_sp: ["xem", "sua"],
       gia: ["xem"],
     }),
   },
@@ -137,6 +147,16 @@ export function quyenCu(phuTrach: boolean): Quyen {
   return q;
 }
 
+/**
+ * Bảng quyền lưu trước khi có dòng "Đơn giá sản phẩm & vật tư": lúc đó ô "Giá" cho cả xem lẫn nhập giá vật tư,
+ * nên giữ nguyên như vậy đến khi admin lưu lại bảng quyền của người đó.
+ */
+export function boSungGiaSp(q: Quyen): Quyen {
+  if (q.gia_sp) return q;
+  const cu = !!q.gia?.xem;
+  return { ...q, gia_sp: { xem: cu, sua: cu } };
+}
+
 export function coQuyen(q: Quyen | null | undefined, trang: TrangQuyen, hd: HanhDong) {
-  return !!q?.[trang]?.[hd];
+  return !!q && !!boSungGiaSp(q)[trang]?.[hd];
 }
