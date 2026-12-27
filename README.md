@@ -10,6 +10,7 @@ Web app quản lý đơn mua / đơn bán, phiếu nhập / xuất, tồn kho, n
 | Đơn hàng | Tab Mua / Bán; lọc theo thời gian, nhân viên, trạng thái, dự án; xem dạng Thẻ hoặc Bảng; xuất Excel |
 | Tạo / sửa đơn | Đầu đơn và các dòng hàng trên **một màn hình**; chụp báo giá NCC để AI điền sẵn NCC và từng dòng hàng |
 | Trạng thái đơn | **Mới** (nhân viên lập) → **Đang xử lý** (admin / người phụ trách bấm Tiếp nhận, chốt ngày giao) → **Đã giao** tự động khi qua ngày giao. Có thể Hủy hoặc Dời ngày giao |
+| Tin nhắn Zalo | Lưu đơn mới xong tự hiện tin đã soạn (mã đơn, nội dung, vật tư + số lượng, không có giá): điện thoại bấm Gửi qua Zalo, máy tính bấm Copy và mở Zalo rồi dán. Đơn cũ có nút **Tin Zalo** |
 | Phiếu nhập / xuất | In khổ A4 từ đơn Mua (phiếu nhập kho) / đơn Bán (phiếu xuất kho), có số tiền bằng chữ |
 | Tồn kho | Theo Kho / Văn phòng; đơn Mua đã giao cộng, đơn Bán đã giao trừ; cảnh báo dưới tồn tối thiểu |
 | Sản phẩm & vật tư | Nhóm Cơ Khí, Điện, Tự Động Hóa, PCCC và nhóm con; nhập tay hoặc chụp ảnh (nhập nhiều sản phẩm một lần) |

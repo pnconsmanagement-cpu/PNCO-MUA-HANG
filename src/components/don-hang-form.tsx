@@ -3,7 +3,7 @@
 import { layTonKho } from "@/lib/bo-nho";
 import Link from "next/link";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Image as ImageIcon, CalendarClock, CalendarDays, CheckCircle2, Copy, ExternalLink, FileSignature, FileText, HardHat, ListChecks, Package, Percent, Plus, Printer, Search, ShoppingCart, Store, Trash2, Truck, Warehouse, X, XCircle } from "lucide-react";
+import { AlertTriangle, Image as ImageIcon, CalendarClock, CalendarDays, CheckCircle2, Copy, ExternalLink, FileSignature, FileText, HardHat, ListChecks, MessageCircle, Package, Percent, Plus, Printer, Search, ShoppingCart, Store, Trash2, Truck, Warehouse, X, XCircle } from "lucide-react";
 import { chuanLink, MUC_CAN_HOP_DONG } from "@/lib/hop-dong";
 import { supabase } from "@/lib/supabase/client";
 import { fmtNgay, fmtTien, homNay, loiDeHieu, boDau } from "@/lib/format";
@@ -13,6 +13,7 @@ import { Combobox, optDoiTac as luaChonDoiTac } from "@/components/combobox";
 import { DoiTacForm, doiTacTuAnh, nhomTheoTen, SanPhamForm } from "@/components/forms";
 import { PhotoReader } from "@/components/photo-reader";
 import { thongBao } from "@/components/thong-bao";
+import { moTinZalo } from "@/components/tin-zalo";
 import { Button, cx, ErrorBox, Field, FormSection, Input, Loading, Modal, Pill, Select, TaiThem, Textarea, TrangThaiPill, useHienDan } from "@/components/ui";
 
 type Dong = {
@@ -351,6 +352,19 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
     if (moi.length) setDong((ds) => [...ds.filter((d) => d.san_pham_id || d.goi_y), ...moi]);
   }
 
+  const vatTuTin = (sid: number | null, soLuong: number | string) => {
+    const s = sp(sid);
+    return { ten: s?.ten_sp ?? "(vật tư không còn trong danh mục)", thong_so: s?.thong_so, so_luong: Number(soLuong), dvt: dvt(sid) };
+  };
+
+  /** Tin Zalo của đơn đã có: lấy theo dữ liệu ĐÃ LƯU, không lấy phần đang sửa dở trên form */
+  async function tinZaloDonCu() {
+    if (!don) return;
+    const { data, error } = await supabase().from("chi_tiet_don_hang").select("san_pham_id, so_luong").eq("don_hang_id", don.id).order("id");
+    if (error) return setLoi(loiDeHieu(error));
+    moTinZalo({ so_don: don.so_don, noi_dung: don.noi_dung, vat_tu: data.map((r) => vatTuTin(r.san_pham_id, r.so_luong)) });
+  }
+
   async function luu() {
     if (!dau) return;
     setLoi(null);
@@ -389,6 +403,8 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
     if (laMoi) {
       const so = (await supabase().from("don_hang").select("so_don").eq("id", Number(data)).maybeSingle()).data?.so_don;
       thongBao(`Đã lưu đơn ${so ?? "mới"}`);
+      // chưa đọc được mã đơn (rớt mạng) thì thôi: mở lại đơn, bấm nút "Tin Zalo"
+      if (so) moTinZalo({ so_don: so, noi_dung: dau.noi_dung, vat_tu: hopLe.map((d) => vatTuTin(d.san_pham_id, d.so_luong)) });
     } else thongBao(`Đã lưu thay đổi đơn ${don?.so_don ?? ""}`);
   }
 
@@ -480,6 +496,11 @@ export function DonHangForm({ moTa, onDong }: { moTa: MoDon; onDong: () => void 
               <Link href={`/don-hang/${don.id}/in`} onClick={onDong}>
                 <Button variant="outline"><Printer size={16} /> {laMua ? "In phiếu nhập" : "In phiếu xuất"}</Button>
               </Link>
+            )}
+            {don && (
+              <Button variant="outline" onClick={tinZaloDonCu} title="Soạn tin nhắn Zalo báo đơn này">
+                <MessageCircle size={16} /> Tin Zalo
+              </Button>
             )}
             {don && !laMua && (
               <Link href={`/don-hang/${don.id}/giao-hang`} onClick={onDong}>

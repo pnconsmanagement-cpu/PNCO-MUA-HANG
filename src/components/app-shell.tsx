@@ -2,6 +2,7 @@
 
 import { xoaHetNho } from "@/lib/bo-nho";
 import { KhungThongBao } from "./thong-bao";
+import { KhungTinZalo } from "./tin-zalo";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
@@ -470,6 +471,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </nav>
       <KhungThongBao />
+      <KhungTinZalo />
       {donDangMo && <DonHangForm key={String(donDangMo.id)} moTa={donDangMo} onDong={() => moDon(null)} />}
     </div>
   );
