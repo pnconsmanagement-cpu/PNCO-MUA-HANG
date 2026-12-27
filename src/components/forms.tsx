@@ -286,7 +286,8 @@ export function SanPhamForm({
 }) {
   const { dm, co, taiLaiDanhMuc, ghiDong } = useApp();
   const duocLuu = co("san_pham", f0(banDau) ? "sua" : "them");
-  const xemGia = co("gia", "xem");
+  const xemGia = co("gia_sp", "xem");
+  const nhapGia = co("gia_sp", "sua");
   const [f, setF] = useState<SanPhamNhap>({});
   const [loi, setLoi] = useState<string | null>(null);
   const [dang, setDang] = useState(false);
@@ -333,8 +334,8 @@ export function SanPhamForm({
         link_catalogue: f.link_catalogue?.trim() || null,
         ma_hang_ncc: f.ma_hang_ncc || null,
         ncc_mac_dinh_id: f.ncc_mac_dinh_id || null,
-        gia_nhap_gan_nhat: num(f.gia_nhap_gan_nhat),
-        gia_ban: num(f.gia_ban),
+        // không có quyền nhập giá thì khi sửa vật tư không gửi giá (tránh ghi đè giá người khác vừa nhập)
+        ...(f.id && !nhapGia ? {} : { gia_nhap_gan_nhat: num(f.gia_nhap_gan_nhat), gia_ban: num(f.gia_ban) }),
         ton_toi_thieu: num(f.ton_toi_thieu) ?? 0,
         trang_thai: f.trang_thai ?? "Đang dùng",
         ...(f.id ? {} : { nguon: f.nguon ?? "tay", anh_chung_tu_id: f.anh_chung_tu_id ?? null }),
@@ -479,17 +480,17 @@ export function SanPhamForm({
 
 
         {xemGia && (
-          <FormSection tone="green" title="Đơn giá" icon={CircleDollarSign} note="VNĐ, chưa gồm VAT">
+          <FormSection tone="green" title="Đơn giá" icon={CircleDollarSign} note={nhapGia ? "VNĐ, chưa gồm VAT" : "VNĐ, chưa gồm VAT · chỉ xem"}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Giá nhập gần nhất">
                 <div className="relative">
-                  <Input type="number" min={0} value={f.gia_nhap_gan_nhat ?? ""} onChange={(e) => set("gia_nhap_gan_nhat", e.target.value)} placeholder="VD: 694000 (để trống nếu báo giá sau)" className="pr-12" />
+                  <Input type="number" min={0} value={f.gia_nhap_gan_nhat ?? ""} disabled={!nhapGia} onChange={(e) => set("gia_nhap_gan_nhat", e.target.value)} placeholder="VD: 694000 (để trống nếu báo giá sau)" className="pr-12" />
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">VNĐ</span>
                 </div>
               </Field>
               <Field label="Giá bán">
                 <div className="relative">
-                  <Input type="number" min={0} value={f.gia_ban ?? ""} onChange={(e) => set("gia_ban", e.target.value)} placeholder="Để trống nếu chưa có" className="pr-12" />
+                  <Input type="number" min={0} value={f.gia_ban ?? ""} disabled={!nhapGia} onChange={(e) => set("gia_ban", e.target.value)} placeholder="Để trống nếu chưa có" className="pr-12" />
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">VNĐ</span>
                 </div>
               </Field>

@@ -28,7 +28,7 @@ export default function SanPhamPage() {
   const { dm, co, taiLaiDanhMuc, suaDanhMuc } = useApp();
   const khoTon = dm.kho.filter(tinhTon);
   const duocThem = co("san_pham", "them");
-  const xemGia = co("gia", "xem");
+  const xemGia = co("gia_sp", "xem");
   const [moAnh, setMoAnh] = useState<SanPham | null>(null);
   const [moCat, setMoCat] = useState<SanPham | null>(null); // cửa sổ Catalogue (link + file)
   const [soTepCat, setSoTepCat] = useState<Map<number, number>>(() => docNho<Map<number, number>>("so_tep_cat") ?? new Map());
